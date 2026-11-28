@@ -739,11 +739,421 @@
   animation: lightSweepAnimation 1.35s cubic-bezier(0.25, 1, 0.5, 1) forwards;
 }
 
+/* ==================== AQ MOTION CSS ==================== */
+[data-aqm-nav]{position:relative}
+[data-aqm-nav].aqm-live > button,[data-aqm-nav].aqm-live > div > button{border-bottom-color:transparent !important}
+.aqm-pill{position:absolute;left:0;bottom:0;height:2px;width:0;margin:0 !important;border-radius:3px;background:currentColor;box-shadow:0 0 10px currentColor;pointer-events:none;opacity:0;transition:opacity .2s}
+.aqm-fly{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483000}
+.aqm-plus{position:fixed;z-index:2147483001;pointer-events:none;font:600 11px/18px ui-monospace,"SF Mono",Menlo,monospace;color:#fff;background:#059669;border-radius:9px;padding:0 6px;box-shadow:0 4px 14px rgba(5,150,105,.45)}
+[data-aqm-tilt]{position:relative;transition:transform .22s cubic-bezier(.2,.7,.2,1),border-color .2s,box-shadow .25s !important}
+[data-aqm-tilt]::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:20;opacity:var(--aqm-ga,0);transition:opacity .25s;background:radial-gradient(440px circle at var(--aqm-gx,50%) var(--aqm-gy,50%),rgba(56,189,248,.17),rgba(56,189,248,.05) 42%,transparent 66%)}
+[data-aqm-tilt][data-aqm-hot]{will-change:transform;z-index:2;box-shadow:0 22px 44px -22px rgba(2,6,23,.6)}
+.aqm-liq{position:relative}
+.aqm-liq > canvas{display:none;position:absolute;left:0;top:0;width:100%;height:100%}
+.aqm-liq.aqm-on{height:26px}
+.aqm-liq.aqm-on > canvas{display:block}
+.aqm-liq.aqm-on > div{visibility:hidden;transition:none !important}
+@media (prefers-reduced-motion:reduce){[data-aqm-tilt]{transition:none !important}[data-aqm-tilt]::after{display:none}}
+/* ==================== END AQ MOTION CSS ==================== */
   </style>
     <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 </head>
 <body class="bg-[#0A0E17] text-slate-100 min-h-screen select-none">
   <div id="root"></div>
+
+  <script>
+/* ==================== AQ MOTION (terminal micro-animations) ==================== */
+/* Additive layer: liquid tab pill, watchlist fly-to, tilt cards, breadth fill, decrypt refresh.
+   Reads the DOM only; never touches data, auth or routes. Off under prefers-reduced-motion,
+   or with localStorage.setItem('aq_motion','off'). */
+(function () {
+  'use strict';
+  if (window.AQM) return;
+  var AQM = window.AQM = {};
+  var RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  var FINE = window.matchMedia ? matchMedia('(hover: hover) and (pointer: fine)') : { matches: true };
+  var OFF = false;
+  try { OFF = localStorage.getItem('aq_motion') === 'off'; } catch (e) {}
+  function on() { return !OFF && !RM.matches; }
+  AQM.enabled = on;
+  var now = function () { return performance.now(); };
+  var ease3 = function (t) { return 1 - Math.pow(1 - t, 3); };
+  var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+  var LP = { x: 0, y: 0, t: -1e9 };
+  addEventListener('pointerdown', function (e) { LP = { x: e.clientX, y: e.clientY, t: now() }; }, { capture: true, passive: true });
+
+  /* ---------- 19 · Liquid tab pill ---------- */
+  var pill = null, pillAt = null, navRO = null;
+  function navPlace(animate) {
+    var nav = document.querySelector('[data-aqm-nav]');
+    if (!nav) return;
+    if (!on() || !nav.offsetParent) { nav.classList.remove('aqm-live'); return; }
+    if (!pill || pill.parentNode !== nav) {
+      pill = document.createElement('i'); pill.className = 'aqm-pill'; pill.setAttribute('aria-hidden', 'true');
+      nav.appendChild(pill); pillAt = null;
+      if (navRO) navRO.disconnect();
+      if (window.ResizeObserver) { navRO = new ResizeObserver(function () { navPlace(false); }); navRO.observe(nav); }
+    }
+    var act = nav.querySelector('[data-aqm-on="1"]');
+    if (!act) { nav.classList.add('aqm-live'); pill.style.opacity = '0'; pillAt = null; return; }
+    /* read the theme's own underline colour (transitions off, so we get the final value) */
+    nav.classList.remove('aqm-live'); act.style.transition = 'none';
+    var col = getComputedStyle(act).borderBottomColor;
+    nav.classList.add('aqm-live'); act.offsetWidth; act.style.transition = '';
+    var nr = nav.getBoundingClientRect(), r = act.getBoundingClientRect();
+    var to = { l: r.left - nr.left, w: r.width };
+    pill.style.color = col; pill.style.opacity = '1';
+    var from = pillAt; pillAt = to;
+    pill.style.left = to.l + 'px'; pill.style.width = to.w + 'px';
+    if (!animate || !from || !pill.animate || (Math.abs(from.l - to.l) < 1 && Math.abs(from.w - to.w) < 1)) return;
+    var l = Math.min(from.l, to.l), rr = Math.max(from.l + from.w, to.l + to.w);
+    pill.animate([
+      { left: from.l + 'px', width: from.w + 'px', height: '2px', easing: 'cubic-bezier(.3,0,.2,1)' },
+      { left: l + 'px', width: (rr - l) + 'px', height: '4px', offset: 0.42, easing: 'cubic-bezier(.5,0,.1,1.35)' },
+      { left: to.l + 'px', width: to.w + 'px', height: '2px' }
+    ], { duration: 560 });
+  }
+  AQM.nav = function () { attachMain(); navPlace(true); };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { navPlace(false); });
+
+  /* ---------- 20 · Watchlist fly-to ---------- */
+  var fc = null, fx = null, flies = [], fraf = 0, pending = 0, pendT = 0;
+  function flyCanvas() {
+    if (fc && fc.isConnected) return;
+    fc = document.createElement('canvas'); fc.className = 'aqm-fly'; fc.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(fc);
+    var d = Math.min(2, window.devicePixelRatio || 1);
+    fc.width = innerWidth * d; fc.height = innerHeight * d; fx = fc.getContext('2d'); fx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  function wlTab() {
+    var all = document.querySelectorAll('[data-aqm-tab="watchlist"]');
+    for (var i = 0; i < all.length; i++) if (all[i].offsetParent) return all[i];
+    return null;
+  }
+  function land(tab) {
+    pending++; clearTimeout(pendT);
+    var n = pending; pendT = setTimeout(function () { pending = 0; }, 1400);
+    if (tab.animate) tab.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)', color: '#34D399' }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.3,1.5,.5,1)' });
+    var r = tab.getBoundingClientRect();
+    var old = document.querySelector('.aqm-plus'); if (old) old.remove();
+    var b = document.createElement('span'); b.className = 'aqm-plus'; b.textContent = '+' + n; b.setAttribute('aria-hidden', 'true');
+    b.style.left = (r.right + 3) + 'px'; b.style.top = (r.top + r.height / 2 - 9) + 'px';
+    document.body.appendChild(b);
+    if (b.animate) b.animate([
+      { opacity: 0, transform: 'translateY(6px) scale(.6)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)', offset: 0.18 },
+      { opacity: 1, transform: 'translateY(0) scale(1)', offset: 0.75 },
+      { opacity: 0, transform: 'translateY(-8px) scale(.9)' }
+    ], { duration: 1500, easing: 'ease-out' }).onfinish = function () { b.remove(); };
+    else setTimeout(function () { b.remove(); }, 1500);
+  }
+  function flyLoop() {
+    fraf = 0; if (!fx) return;
+    fx.clearRect(0, 0, innerWidth, innerHeight);
+    var t = now(), live = 0;
+    for (var i = 0; i < flies.length; i++) {
+      var f = flies[i]; if (f.done) continue;
+      var p = (t - f.t) / f.dur;
+      if (p < 0) { live++; continue; }
+      if (p >= 1) { f.done = true; if (f.tab && f.tab.isConnected) land(f.tab); continue; }
+      live++;
+      var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      var x = f.x0 + (f.x1 - f.x0) * e, y = f.y0 + (f.y1 - f.y0) * e - Math.sin(p * Math.PI) * f.arc;
+      f.tr.push([x, y]); if (f.tr.length > 26) f.tr.shift();
+      for (var k = 0; k < f.tr.length; k++) {
+        var q = f.tr[k], a = k / f.tr.length;
+        fx.globalAlpha = a * 0.55; fx.fillStyle = '#34D399';
+        fx.beginPath(); fx.arc(q[0], q[1], 0.8 + a * 3.4, 0, 6.2832); fx.fill();
+      }
+      fx.globalAlpha = 1; fx.shadowColor = 'rgba(52,211,153,.9)'; fx.shadowBlur = 14; fx.fillStyle = '#A7F3D0';
+      fx.beginPath(); fx.arc(x, y, 5, 0, 6.2832); fx.fill(); fx.shadowBlur = 0;
+    }
+    if (live) fraf = requestAnimationFrame(flyLoop);
+    else { flies = []; if (fc) { fc.remove(); fc = null; fx = null; } }
+  }
+  AQM.fly = function () {
+    if (!on()) return;
+    var tab = wlTab(); if (!tab) return;
+    if (now() - LP.t > 12000) { land(tab); return; }
+    var r = tab.getBoundingClientRect(), x1 = r.left + r.width / 2, y1 = r.top + r.height / 2;
+    var active = 0; for (var i = 0; i < flies.length; i++) if (!flies[i].done) active++;
+    if (active >= 6) { land(tab); return; }
+    flyCanvas();
+    var dist = Math.hypot(x1 - LP.x, y1 - LP.y);
+    flies.push({ x0: LP.x, y0: LP.y, x1: x1, y1: y1, t: now() + active * 90, dur: clamp(380 + dist * 0.55, 520, 950), arc: clamp(dist * 0.18, 24, 110), tr: [], tab: tab });
+    if (!fraf) fraf = requestAnimationFrame(flyLoop);
+  };
+
+  /* ---------- 18 · Tilt cards ---------- */
+  var tc = null, tEv = null, tRaf = 0, flatSince = 0;
+  function tiltReset(c) { if (!c) return; c.style.transform = ''; c.style.setProperty('--aqm-ga', '0'); c.removeAttribute('data-aqm-hot'); }
+  function tiltApply() {
+    tRaf = 0; var c = tc, e = tEv; if (!c || !e) return;
+    var w = c.offsetWidth, h = c.offsetHeight, r = c.getBoundingClientRect();
+    var px = clamp((e.clientX - r.left) / r.width - 0.5, -0.5, 0.5), py = clamp((e.clientY - r.top) / r.height - 0.5, -0.5, 0.5);
+    /* Over the chart itself the card settles flat after a moment, so the crosshair stays exact. */
+    var k = 1;
+    if (e.inChart) { if (!flatSince) flatSince = now(); k = 1 - clamp((now() - flatSince - 420) / 320, 0, 1); } else flatSince = 0;
+    var ry = px * 2 * 6.5 * k, rx = -py * 2 * (h > w ? 4 : 5.5) * k;
+    c.style.transform = k > 0.01 ? 'perspective(1100px) rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) translateZ(' + (8 * k).toFixed(1) + 'px)' : '';
+    c.style.setProperty('--aqm-gx', ((px + 0.5) * 100).toFixed(1) + '%');
+    c.style.setProperty('--aqm-gy', ((py + 0.5) * 100).toFixed(1) + '%');
+    c.style.setProperty('--aqm-ga', '1'); c.setAttribute('data-aqm-hot', '1');
+    if (e.inChart && k > 0.01) tRaf = requestAnimationFrame(tiltApply);
+  }
+  document.addEventListener('pointermove', function (e) {
+    if (!FINE.matches || !on() || e.pointerType === 'touch') return;
+    var t = e.target, c = t && t.closest ? t.closest('[data-aqm-tilt]') : null;
+    if (c !== tc) { tiltReset(tc); tc = c; flatSince = 0; }
+    if (!c) return;
+    tEv = { clientX: e.clientX, clientY: e.clientY, inChart: !!t.closest('[data-aqm-flat]') };
+    if (!tRaf) tRaf = requestAnimationFrame(tiltApply);
+  }, { passive: true });
+  document.addEventListener('pointerleave', function () { tiltReset(tc); tc = null; });
+  addEventListener('blur', function () { tiltReset(tc); tc = null; });
+  addEventListener('scroll', function () { if (tc) { tiltReset(tc); tc = null; } }, { capture: true, passive: true });
+
+  /* ---------- 14 · Breadth fill ---------- */
+  var adState = new WeakMap();
+  function setText(el, s) { var n = el.firstChild; if (n && n.nodeType === 3) { if (n.data !== s) n.data = s; } }
+  AQM.ad = function (card) {
+    if (!card) return;
+    var prev = adState.get(card), from = prev && prev.shown() ? prev.vals() : null;
+    if (prev) prev.stop();
+    var nums = [].slice.call(card.querySelectorAll('[data-aqm-n]')).map(function (el, i) {
+      return { el: el, v: parseFloat(el.getAttribute('data-v')) || 0, d: +(el.getAttribute('data-d') || 0), fin: el.getAttribute('data-v'), f: from && from.n[i] != null ? from.n[i] : 0 };
+    });
+    var box = card.querySelector('[data-aqm-liq]'), cv = box && box.querySelector('canvas');
+    var fin = function () { nums.forEach(function (n) { setText(n.el, String(n.fin)); }); };
+    if (!on() || !box || !cv || !cv.getContext) { if (box) box.classList.remove('aqm-on'); fin(); return; }
+    var A = parseFloat(box.getAttribute('data-adv')) || 0, U = parseFloat(box.getAttribute('data-unc')) || 0, D = parseFloat(box.getAttribute('data-dec')) || 0;
+    var F = from ? from.b : [0, 0, 0], DUR = from ? 0.9 : 1.5, AMP = from ? 5.5 : 9;
+    var raf = 0, io = null, dead = false, t0 = 0, x = null, W = 0, H = 0, hoverT = -1e9, shown = false, P = 0;
+    function size() {
+      var d = Math.min(2, window.devicePixelRatio || 1); W = box.clientWidth; H = box.clientHeight;
+      if (!W || !H) return false;
+      cv.width = Math.round(W * d); cv.height = Math.round(H * d); x = cv.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); return true;
+    }
+    function edge(base, amp, t, ph, dir) {
+      var pts = [];
+      for (var i = 0; i <= 8; i++) { var y = H * i / 8; pts.push([base + amp * Math.sin(i * 0.9 + t * 6.5 + ph) + amp * 0.45 * Math.sin(i * 1.9 - t * 9 + ph * 2), y]); }
+      return dir > 0 ? pts : pts.reverse();
+    }
+    function draw(p, amp, t) {
+      x.clearRect(0, 0, W, H);
+      var a = F[0] + (A - F[0]) * p, u = F[1] + (U - F[1]) * p, dd = F[2] + (D - F[2]) * p;
+      var tot = (a + dd) || 1, grow = from ? 1 : p, gap = u > 0.05 ? Math.max(4, W * u / 100) : 3;
+      var wa = (W - gap) * (a / tot) * grow, wd = (W - gap) * (dd / tot) * grow, i, pts, g;
+      /* the two fronts meet, then rock against each other before settling */
+      var rock = amp * 1.7 * Math.sin(t * 7.5) * clamp((grow - 0.82) / 0.18, 0, 1); wa += rock; wd -= rock;
+      if (wa > 0.5) {
+        g = x.createLinearGradient(0, 0, Math.max(1, wa), 0); g.addColorStop(0, '#059669'); g.addColorStop(1, '#34D399');
+        x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); pts = edge(wa, amp, t, 0, 1);
+        for (i = 0; i < pts.length; i++) x.lineTo(Math.max(0, pts[i][0]), pts[i][1]);
+        x.lineTo(0, H); x.closePath(); x.fill();
+      }
+      if (wd > 0.5) {
+        g = x.createLinearGradient(W - wd, 0, W, 0); g.addColorStop(0, '#FB7185'); g.addColorStop(1, '#BE123C');
+        x.fillStyle = g; x.beginPath(); x.moveTo(W, H); pts = edge(W - wd, amp, t, 2.1, -1);
+        for (i = 0; i < pts.length; i++) x.lineTo(Math.min(W, pts[i][0]), pts[i][1]);
+        x.lineTo(W, 0); x.closePath(); x.fill();
+      }
+      if (u > 0.05 && amp < 1.5) { x.fillStyle = 'rgba(100,116,139,.85)'; x.fillRect(wa + 1.5, H * 0.22, Math.max(1, W - wa - wd - 3), H * 0.56); }
+      x.fillStyle = 'rgba(255,255,255,.17)'; x.fillRect(0, 1, Math.max(0, wa - amp), Math.max(1, H * 0.22)); x.fillRect(W - wd + amp, 1, Math.max(0, wd - amp), Math.max(1, H * 0.22));
+      if (amp > 0.3) {
+        x.fillStyle = 'rgba(255,255,255,' + (0.5 * Math.min(1, amp / 4)).toFixed(3) + ')';
+        for (i = 0; i < 6; i++) {
+          var bx = wa - 6 - ((i * 37 + t * 46) % Math.max(8, wa * 0.5)), by = H * (0.5 + 0.3 * Math.sin(i * 2.3 + t * 3));
+          if (bx > 2) { x.beginPath(); x.arc(bx, by, 1.3, 0, 6.2832); x.fill(); }
+          var cx = W - wd + 6 + ((i * 41 + t * 40) % Math.max(8, wd * 0.5)), cy = H * (0.5 + 0.3 * Math.cos(i * 1.7 + t * 2.6));
+          if (cx < W - 2) { x.beginPath(); x.arc(cx, cy, 1.3, 0, 6.2832); x.fill(); }
+        }
+      }
+    }
+    function frame() {
+      raf = 0; if (dead) return;
+      if (!card.isConnected) { stop(); return; }
+      var t = (now() - t0) / 1000, p = ease3(clamp(t / DUR, 0, 1)); P = p;
+      var amp = AMP * Math.pow(1 - clamp(t / (DUR + 1.4), 0, 1), 1.6) + 3.2 * Math.pow(1 - clamp((now() - hoverT) / 1400, 0, 1), 1.4);
+      nums.forEach(function (n) { setText(n.el, p >= 1 ? String(n.fin) : (n.f + (n.v - n.f) * p).toFixed(n.d)); });
+      draw(p, amp, t);
+      if (t < DUR + 1.4 || now() - hoverT < 1400) raf = requestAnimationFrame(frame);
+    }
+    function run() {
+      if (dead) return; box.classList.add('aqm-on');
+      if (!size()) { box.classList.remove('aqm-on'); fin(); return; }
+      shown = true; t0 = now(); if (!raf) raf = requestAnimationFrame(frame);
+    }
+    function slosh() { if (dead || !x) return; hoverT = now(); if (!raf) raf = requestAnimationFrame(frame); }
+    function onResize() { if (dead || !x) return; if (size()) draw(P, 0, 0); }
+    function stop() { dead = true; if (raf) cancelAnimationFrame(raf); if (io) io.disconnect(); box.removeEventListener('pointerenter', slosh); removeEventListener('resize', onResize); }
+    box.addEventListener('pointerenter', slosh); addEventListener('resize', onResize);
+    if (from) run();
+    else if (window.IntersectionObserver) {
+      io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { io.disconnect(); run(); } }, { threshold: 0.6 });
+      io.observe(box);
+    } else run();
+    adState.set(card, {
+      stop: stop, shown: function () { return shown; },
+      vals: function () { return { b: [F[0] + (A - F[0]) * P, F[1] + (U - F[1]) * P, F[2] + (D - F[2]) * P], n: nums.map(function (n) { return n.f + (n.v - n.f) * P; }) }; }
+    });
+    return stop;
+  };
+
+  /* ---------- 06 · Decrypt refresh ---------- */
+  var NUM = /^[\s₹▲▼+\-−(]*\d[\d,]*(?:\.\d+)?\s*(?:%|x|X|Cr|L|K|M)?[)\s]*$/;
+  var SYM = /^[A-Z][A-Z0-9&\-]{1,14}$/;
+  var SKIP = 'button,input,textarea,select,option,script,style,svg,canvas,[data-aqm-skip],[data-aqm-n],[contenteditable]';
+  var main = null, mo = null, track = new Map(), draf = 0, winUntil = 0, snap = null, lastTick = 0;
+  function parseNum(s) { var m = String(s).replace(/[,\s₹▲▼()]/g, '').replace('−', '-').match(/[+\-]?\d+(?:\.\d+)?/); return m ? parseFloat(m[0]) : NaN; }
+  function eligible(n) { var p = n.parentElement; return !!p && n.data.length <= 18 && NUM.test(n.data) && !p.closest(SKIP); }
+  function numerics(root, onlyVisible) {
+    var out = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, vh = innerHeight;
+    while ((n = w.nextNode()) && out.length < 360) {
+      if (!eligible(n)) continue;
+      if (onlyVisible) { var r = n.parentElement.getBoundingClientRect(); if (r.bottom < 0 || r.top > vh || r.width === 0) continue; }
+      out.push(n);
+    }
+    return out;
+  }
+  function rowOf(n) { return n.parentElement.closest('tr,[data-aqm-tilt],[data-aqm-row]'); }
+  function rowSym(row, cache) {
+    if (cache.has(row)) return cache.get(row);
+    var w = document.createTreeWalker(row, NodeFilter.SHOW_TEXT, null), n, s = null;
+    while ((n = w.nextNode())) { var t = n.data.trim(); if (SYM.test(t)) { s = t; break; } }
+    cache.set(row, s); return s;
+  }
+  function keysFor(list) {
+    var cache = new Map(), idx = new Map(), keys = new Map();
+    list.forEach(function (n) {
+      var row = rowOf(n); if (!row) return;
+      var s = rowSym(row, cache); if (!s) return;
+      var i = idx.get(row) || 0; idx.set(row, i + 1); keys.set(n, s + '#' + i);
+    });
+    return keys;
+  }
+  function scramble(target, p) {
+    var out = '', n = target.length, cut = Math.floor(p * (n + 1));
+    for (var i = 0; i < n; i++) { var ch = target.charAt(i); out += (i < cut || ch < '0' || ch > '9') ? ch : String((Math.random() * 10) | 0); }
+    return out;
+  }
+  function write(st, s) { if (st.node.data === s) return; st.mine.push(s); if (st.mine.length > 8) st.mine.shift(); st.node.data = s; }
+  function flash(node, dir) {
+    var p = node.parentElement; if (!p || !p.animate || !dir) return;
+    p.animate([{ backgroundColor: dir > 0 ? 'rgba(16,185,129,.34)' : 'rgba(244,63,94,.34)', boxShadow: '0 0 0 3px ' + (dir > 0 ? 'rgba(16,185,129,.34)' : 'rgba(244,63,94,.34)') }, { backgroundColor: 'rgba(0,0,0,0)', boxShadow: '0 0 0 3px rgba(0,0,0,0)' }], { duration: 1200, easing: 'ease-out' });
+  }
+  function begin(node, opt) {
+    if (track.size > 400) return null;
+    var st = track.get(node);
+    if (!st) { st = { node: node, target: node.data, mine: [], dir: 0, origNum: NaN }; track.set(node, st); }
+    if (opt.origNum != null && !isFinite(st.origNum)) st.origNum = opt.origNum;
+    st.mode = opt.hold ? 'hold' : 'resolve'; st.t0 = now() + (opt.delay || 0); st.dur = opt.dur || 460; st.holdUntil = now() + (opt.holdMax || 0);
+    if (opt.dir != null) st.dir = opt.dir;
+    if (opt.delay || opt.hold) write(st, scramble(st.target, 0));
+    if (!draf) draf = requestAnimationFrame(dloop);
+    return st;
+  }
+  function dloop() {
+    draf = 0; var t = now(), tick = t - lastTick > 45; if (tick) lastTick = t;
+    track.forEach(function (st, node) {
+      if (!node.isConnected) { track.delete(node); return; }
+      if (st.mode === 'hold') {
+        if (t > st.holdUntil) { st.mode = 'resolve'; st.t0 = t + (st.x || 0); }
+        else if (tick) write(st, scramble(st.target, 0));
+        return;
+      }
+      var p = (t - st.t0) / st.dur;
+      if (p < 0) { if (tick) write(st, scramble(st.target, 0)); return; }
+      if (p >= 1) { write(st, st.target); track.delete(node); flash(node, st.dir); return; }
+      if (tick) write(st, scramble(st.target, p));
+    });
+    if (track.size) draf = requestAnimationFrame(dloop);
+  }
+  function xDelay(node) { var r = node.parentElement.getBoundingClientRect(); return clamp(r.left / Math.max(1, innerWidth), 0, 1) * 320 + clamp(r.top / Math.max(1, innerHeight), 0, 1) * 120; }
+  function onMut(recs) {
+    if (!on()) return;
+    var t = now(), open = t < winUntil, per = new Map(), added = [], symTouched = new Set(), i, r;
+    for (i = 0; i < recs.length; i++) {
+      r = recs[i];
+      if (r.type === 'characterData') {
+        var a = per.get(r.target); if (!a) { a = []; per.set(r.target, a); } a.push(r.oldValue);
+      } else if (open && r.addedNodes.length) {
+        for (var j = 0; j < r.addedNodes.length; j++) { var an = r.addedNodes[j]; if (an.nodeType === 1 || an.nodeType === 3) added.push(an); }
+      }
+    }
+    per.forEach(function (olds, node) {
+      if (!node.isConnected || !node.parentElement) return;
+      var st = track.get(node);
+      if (st) {
+        var seq = olds.slice(1).concat([node.data]), changed = false;
+        for (var k = 0; k < seq.length; k++) if (st.mine.indexOf(seq[k]) < 0 && seq[k] !== st.target) { st.target = seq[k]; changed = true; }
+        if (changed) {
+          var a0 = st.origNum, b0 = parseNum(st.target);
+          st.dir = (isFinite(a0) && isFinite(b0) && a0 !== b0) ? (b0 > a0 ? 1 : -1) : 0;
+          st.mode = 'resolve'; st.t0 = t; st.dur = 420; write(st, scramble(st.target, 0));
+        }
+        return;
+      }
+      if (!NUM.test(node.data)) { var row0 = rowOf(node); if (row0) symTouched.add(row0); return; }
+      if (!eligible(node) || !NUM.test(olds[0] || '')) return;
+      if (!open && !node.parentElement.closest('table,[data-aqm-live]')) return;
+      per.set(node, { old: olds[0] });
+    });
+    per.forEach(function (v, node) {
+      if (!v || v.old == null) return;
+      var a1 = parseNum(v.old), b1 = parseNum(node.data), row = rowOf(node);
+      var dir = (row && symTouched.has(row)) ? 0 : (isFinite(a1) && isFinite(b1) && a1 !== b1) ? (b1 > a1 ? 1 : -1) : 0;
+      begin(node, { dur: 340, dir: dir, origNum: a1 });
+      var st2 = track.get(node); if (st2) write(st2, scramble(st2.target, 0));
+    });
+    if (open && added.length) {
+      var list = [];
+      added.forEach(function (n) {
+        if (!n.isConnected) return;
+        if (n.nodeType === 3) { if (eligible(n)) list.push(n); }
+        else if (!n.closest(SKIP)) list = list.concat(numerics(n, true));
+      });
+      if (list.length) {
+        winUntil = Math.max(winUntil, t + 1500);
+        var keys = snap ? keysFor(list) : null;
+        list.forEach(function (n) {
+          if (track.has(n)) return;
+          var dir = 0, k2 = keys && keys.get(n), o = NaN;
+          if (k2 && snap.has(k2)) { o = snap.get(k2); var c = parseNum(n.data); if (isFinite(o) && isFinite(c) && o !== c) dir = c > o ? 1 : -1; }
+          begin(n, { delay: 60 + xDelay(n), dur: 480, dir: dir, origNum: o });
+        });
+      }
+    }
+  }
+  function refreshStart() {
+    if (!on() || !main || !main.isConnected) return;
+    var list = numerics(main, true), keys = keysFor(list);
+    snap = new Map(); keys.forEach(function (k, n) { var st = track.get(n); snap.set(k, parseNum(st ? st.target : n.data)); });
+    winUntil = now() + 10000;
+    list.forEach(function (n) {
+      var st = begin(n, { hold: true, holdMax: 900, dur: 480, dir: 0, origNum: parseNum((track.get(n) || {}).target || n.data) });
+      if (st) st.x = xDelay(n);
+    });
+  }
+  AQM.refresh = refreshStart;
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!b || !main || !main.contains(b)) return;
+    if (/\b(refresh|sync)\b/i.test((b.textContent || '') + ' ' + (b.getAttribute('title') || ''))) refreshStart();
+  }, true);
+  function attachMain() {
+    var m = document.getElementById('apple-main-viewport');
+    if (m === main && (m || !mo)) return;
+    if (mo) { mo.disconnect(); mo = null; }
+    main = m; track.clear(); snap = null; winUntil = 0;
+    if (!m || !window.MutationObserver) return;
+    mo = new MutationObserver(onMut);
+    mo.observe(m, { subtree: true, childList: true, characterData: true, characterDataOldValue: true });
+  }
+  AQM.attach = attachMain;
+})();
+/* ==================== END AQ MOTION ==================== */
+  </script>
 
   <script type="text/babel">
     const { useState, useEffect, useMemo } = React;
@@ -756,7 +1166,7 @@
     });
     // Expired or invalid session: clear stale credentials and return to sign-in
     api.interceptors.response.use(
-      (res) => res,
+      (res) => { try { if (window.AQM && res.config && res.config.method === 'post' && /\/watchlists\/[^/]+\/stocks$/.test(res.config.url || '')) window.AQM.fly(); } catch (e) {} return res; },
       (err) => {
         const status = err.response?.status;
         const url = err.config?.url || '';
@@ -768,6 +1178,15 @@
         return Promise.reject(err);
       }
     );
+
+    // AQ MOTION: runs the breadth-fill animation for the Advance & Decline card (visual only)
+    function AqAdFx({ k }) {
+      const ref = React.useRef(null);
+      useEffect(() => {
+        try { if (window.AQM && ref.current) return window.AQM.ad(ref.current.closest('[data-aqm-ad]')); } catch (e) {}
+      }, [k]);
+      return <span ref={ref} hidden aria-hidden="true"></span>;
+    }
 
     const formatPrice = (val) => Number(val).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const formatVolShort = (val) => {
@@ -3301,6 +3720,9 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         };
       }, [activeNav, user]);
 
+      // AQ MOTION: move the liquid tab marker and attach the motion layer (visual only)
+      useEffect(() => { try { window.AQM && window.AQM.nav(); } catch (e) {} }, [activeNav, user]);
+
       const handleLoginSuccess = (userData, token) => {
         localStorage.setItem('alphaquant_token', token);
         localStorage.setItem('alphaquant_user', JSON.stringify(userData));
@@ -3463,13 +3885,15 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                 <AlphaQuantLogo size="sm" showSubtitle={false} variant="dark" />
               </div>
 
-              <nav className="flex items-center space-x-5 h-full text-[12.5px]">
+              <nav data-aqm-nav="1" className="flex items-center space-x-5 h-full text-[12.5px]">
                 {[
                   ['breadth', 'Market Breadth'],
                   ['screener', 'Screener'],
                 ].map(([key, label]) => (
                   <button
                     key={key}
+                    data-aqm-tab={key}
+                    data-aqm-on={activeNav === key ? '1' : undefined}
                     onClick={() => handleSelectNav(key)}
                     className={`h-full inline-flex items-center border-b-2 whitespace-nowrap transition-colors ${
                       activeNav === key
@@ -3484,6 +3908,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                 {/* HPS Dropdown: HPS / HPS Selected / HPS Mean */}
                 <div className="relative h-full flex items-center shrink-0">
                   <button
+                    data-aqm-on={['hps', 'hps_selected', 'hps_mean_reversion'].includes(activeNav) ? '1' : undefined}
                     onClick={(e) => { e.stopPropagation(); setAdminMenuOpen(false); setHpsMenuOpen(!hpsMenuOpen); }}
                     className={`h-full inline-flex items-center space-x-1 border-b-2 whitespace-nowrap transition-colors ${
                       ['hps', 'hps_selected', 'hps_mean_reversion'].includes(activeNav)
@@ -3522,6 +3947,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                 ].map(([key, label]) => (
                   <button
                     key={key}
+                    data-aqm-tab={key}
+                    data-aqm-on={activeNav === key ? '1' : undefined}
                     onClick={() => handleSelectNav(key)}
                     className={`h-full inline-flex items-center border-b-2 whitespace-nowrap transition-colors ${
                       activeNav === key
@@ -4908,7 +5335,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
               const indexTitle = isFo ? "NIFTY F&O" : "NIFTY 500";
 
               return (
-                <div className="bg-[#0E1524] border border-[#1A2538] rounded-xl p-4 shadow-sm">
+                <div data-aqm-ad="1" className="bg-[#0E1524] border border-[#1A2538] rounded-xl p-4 shadow-sm">
+                  <AqAdFx k={`${isFo ? 'fo' : 'n500'}|${adv}|${dec}|${unc}`} />
                   {/* Card Header with Universe Toggle */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#1A2538] gap-2">
                     <div className="flex items-center space-x-2">
@@ -4944,20 +5372,20 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                   <div className="grid grid-cols-3 gap-2 my-3.5 text-center font-mono">
                     <div className="bg-emerald-500/10 border border-emerald-500/20 p-2.5 rounded-lg">
                       <div className="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">Advances</div>
-                      <div className="text-base font-black text-emerald-400 mt-0.5 tabular-nums">▲ {adv}</div>
-                      <div className="text-[10px] text-emerald-400/80 font-medium">{advPct}%</div>
+                      <div className="text-base font-black text-emerald-400 mt-0.5 tabular-nums">▲ <span data-aqm-n="1" data-v={adv}>{adv}</span></div>
+                      <div className="text-[10px] text-emerald-400/80 font-medium"><span data-aqm-n="1" data-d="1" data-v={advPct}>{advPct}</span>%</div>
                     </div>
 
                     <div className="bg-slate-800/40 border border-slate-700/40 p-2.5 rounded-lg">
                       <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Unchanged</div>
-                      <div className="text-base font-black text-slate-300 mt-0.5 tabular-nums">{unc}</div>
-                      <div className="text-[10px] text-slate-400 font-medium">{uncPct}%</div>
+                      <div className="text-base font-black text-slate-300 mt-0.5 tabular-nums"><span data-aqm-n="1" data-v={unc}>{unc}</span></div>
+                      <div className="text-[10px] text-slate-400 font-medium"><span data-aqm-n="1" data-d="1" data-v={uncPct}>{uncPct}</span>%</div>
                     </div>
 
                     <div className="bg-rose-500/10 border border-rose-500/20 p-2.5 rounded-lg">
                       <div className="text-[10px] uppercase tracking-wider text-rose-400 font-semibold">Declines</div>
-                      <div className="text-base font-black text-rose-400 mt-0.5 tabular-nums">▼ {dec}</div>
-                      <div className="text-[10px] text-rose-400/80 font-medium">{decPct}%</div>
+                      <div className="text-base font-black text-rose-400 mt-0.5 tabular-nums">▼ <span data-aqm-n="1" data-v={dec}>{dec}</span></div>
+                      <div className="text-[10px] text-rose-400/80 font-medium"><span data-aqm-n="1" data-d="1" data-v={decPct}>{decPct}</span>%</div>
                     </div>
                   </div>
 
@@ -4969,7 +5397,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                       <span className="text-rose-400 font-semibold">{decPct}% Declines</span>
                     </div>
 
-                    <div className="h-4 w-full bg-[#0A0F1A] rounded-md overflow-hidden flex border border-[#1A2538] p-0.5">
+                    <div data-aqm-liq="1" data-adv={advPct} data-unc={uncPct} data-dec={decPct} className="aqm-liq h-4 w-full bg-[#0A0F1A] rounded-md overflow-hidden flex border border-[#1A2538] p-0.5">
+                      <canvas aria-hidden="true"></canvas>
                       <div 
                         style={{ width: `${advPct}%` }}
                         className="bg-gradient-to-r from-emerald-600 to-emerald-400 h-full rounded-sm transition-all duration-500 relative group"
@@ -13001,7 +13430,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       const dispBar = hoverBar || (candles && candles.length ? candles[candles.length - 1] : null);
       const pivPrice = (levelLine && levelLine.price > 0) ? levelLine.price : (candles && candles.length ? Math.max(...candles.slice(-26).map(c => c.high)) : null);
       return (
-        <div className="bg-[#0E131D] border border-white/[0.08] hover:border-white/[0.18] rounded-lg p-3.5 flex flex-col gap-1.5 transition-colors">
+        <div data-aqm-tilt="1" className="bg-[#0E131D] border border-white/[0.08] hover:border-white/[0.18] rounded-lg p-3.5 flex flex-col gap-1.5 transition-colors">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className={`text-[11px] font-normal ${eyebrowCls || 'text-slate-400'}`}>
@@ -13025,17 +13454,17 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           <div className="flex items-center flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] font-mono text-slate-400">
             {dispBar && (
               <React.Fragment>
-                <span>O <strong className="text-slate-200">{Number(dispBar.open).toFixed(1)}</strong></span>
-                <span>H <strong className="text-slate-200">{Number(dispBar.high).toFixed(1)}</strong></span>
-                <span>L <strong className="text-slate-200">{Number(dispBar.low).toFixed(1)}</strong></span>
-                <span>C <strong className="text-slate-200">{Number(dispBar.close).toFixed(1)}</strong></span>
+                <span data-aqm-skip="1">O <strong className="text-slate-200">{Number(dispBar.open).toFixed(1)}</strong></span>
+                <span data-aqm-skip="1">H <strong className="text-slate-200">{Number(dispBar.high).toFixed(1)}</strong></span>
+                <span data-aqm-skip="1">L <strong className="text-slate-200">{Number(dispBar.low).toFixed(1)}</strong></span>
+                <span data-aqm-skip="1">C <strong className="text-slate-200">{Number(dispBar.close).toFixed(1)}</strong></span>
               </React.Fragment>
             )}
             {stats && stats.map(([l, v]) => (
               <span key={l}>{l} <strong className="text-slate-200">{v}</strong></span>
             ))}
           </div>
-          <div className="relative w-full h-[190px] sm:h-[230px] bg-[#0E131D] overflow-hidden mt-1">
+          <div data-aqm-flat="1" className="relative w-full h-[190px] sm:h-[230px] bg-[#0E131D] overflow-hidden mt-1">
             {pivPrice != null && (
               <div className={`absolute left-0 top-2 z-10 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold pointer-events-none ${levelLine ? 'bg-amber-600 text-white' : 'bg-emerald-700 text-white'}`}>
                 {levelLine ? `${levelLine.title || 'Support'} ₹${Number(pivPrice).toFixed(1)}` : `pivot ₹${Number(pivPrice).toFixed(1)}`}
