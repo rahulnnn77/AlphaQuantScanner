@@ -3490,7 +3490,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                   <button
                     onClick={(e) => { e.stopPropagation(); setHpsMenuOpen(false); setAdminMenuOpen(!adminMenuOpen); }}
                     className={`h-full inline-flex items-center space-x-1.5 border-b-2 whitespace-nowrap transition-colors ${
-                      ['rules', 'access_management', 'users', 'broker_auth', 'telegram_alerts'].includes(activeNav)
+                      ['rules', 'access_management', 'users', 'broker_auth', 'telegram_alerts', 'platform_updates'].includes(activeNav)
                         ? 'border-cyan-400 text-white font-semibold'
                         : 'border-transparent text-slate-400 hover:text-slate-200 font-medium'
                     }`}
@@ -3521,6 +3521,11 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                         <button onClick={() => handleSelectNav('telegram_alerts')} className={`w-full flex items-center justify-between px-3 py-2 rounded-md transition-colors ${activeNav === 'telegram_alerts' ? 'bg-white/[0.08] text-white font-medium' : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'}`}>
                           <span>Telegram Alerts</span>
                           <span className={`w-1.5 h-1.5 rounded-full ${telegramActive ? 'bg-emerald-400' : 'bg-amber-400'}`}></span>
+                        </button>
+                        <div className="h-px bg-white/[0.06] my-1" />
+                        <button onClick={() => handleSelectNav('platform_updates')} className={`w-full flex items-center justify-between px-3 py-2 rounded-md transition-colors ${activeNav === 'platform_updates' ? 'bg-white/[0.08] text-white font-medium' : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'}`}>
+                          <span>Platform Updates</span>
+                          <span className="px-1.5 py-0.2 rounded text-[9.5px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v2.5</span>
                         </button>
                       </div>
                     </>
@@ -3632,6 +3637,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                 <button type="button" onClick={() => updateHpsLight(false)} className={`px-2 py-0.5 rounded transition-colors ${!hpsLight ? 'bg-white/[0.16] text-white font-semibold' : 'text-slate-400 hover:text-slate-200'}`}>Dark</button>
                 <button type="button" onClick={() => updateHpsLight(true)} className={`px-2 py-0.5 rounded transition-colors ${hpsLight ? 'bg-white text-slate-900 font-semibold' : 'text-slate-400 hover:text-slate-200'}`}>Light</button>
               </div>
+              <PriceAlertsBellWidget onOpenStock={setSelectedStock} />
+              <ResearchMilestoneWidget user={user} />
               <button
                 onClick={() => handleSelectNav('profile')}
                 className={`px-2.5 py-1 rounded-md transition-colors ${activeNav === 'profile' ? 'bg-white/[0.08] text-white font-medium' : 'text-slate-300 hover:text-white hover:bg-white/[0.04]'}`}
@@ -3835,6 +3842,18 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                         <span>Telegram Alerts</span>
                         <span className={`w-1.5 h-1.5 rounded-full ${telegramActive ? 'bg-emerald-400' : 'bg-amber-400'}`}></span>
                       </button>
+
+                      <button
+                        onClick={() => handleSelectNav('platform_updates')}
+                        className={`apple-nav-pill w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg font-medium ${
+                          activeNav === 'platform_updates'
+                            ? 'aq-nav-active-pill'
+                            : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
+                        }`}
+                      >
+                        <span>Platform Updates</span>
+                        <span className="text-[10px] font-mono text-cyan-400">v2.5</span>
+                      </button>
                     </div>
                   )}
 
@@ -3869,8 +3888,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             {/* Main Content Viewport */}
             <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#0A0E17]">
               {/* Main Content Area */}
-              <main id="apple-main-viewport" className="flex-1 overflow-y-auto p-4 md:p-5 space-y-6 transition-colors">
-                <div className="flex md:hidden items-center justify-between gap-2 -mb-3">
+              <main id="apple-main-viewport" className={`flex-1 overflow-y-auto transition-colors ${activeNav === 'screener' ? 'px-2.5 py-2 md:px-3 md:py-2' : 'p-4 md:p-5 space-y-6'}`}>
+                <div className="flex md:hidden items-center justify-between gap-2 mb-2">
                   <div className="relative flex-1">
                     <input
                       type="text"
@@ -3902,7 +3921,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                     <button type="button" onClick={() => updateHpsLight(true)} className={`px-2.5 py-0.5 rounded ${hpsLight ? 'bg-[#111827] text-white font-semibold' : 'text-slate-400'}`}>Light</button>
                   </div>
                 </div>
-                <div key={activeNav} className="apple-page-view space-y-6">
+                <div key={activeNav} className={`apple-page-view ${activeNav === 'screener' ? 'space-y-2' : 'space-y-6'}`}>
                   {activeNav === 'breadth' && (
                     <MarketBreadthSection onSelectStock={setSelectedStock} />
                   )}
@@ -3932,6 +3951,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                   {activeNav === 'users' && <UsersManager onBack={() => setActiveNav('breadth')} />}
                   {activeNav === 'broker_auth' && <BrokerAuthView brokerSession={brokerSession} onConnected={checkBrokerStatus} onBack={() => setActiveNav('breadth')} />}
                   {activeNav === 'telegram_alerts' && <TelegramAlertsView onStatusChange={checkBrokerStatus} onBack={() => setActiveNav('breadth')} />}
+                  {activeNav === 'platform_updates' && <PlatformUpdatesView onBack={() => setActiveNav('breadth')} />}
                   {activeNav === 'profile' && <ProfileView onBack={() => setActiveNav('breadth')} />}
                 </div>
 
@@ -12739,6 +12759,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                               setPriceAlerts(next);
                               try { localStorage.setItem(`aq_alerts_v1_${getAqUserKey()}_${stock.symbol}`, JSON.stringify(next)); } catch {}
                               if (drawEngRef.current) drawEngRef.current.repaint();
+                              window.dispatchEvent(new Event('aq:alerts-changed'));
                             }
                             setAlertModalOpen(false);
                           } catch (err) {
@@ -12770,6 +12791,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                         setPriceAlerts(next);
                         try { localStorage.setItem(`aq_alerts_v1_${getAqUserKey()}_${stock.symbol}`, JSON.stringify(next)); } catch {}
                         if (drawEngRef.current) drawEngRef.current.repaint();
+                        window.dispatchEvent(new Event('aq:alerts-changed'));
                       } catch (err) {
                         console.error('Delete alert failed:', err);
                       }
@@ -12986,6 +13008,534 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       );
     }
 
+    /* Complete NSE-only Sectoral Indices & Constituents (from Dhan NSE Sectoral List) */
+    const NSE_SECTORAL_INDICES = [
+      { id: 'oil_gas', name: 'Nifty Oil & Gas', symbol: 'OILIETF', chartSymbol: 'OILIETF', constituents: ['AEGISLOG', 'OIL', 'ONGC', 'MGL', 'BPCL', 'HINDPETRO', 'ATGL', 'IOC', 'GAIL', 'RELIANCE', 'IGL', 'PETRONET', 'GUJGASLTD', 'CASTROLIND', 'GSPL'] },
+      { id: 'bank', name: 'Nifty Bank', symbol: 'BANKNIFTY', chartSymbol: 'BANKNIFTY', constituents: ['HDFCBANK', 'ICICIBANK', 'SBIN', 'KOTAKBANK', 'AXISBANK', 'INDUSINDBK', 'BANKBARODA', 'PNB', 'FEDERALBNK', 'IDFCFIRSTB', 'AUBANK', 'CANBK'] },
+      { id: 'psu_bank', name: 'Nifty PSU Bank', symbol: 'PSUBNKBEES', chartSymbol: 'PSUBNKBEES', constituents: ['SBIN', 'BANKBARODA', 'PNB', 'CANBK', 'UNIONBANK', 'INDIANB', 'BANKINDIA', 'MAHABANK', 'UCOBANK', 'CENTRALBK', 'IOB', 'PSB'] },
+      { id: 'pvt_bank', name: 'Nifty Private Bank', symbol: 'PVTBANIETF', chartSymbol: 'PVTBANIETF', constituents: ['HDFCBANK', 'ICICIBANK', 'KOTAKBANK', 'AXISBANK', 'INDUSINDBK', 'FEDERALBNK', 'IDFCFIRSTB', 'RBLBANK', 'BANDHANBNK', 'CUB'] },
+      { id: 'fin_serv', name: 'Nifty Financial Services', symbol: 'CNXFINANCE', chartSymbol: 'CNXFINANCE', constituents: ['HDFCBANK', 'ICICIBANK', 'BAJFINANCE', 'SBIN', 'KOTAKBANK', 'AXISBANK', 'BAJAJFINSV', 'JIOFIN', 'SBILIFE', 'HDFCLIFE', 'SHRIRAMFIN', 'CHOLAFIN', 'PFC', 'RECLTD', 'ICICIGI', 'SBICARD', 'MUTHOOTFIN', 'LICHSGFIN', '360ONE', 'MCX'] },
+      { id: 'it', name: 'Nifty IT', symbol: 'CNXIT', chartSymbol: 'CNXIT', constituents: ['TCS', 'INFY', 'HCLTECH', 'WIPRO', 'TECHM', 'LTIM', 'PERSISTENT', 'COFORGE', 'MPHASIS', 'LTTS'] },
+      { id: 'pharma', name: 'Nifty Pharma', symbol: 'PHARMABEES', chartSymbol: 'PHARMABEES', constituents: ['SUNPHARMA', 'CIPLA', 'DRREDDY', 'DIVISLAB', 'LUPIN', 'AUROPHARMA', 'TORNTPHARM', 'ZYDUSLIFE', 'ALKEM', 'BIOCON', 'GLENMARK', 'IPCALAB', 'LAURUSLABS', 'ABBOTINDIA', 'GLAXO', 'GRANULES', 'NATCOPHARM', 'MANKIND', 'AJANTPHARM', 'JBCHEPHARM'] },
+      { id: 'healthcare', name: 'Nifty Healthcare', symbol: 'HEALTHY', chartSymbol: 'HEALTHY', constituents: ['SUNPHARMA', 'CIPLA', 'DRREDDY', 'DIVISLAB', 'APOLLOHOSP', 'MAXHEALTH', 'LUPIN', 'AUROPHARMA', 'TORNTPHARM', 'ZYDUSLIFE', 'ALKEM', 'FORTIS', 'SYNGENE', 'LALPATHLAB', 'METROPOLIS', 'GLENMARK', 'LAURUSLABS', 'BIOCON', 'MANKIND', 'GRANULES'] },
+      { id: 'midsmall_hc', name: 'Nifty MidSmall Healthcare', symbol: 'MSHLTH', chartSymbol: 'HEALTHY', isBasket: true, constituents: ['MAXHEALTH', 'FORTIS', 'AUROPHARMA', 'LUPIN', 'ALKEM', 'GLENMARK', 'LAURUSLABS', 'BIOCON', 'IPCALAB', 'LALPATHLAB', 'SYNGENE', 'ABBOTINDIA', 'AJANTPHARM', 'JBCHEPHARM', 'GRANULES', 'NATCOPHARM', 'ASTERDM', 'KIMS', 'RAINBOW', 'METROPOLIS'] },
+      { id: 'auto', name: 'Nifty Auto', symbol: 'AUTOBEES', chartSymbol: 'AUTOBEES', constituents: ['M&M', 'MARUTI', 'TATAMOTORS', 'BAJAJ-AUTO', 'EICHERMOT', 'HEROMOTOCO', 'TVSMOTOR', 'BHARATFORG', 'ASHOKLEY', 'BALKRISIND', 'MRF', 'APOLLOTYRE', 'BOSCHLTD', 'MOTHERSON', 'EXIDEIND'] },
+      { id: 'fmcg', name: 'Nifty FMCG', symbol: 'FMCGIETF', chartSymbol: 'FMCGIETF', constituents: ['HINDUNILVR', 'ITC', 'NESTLEIND', 'BRITANNIA', 'TATACONSUM', 'GODREJCP', 'DABUR', 'MARICO', 'COLPAL', 'VBL', 'UBL', 'UNITDSPR', 'RADICO', 'EMAMILTD', 'PGHH'] },
+      { id: 'metal', name: 'Nifty Metal', symbol: 'METALIETF', chartSymbol: 'METALIETF', constituents: ['TATASTEEL', 'HINDALCO', 'JSWSTEEL', 'VEDL', 'JINDALSTEL', 'NMDC', 'SAIL', 'NATIONALUM', 'HINDZINC', 'APLAPOLLO', 'ADANIENT', 'JSL', 'RATNAMANI', 'WELCORP', 'HINDCOPPER'] },
+      { id: 'media', name: 'Nifty Media', symbol: 'NIFTY_MEDIA', chartSymbol: 'NIFTY_MEDIA', isBasket: true, constituents: ['ZEEL', 'SUNTV', 'PVRINOX', 'NAZARA', 'NETWORK18', 'SAREGAMA', 'TIPSMUSIC', 'HATHWAY'] },
+      { id: 'realty', name: 'Nifty Realty', symbol: 'MOREALTY', chartSymbol: 'MOREALTY', constituents: ['DLF', 'GODREJPROP', 'LODHA', 'OBEROIRLTY', 'PRESTIGE', 'PHOENIXLTD', 'BRIGADE', 'SOBHA', 'MAHLIFE', 'RAYMOND'] },
+      { id: 'energy', name: 'Nifty Energy', symbol: 'CNXENERGY', chartSymbol: 'CNXENERGY', constituents: ['RELIANCE', 'NTPC', 'ONGC', 'POWERGRID', 'TATAPOWER', 'ADANIGREEN', 'ADANIPOWER', 'BPCL', 'IOC', 'GAIL', 'COALINDIA', 'ADANIENSOL', 'JSWENERGY', 'NHPC', 'TORNTPOWER', 'CESC', 'HINDPETRO', 'PETRONET', 'SJVN', 'IGL'] },
+      { id: 'cons_dur', name: 'Nifty Consumer Durables', symbol: 'CONSRDURBL', chartSymbol: 'CONSUMBEES', isBasket: true, constituents: ['TITAN', 'DIXON', 'HAVELLS', 'VOLTAS', 'BLUESTARCO', 'CROMPTON', 'WHIRLPOOL', 'KALYANKJIL', 'BATAINDIA', 'RELAXO', 'CENTURYPLY', 'KAJARIACER', 'VGUARD', 'AMBER', 'CERA'] },
+      { id: 'infra', name: 'Nifty Infrastructure', symbol: 'INFRABEES', chartSymbol: 'INFRABEES', constituents: ['LT', 'RELIANCE', 'BHARTIARTL', 'NTPC', 'POWERGRID', 'ULTRACEMCO', 'GRASIM', 'ADANIPORTS', 'INDIGO', 'ONGC', 'BPCL', 'IOC', 'GAIL', 'DLF', 'SIEMENS', 'CUMMINSIND', 'ABB', 'BHEL', 'CONCOR', 'HAL'] },
+      { id: 'commodities', name: 'Nifty Commodities', symbol: 'COMMOIETF', chartSymbol: 'COMMOIETF', constituents: ['RELIANCE', 'ULTRACEMCO', 'TATASTEEL', 'HINDALCO', 'JSWSTEEL', 'NTPC', 'ONGC', 'GRASIM', 'VEDL', 'COALINDIA', 'BPCL', 'IOC', 'AMBUJACEM', 'SHREECEM', 'PIDILITIND', 'SRF', 'PIIND', 'UPL', 'JINDALSTEL', 'NMDC'] },
+      { id: 'consumption', name: 'Nifty India Consumption', symbol: 'CONSUMBEES', chartSymbol: 'CONSUMBEES', constituents: ['BHARTIARTL', 'HINDUNILVR', 'ITC', 'M&M', 'MARUTI', 'TITAN', 'TRENT', 'NESTLEIND', 'ASIANPAINT', 'DLF', 'INDIGO', 'DMART', 'BRITANNIA', 'GODREJCP', 'VBL', 'TATACONSUM', 'DIXON', 'HAVELLS', 'APOLLOHOSP'] },
+      { id: 'chemicals', name: 'Nifty Chemicals', symbol: 'NIFTYCHEM', chartSymbol: 'SOLARINDS', isBasket: true, constituents: ['PIDILITIND', 'SRF', 'PIIND', 'UPL', 'SOLARINDS', 'LINDEINDIA', 'DEEPAKNTR', 'NAVINFLUOR', 'TATACHEM', 'AARTIIND', 'ATUL', 'FLUOROCHEM', 'CLEAN', 'FINEORG', 'ALKYLAMINE', 'COROMANDEL', 'CHAMBLFERT', 'BAYERCROP', 'SUMICHEM', 'VINATIORGA'] },
+      { id: 'cap_mkt', name: 'Nifty Capital Markets', symbol: 'NIFTYCAPMKT', chartSymbol: 'BSE', isBasket: true, constituents: ['BSE', 'CDSL', 'MCX', 'ANGELONE', 'CAMS', 'HDFCAMC', 'NAM-INDIA', '360ONE', 'MOTILALOFS', 'ANANDRATHI', 'KFINTECH', 'NUVAMA', 'UTIAMC', 'IEX'] },
+      { id: 'defence', name: 'Nifty India Defence', symbol: 'MODEFENCE', chartSymbol: 'MODEFENCE', constituents: ['HAL', 'BEL', 'MAZDOCK', 'SOLARINDS', 'BDL', 'COCHINSHIP', 'GRSE', 'BEML', 'DATAPATTNS', 'MTARTECH', 'ASTRAZEN', 'ASTRAMICRO', 'PARAS', 'ZEN'] }
+    ];
+
+    function SectoralRsStudio({ onBack, liveMarketOpen, liveTs }) {
+      const [liveMap, setLiveMap] = useState({});
+      const [loading, setLoading] = useState(true);
+      const [selectedSectorId, setSelectedSectorId] = useState(NSE_SECTORAL_INDICES[0].id);
+      const [drilledSectorId, setDrilledSectorId] = useState(null); // null = Level 1 (All Sectors), id = Level 2 (Constituents)
+      const [selectedStockSym, setSelectedStockSym] = useState(null);
+      const [chartTarget, setChartTarget] = useState('index'); // 'index' | 'stock'
+      const [metricMode, setMetricMode] = useState('rs'); // 'raw' | 'rs'
+      const [sortCol, setSortCol] = useState('p3m'); // 'change_pct' | 'p1m' | 'p3m' | 'p6m' | 'p12m'
+      const [sortDir, setSortDir] = useState('desc');
+      const [searchQ, setSearchQ] = useState('');
+      const [fullChart, setFullChart] = useState(false);
+      const [wlList, setWlList] = useState([]);
+      const [wlOpen, setWlOpen] = useState(false);
+      const [wlBusy, setWlBusy] = useState(false);
+      const [wlMsg, setWlMsg] = useState('');
+
+      const loadWatchlists = async () => {
+        try {
+          const res = await api.get('/watchlists');
+          if (res.data?.watchlists) setWlList(res.data.watchlists);
+        } catch (e) {}
+      };
+      useEffect(() => { loadWatchlists(); }, []);
+
+      const addChartSymToWl = async (wlId) => {
+        setWlBusy(true);
+        setWlMsg('');
+        try {
+          await api.post(`/watchlists/${wlId}/stocks`, {
+            symbol: activeChartObj.symbol,
+            exchange: 'NSE',
+            company_name: activeChartObj.name || activeChartObj.symbol,
+            sector: activeChartObj.sector || 'Equities'
+          });
+          const target = wlList.find(w => w.id === wlId);
+          setWlMsg(`Added ${activeChartObj.symbol} to ${target ? target.name : 'Watchlist'}`);
+          loadWatchlists();
+          setTimeout(() => { setWlMsg(''); setWlOpen(false); }, 1500);
+        } catch (err) {
+          setWlMsg(err.response?.data?.detail || 'Already in watchlist');
+          setTimeout(() => setWlMsg(''), 2200);
+        } finally {
+          setWlBusy(false);
+        }
+      };
+
+      useEffect(() => {
+        let alive = true;
+        const allSyms = new Set(['NIFTY']);
+        NSE_SECTORAL_INDICES.forEach(sec => {
+          if (!sec.isBasket) allSyms.add(sec.symbol);
+          sec.constituents.forEach(c => allSyms.add(c));
+        });
+        const pull = async () => {
+          try {
+            const res = await api.post('/watchlists/screener-live', { symbols: [...allSyms] });
+            if (alive && res.data?.data) setLiveMap(res.data.data);
+          } catch (e) {}
+          if (alive) setLoading(false);
+        };
+        pull();
+        const iv = setInterval(pull, 30000);
+        return () => { alive = false; clearInterval(iv); };
+      }, []);
+
+      const rsBySym = useMemo(() => {
+        const m = new Map();
+        RS_DATA.forEach(s => m.set(s.symbol, s));
+        SECTOR_INDICES_DATA.forEach(s => { if (!m.has(s.symbol)) m.set(s.symbol, s); });
+        return m;
+      }, []);
+
+      const niftyBench = useMemo(() => {
+        const q = liveMap['NIFTY'] || {};
+        return {
+          ltp: q.ltp ?? 25607,
+          change_pct: q.change_pct ?? 0,
+          p1m: q.p1m ?? 0,
+          p3m: q.p3m ?? 0,
+          p6m: q.p6m ?? 0,
+          p12m: q.p12m ?? 0
+        };
+      }, [liveMap]);
+
+      const sectorRows = useMemo(() => {
+        return NSE_SECTORAL_INDICES.map(sec => {
+          const direct = !sec.isBasket ? liveMap[sec.symbol] : null;
+          const cQuotes = sec.constituents.map(c => liveMap[c]).filter(x => x && x.ltp != null);
+          const avg = (k) => {
+            const vals = cQuotes.map(x => x[k]).filter(v => v != null);
+            return vals.length ? +(vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2) : null;
+          };
+          const fallback = rsBySym.get(sec.symbol);
+          const ltp = direct?.ltp ?? fallback?.ltp ?? (cQuotes.length ? +(1000 * (1 + (avg('p12m') || 0) / 100)).toFixed(1) : null);
+          const change_pct = direct?.change_pct ?? avg('change_pct') ?? fallback?.change_pct ?? 0;
+          const p1m = direct?.p1m ?? avg('p1m') ?? fallback?.rs_data?.['1M']?.stock ?? 0;
+          const p3m = direct?.p3m ?? avg('p3m') ?? fallback?.rs_data?.['3M']?.stock ?? 0;
+          const p6m = direct?.p6m ?? avg('p6m') ?? fallback?.rs_data?.['6M']?.stock ?? 0;
+          const p12m = direct?.p12m ?? avg('p12m') ?? fallback?.rs_data?.['12M']?.stock ?? 0;
+          return {
+            ...sec,
+            ltp,
+            change_pct,
+            raw: { p1m, p3m, p6m, p12m },
+            rs: {
+              p1m: +(p1m - niftyBench.p1m).toFixed(2),
+              p3m: +(p3m - niftyBench.p3m).toFixed(2),
+              p6m: +(p6m - niftyBench.p6m).toFixed(2),
+              p12m: +(p12m - niftyBench.p12m).toFixed(2),
+            }
+          };
+        });
+      }, [liveMap, niftyBench, rsBySym]);
+
+      const activeSector = useMemo(() => {
+        const targetId = drilledSectorId || selectedSectorId;
+        return sectorRows.find(s => s.id === targetId) || sectorRows[0];
+      }, [sectorRows, drilledSectorId, selectedSectorId]);
+
+      const constituentRows = useMemo(() => {
+        if (!drilledSectorId || !activeSector) return [];
+        return activeSector.constituents.map(sym => {
+          const q = liveMap[sym] || {};
+          const ref = rsBySym.get(sym) || {};
+          const ltp = q.ltp ?? ref.ltp ?? 0;
+          const change_pct = q.change_pct ?? ref.change_pct ?? 0;
+          const p1m = q.p1m ?? ref.rs_data?.['1M']?.stock ?? 0;
+          const p3m = q.p3m ?? ref.rs_data?.['3M']?.stock ?? 0;
+          const p6m = q.p6m ?? ref.rs_data?.['6M']?.stock ?? 0;
+          const p12m = q.p12m ?? ref.rs_data?.['12M']?.stock ?? 0;
+          return {
+            symbol: sym,
+            name: ref.name || sym,
+            isFo: ref.universe === 'both',
+            sector: activeSector.name,
+            ltp,
+            change_pct,
+            raw: { p1m, p3m, p6m, p12m },
+            rs: {
+              p1m: +(p1m - activeSector.raw.p1m).toFixed(2),
+              p3m: +(p3m - activeSector.raw.p3m).toFixed(2),
+              p6m: +(p6m - activeSector.raw.p6m).toFixed(2),
+              p12m: +(p12m - activeSector.raw.p12m).toFixed(2),
+            },
+            fullStock: ref.symbol ? ref : {
+              symbol: sym, name: sym, sector: activeSector.name, ltp, change_pct,
+              ath: q.ath || ltp, h52: q.h52 || ltp, l52: q.l52 || ltp,
+              e21: q.e21 || ltp, e50: q.e50 || ltp, e200: q.e200 || ltp, rsi: q.rsi || 50, vol_x: q.vol_x || 1, rs: 50,
+              rs_data: { '1M': { stock: p1m, sector: activeSector.raw.p1m, diff: p1m - activeSector.raw.p1m }, '3M': { stock: p3m, sector: activeSector.raw.p3m, diff: p3m - activeSector.raw.p3m }, '6M': { stock: p6m, sector: activeSector.raw.p6m, diff: p6m - activeSector.raw.p6m }, '12M': { stock: p12m, sector: activeSector.raw.p12m, diff: p12m - activeSector.raw.p12m } }
+            }
+          };
+        });
+      }, [drilledSectorId, activeSector, liveMap, rsBySym]);
+
+      const getSortVal = (row) => {
+        if (sortCol === 'change_pct') return row.change_pct ?? -999;
+        return (metricMode === 'rs' ? row.rs[sortCol] : row.raw[sortCol]) ?? -999;
+      };
+
+      const displayRows = useMemo(() => {
+        const base = drilledSectorId ? constituentRows : sectorRows;
+        const term = searchQ.trim().toUpperCase();
+        const filtered = term ? base.filter(r => (r.name || '').toUpperCase().includes(term) || (r.symbol || '').toUpperCase().includes(term)) : base;
+        return [...filtered].sort((a, b) => sortDir === 'desc' ? getSortVal(b) - getSortVal(a) : getSortVal(a) - getSortVal(b));
+      }, [drilledSectorId, constituentRows, sectorRows, searchQ, sortCol, sortDir, metricMode]);
+
+      const toggleSort = (col) => {
+        if (sortCol === col) setSortDir(d => d === 'desc' ? 'asc' : 'desc');
+        else { setSortCol(col); setSortDir('desc'); }
+      };
+
+      // Keyboard Up/Down flipping across sectors or constituent stocks
+      useEffect(() => {
+        const onKey = (e) => {
+          if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+          if (e.key === 'Escape' && fullChart) { setFullChart(false); return; }
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+          e.preventDefault();
+          const step = e.key === 'ArrowDown' ? 1 : -1;
+          if (drilledSectorId) {
+            const idx = displayRows.findIndex(r => r.symbol === selectedStockSym);
+            const next = displayRows[Math.max(0, Math.min(displayRows.length - 1, idx + step))];
+            if (next) { setSelectedStockSym(next.symbol); setChartTarget('stock'); }
+          } else {
+            const idx = displayRows.findIndex(r => r.id === selectedSectorId);
+            const next = displayRows[Math.max(0, Math.min(displayRows.length - 1, idx + step))];
+            if (next) { setSelectedSectorId(next.id); setChartTarget('index'); }
+          }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [displayRows, drilledSectorId, selectedSectorId, selectedStockSym, fullChart]);
+
+      const activeChartObj = useMemo(() => {
+        if (drilledSectorId && chartTarget === 'stock' && selectedStockSym) {
+          const found = constituentRows.find(r => r.symbol === selectedStockSym);
+          if (found) return found.fullStock;
+        }
+        const idxSym = activeSector?.chartSymbol || 'BANKNIFTY';
+        const ref = rsBySym.get(idxSym);
+        if (ref) return { ...ref, name: activeSector.name };
+        return {
+          symbol: idxSym, name: activeSector?.name || idxSym, sector: activeSector?.name || 'Sector Index',
+          ltp: activeSector?.ltp || 0, change_pct: activeSector?.change_pct || 0,
+          ath: activeSector?.ltp || 0, h52: activeSector?.ltp || 0, l52: activeSector?.ltp || 0,
+          e21: activeSector?.ltp || 0, e50: activeSector?.ltp || 0, e200: activeSector?.ltp || 0,
+          rsi: 55, vol_x: 1, rs: 70,
+          rs_data: { '1M': { stock: activeSector?.raw.p1m || 0, sector: niftyBench.p1m, diff: activeSector?.rs.p1m || 0 }, '3M': { stock: activeSector?.raw.p3m || 0, sector: niftyBench.p3m, diff: activeSector?.rs.p3m || 0 }, '6M': { stock: activeSector?.raw.p6m || 0, sector: niftyBench.p6m, diff: activeSector?.rs.p6m || 0 }, '12M': { stock: activeSector?.raw.p12m || 0, sector: niftyBench.p12m, diff: activeSector?.rs.p12m || 0 } }
+        };
+      }, [drilledSectorId, chartTarget, selectedStockSym, constituentRows, activeSector, rsBySym, niftyBench]);
+
+      const fmtRet = (v) => {
+        if (v == null || isNaN(v)) return '—';
+        return `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`;
+      };
+      const retCls = (v) => v > 0 ? 'text-emerald-400' : (v < 0 ? 'text-rose-400' : 'text-slate-400');
+
+      const renderChartPane = (isFull = false) => (
+        <div className={`flex flex-col min-h-0 rounded-lg bg-[#0A0E17] border border-[#1A2538] overflow-hidden ${isFull ? 'w-full h-full' : ''}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-[#1A2538] shrink-0 bg-[#0B111D]/60">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <strong className="text-sm font-semibold text-white truncate">{activeChartObj.name}</strong>
+              <span className="text-[11px] font-mono text-slate-500 shrink-0">NSE:{activeChartObj.symbol}</span>
+              {drilledSectorId && (
+                <div className="flex items-center gap-2.5 text-[11px] pl-2 border-l border-[#1A2538]">
+                  <button
+                    onClick={() => setChartTarget('index')}
+                    className={`transition-colors ${chartTarget === 'index' ? 'text-white font-semibold underline underline-offset-4' : 'text-slate-400 hover:text-slate-200'}`}
+                  >
+                    Index
+                  </button>
+                  <button
+                    onClick={() => { if (!selectedStockSym && displayRows[0]) setSelectedStockSym(displayRows[0].symbol); setChartTarget('stock'); }}
+                    className={`transition-colors ${chartTarget === 'stock' ? 'text-white font-semibold underline underline-offset-4' : 'text-slate-400 hover:text-slate-200'}`}
+                  >
+                    Stock
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-2.5 ml-auto">
+              {!drilledSectorId && activeSector && (
+                <button
+                  onClick={() => { setDrilledSectorId(activeSector.id); setSelectedStockSym(activeSector.constituents[0]); setChartTarget('stock'); setSearchQ(''); }}
+                  className="px-2 py-0.5 rounded text-[11px] font-mono border border-cyan-500/40 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20 font-medium transition-colors"
+                >
+                  {activeSector.constituents.length} Stocks &rarr;
+                </button>
+              )}
+
+              {/* + Watchlist Dropdown directly inside Chart Header */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => { setWlOpen(o => !o); if (!wlList.length) loadWatchlists(); }}
+                  className="px-2.5 py-1 rounded-md text-[11px] font-mono border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 hover:text-white transition-colors flex items-center gap-1"
+                  title={`Add ${activeChartObj.symbol} to Watchlist`}
+                >
+                  <span>+ Watchlist</span>
+                </button>
+                {wlOpen && (
+                  <div className="absolute right-0 mt-1.5 w-56 rounded-lg bg-[#0D1422] border border-[#1F2C42] shadow-2xl p-2 z-50 text-xs">
+                    <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#1A2538] text-[11px] font-semibold text-slate-300">
+                      <span>Add {activeChartObj.symbol} to:</span>
+                      <button onClick={() => setWlOpen(false)} className="text-slate-500 hover:text-slate-300 px-1">x</button>
+                    </div>
+                    {wlMsg && (
+                      <div className="mb-1.5 px-2 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10.5px] font-mono">
+                        {wlMsg}
+                      </div>
+                    )}
+                    <div className="max-h-44 overflow-y-auto space-y-0.5">
+                      {wlList.length === 0 ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const c = await api.post('/watchlists', { name: 'Main Portfolio' });
+                              const newId = c.data?.watchlist_id || c.data?.id;
+                              if (newId) await addChartSymToWl(newId);
+                            } catch (e) {}
+                          }}
+                          className="w-full text-center py-2 text-[11px] text-blue-400 hover:underline"
+                        >
+                          + Create Main Portfolio &amp; Add
+                        </button>
+                      ) : (
+                        wlList.map(w => (
+                          <button
+                            key={w.id}
+                            type="button"
+                            disabled={wlBusy}
+                            onClick={() => addChartSymToWl(w.id)}
+                            className="w-full text-left px-2 py-1.5 rounded hover:bg-white/[0.06] text-slate-200 flex items-center justify-between"
+                          >
+                            <span className="truncate">{w.name}</span>
+                            <span className="text-[10px] font-mono text-slate-500">{(w.items || w.stocks || []).length}</span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-baseline gap-1.5 font-mono">
+                <span className="text-xs font-semibold text-white tabular-nums">{activeChartObj.ltp ? rsFmt(activeChartObj.ltp) : '—'}</span>
+                <span className={`text-xs tabular-nums ${retCls(activeChartObj.change_pct)}`}>{fmtRet(activeChartObj.change_pct)}</span>
+              </div>
+            </div>
+          </div>
+          <div className="flex-1 min-h-0">
+            <RsChart
+              stock={activeChartObj}
+              isFullscreen={isFull}
+              onToggleFullscreen={() => setFullChart(!isFull)}
+            />
+          </div>
+        </div>
+      );
+
+      return (
+        <section className="space-y-2 relative">
+          {fullChart && ReactDOM.createPortal(
+            <div className="fixed inset-0 z-[9999] bg-[#0A0E17] p-2 sm:p-4 flex flex-col">
+              {renderChartPane(true)}
+            </div>,
+            document.body
+          )}
+
+          {/* Top Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#1A2538]">
+            <div className="flex items-center gap-2.5">
+              <button
+                onClick={onBack}
+                className="px-2.5 py-1 rounded-md border border-[#1A2538] bg-[#0B111D] text-[11px] font-mono text-slate-300 hover:text-white hover:border-slate-500 transition-colors"
+              >
+                &larr; Screener
+              </button>
+              <div className="flex items-center gap-1.5 text-sm">
+                <button
+                  onClick={() => { setDrilledSectorId(null); setChartTarget('index'); setSearchQ(''); }}
+                  className={`font-bold tracking-wide uppercase ${drilledSectorId ? 'text-slate-400 hover:text-white' : 'text-white'}`}
+                >
+                  Overall Sectors
+                </button>
+                {drilledSectorId && activeSector && (
+                  <React.Fragment>
+                    <span className="text-slate-600">/</span>
+                    <span className="font-bold text-cyan-300">{activeSector.name}</span>
+                    <span className="text-[11px] font-mono text-slate-500">({activeSector.constituents.length} stocks)</span>
+                  </React.Fragment>
+                )}
+              </div>
+              <span className="text-[10px] font-mono text-slate-500 hidden md:inline">
+                Nifty 50: 1M {fmtRet(niftyBench.p1m)} · 3M {fmtRet(niftyBench.p3m)} · 6M {fmtRet(niftyBench.p6m)} · 1Y {fmtRet(niftyBench.p12m)}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                value={searchQ}
+                onChange={e => setSearchQ(e.target.value)}
+                placeholder={drilledSectorId ? 'Filter constituent stocks...' : 'Filter NSE sectors...'}
+                className="w-44 px-2.5 py-1 rounded-md bg-[#0B111D] border border-[#1A2538] text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500/60"
+              />
+              <div className="inline-flex items-center p-0.5 rounded-md bg-[#0B111D] border border-[#1A2538] text-[11px] font-mono">
+                <button
+                  onClick={() => setMetricMode('rs')}
+                  className={`px-2.5 py-1 rounded transition-colors ${metricMode === 'rs' ? 'bg-cyan-500/20 text-cyan-300 font-semibold' : 'text-slate-400 hover:text-slate-200'}`}
+                >
+                  {drilledSectorId ? 'RS vs Sector' : 'RS vs Nifty 50'}
+                </button>
+                <button
+                  onClick={() => setMetricMode('raw')}
+                  className={`px-2.5 py-1 rounded transition-colors ${metricMode === 'raw' ? 'bg-white/[0.1] text-white font-semibold' : 'text-slate-400 hover:text-slate-200'}`}
+                >
+                  Raw Returns
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* 2-Pane Sectoral RS Table + Live Chart (wider chart pane so RsChart toolbar stays single-line) */}
+          <div className="grid grid-cols-1 lg:grid-cols-[42%_minmax(0,1fr)] gap-2.5 lg:h-[calc(100vh-134px)]">
+            {/* Left Pane: NSE Sectoral Indices OR Constituent Stocks */}
+            <div className="flex flex-col min-h-0 rounded-lg bg-[#0B111D] border border-[#1A2538] overflow-hidden">
+              {drilledSectorId && activeSector && (
+                <div className="px-3 py-2 border-b border-[#1A2538] bg-[#0A0E17] flex flex-wrap items-center justify-between gap-2 shrink-0 text-[11px] font-mono">
+                  <button
+                    onClick={() => { setDrilledSectorId(null); setChartTarget('index'); setSearchQ(''); }}
+                    className="text-cyan-400 hover:text-cyan-300 font-semibold"
+                  >
+                    &larr; All {NSE_SECTORAL_INDICES.length} NSE Sectors
+                  </button>
+                  <div className="flex items-center gap-3 text-slate-400">
+                    <span>Index:</span>
+                    <span>1M <strong className={retCls(activeSector.raw.p1m)}>{fmtRet(activeSector.raw.p1m)}</strong></span>
+                    <span>3M <strong className={retCls(activeSector.raw.p3m)}>{fmtRet(activeSector.raw.p3m)}</strong></span>
+                    <span>6M <strong className={retCls(activeSector.raw.p6m)}>{fmtRet(activeSector.raw.p6m)}</strong></span>
+                    <span>1Y <strong className={retCls(activeSector.raw.p12m)}>{fmtRet(activeSector.raw.p12m)}</strong></span>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex-1 overflow-y-auto min-h-0">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="sticky top-0 z-10 bg-[#0A0E17] border-b border-[#1A2538] text-[10px] font-mono uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="py-2 pl-3 pr-2">{drilledSectorId ? 'Constituent Stock' : 'NSE Sectoral Index'}</th>
+                      <th className="py-2 px-2 text-right">LTP</th>
+                      {[['change_pct', '1D'], ['p1m', '1M'], ['p3m', '3M'], ['p6m', '6M'], ['p12m', '1Y']].map(([col, lbl]) => (
+                        <th key={col} onClick={() => toggleSort(col)} className="py-2 px-2 text-right cursor-pointer hover:text-white select-none">
+                          {lbl}{sortCol === col ? (sortDir === 'desc' ? ' ↓' : ' ↑') : ''}
+                        </th>
+                      ))}
+                      {!drilledSectorId && <th className="py-2 pl-1 pr-3 text-right">Stocks</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#151F33]">
+                    {loading && displayRows.length === 0 && (
+                      <tr><td colSpan={8} className="py-8 text-center text-slate-500 font-mono text-xs">Loading live NSE sectoral returns...</td></tr>
+                    )}
+                    {displayRows.map(row => {
+                      const isSel = drilledSectorId ? row.symbol === selectedStockSym : row.id === selectedSectorId;
+                      const vals = metricMode === 'rs' ? row.rs : row.raw;
+                      return (
+                        <tr
+                          key={drilledSectorId ? row.symbol : row.id}
+                          onClick={() => {
+                            if (drilledSectorId) {
+                              setSelectedStockSym(row.symbol);
+                              setChartTarget('stock');
+                            } else {
+                              setSelectedSectorId(row.id);
+                              setChartTarget('index');
+                            }
+                          }}
+                          onDoubleClick={() => {
+                            if (!drilledSectorId) {
+                              setDrilledSectorId(row.id);
+                              setSelectedStockSym(row.constituents[0]);
+                              setChartTarget('stock');
+                              setSearchQ('');
+                            }
+                          }}
+                          className={`cursor-pointer transition-colors ${isSel ? 'bg-blue-500/[0.12]' : 'hover:bg-white/[0.03]'}`}
+                        >
+                          <td className={`py-2 pl-3 pr-2 border-l-2 ${isSel ? 'border-cyan-400' : 'border-transparent'}`}>
+                            <div className="flex items-center gap-1.5 max-w-[200px]">
+                              <span className="font-medium text-slate-100 truncate">{drilledSectorId ? row.symbol : row.name}</span>
+                              {drilledSectorId && row.isFo && (
+                                <span className="px-1 py-0.2 rounded text-[8.5px] font-mono font-semibold text-sky-400 bg-sky-500/10 border border-sky-500/25 shrink-0">F&amp;O</span>
+                              )}
+                            </div>
+                            {drilledSectorId && <div className="text-[10px] text-slate-500 truncate max-w-[190px]">{row.name}</div>}
+                          </td>
+                          <td className="py-2 px-2 text-right font-mono tabular-nums text-slate-300">{row.ltp ? rsFmt(row.ltp) : '—'}</td>
+                          <td className={`py-2 px-2 text-right font-mono tabular-nums ${retCls(row.change_pct)}`}>{fmtRet(row.change_pct)}</td>
+                          <td className={`py-2 px-2 text-right font-mono tabular-nums font-medium ${retCls(vals.p1m)}`}>{fmtRet(vals.p1m)}</td>
+                          <td className={`py-2 px-2 text-right font-mono tabular-nums font-medium ${retCls(vals.p3m)}`}>{fmtRet(vals.p3m)}</td>
+                          <td className={`py-2 px-2 text-right font-mono tabular-nums font-medium ${retCls(vals.p6m)}`}>{fmtRet(vals.p6m)}</td>
+                          <td className={`py-2 px-2 text-right font-mono tabular-nums font-medium ${retCls(vals.p12m)}`}>{fmtRet(vals.p12m)}</td>
+                          {!drilledSectorId && (
+                            <td className="py-2 pl-1 pr-3 text-right">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedSectorId(row.id);
+                                  setDrilledSectorId(row.id);
+                                  setSelectedStockSym(row.constituents[0]);
+                                  setChartTarget('stock');
+                                  setSearchQ('');
+                                }}
+                                className="px-2 py-0.5 rounded border border-[#1F2C42] bg-[#0A0E17] text-[10.5px] font-mono text-cyan-300 hover:border-cyan-400 hover:bg-cyan-500/10 transition-colors"
+                              >
+                                {row.constituents.length} &rarr;
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="px-3 py-1.5 border-t border-[#1A2538] bg-[#0A0E17] text-[10px] font-mono text-slate-500 flex items-center justify-between shrink-0">
+                <span>{drilledSectorId ? `${displayRows.length} stocks · Click row for Stock Chart` : `${displayRows.length} NSE sectoral indices · Click row for Index Chart, or click count for Constituents`}</span>
+                <span>Up/Down keys</span>
+              </div>
+            </div>
+
+            {/* Right Pane: Exact Screener Live RsChart */}
+            {renderChartPane(false)}
+          </div>
+        </section>
+      );
+    }
+
     function ResearchStudio() {
       const [mode, setMode] = useState('technical');
       const [universe, setUniverse] = useState('n500');
@@ -13080,12 +13630,158 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       const [filters, setFilters] = useState([]);
       const [tech, setTech] = useState({
         ipoBase: false, ipoAthPct: 5, above21: false,
-        nearHps: false, nearHpsPct: 3, hpsBreakout: false,
+        nearHps: false, nearHpsPct: 3, nearHpsSide: 'both', hpsBreakout: false,
         nearAth: false, nearAthPct: 5, near52: false, near52Pct: 5,
         sectorOutperf: false, sectorMomentum: false, rsMomentum: false,
         above200: false, above50: false, golden: false, rsi60: false, volSpike: false
       });
+      const [customPresets, setCustomPresets] = useState(() => {
+        try { return JSON.parse(localStorage.getItem('aq_custom_screeners_v1') || '[]'); } catch { return []; }
+      });
+      const [activePresetName, setActivePresetName] = useState('');
+      const [createOpen, setCreateOpen] = useState(false);
+      const [editingPresetId, setEditingPresetId] = useState(null);
+      const [createDraft, setCreateDraft] = useState({
+        name: '', universe: 'n500',
+        nearHps: true, nearHpsPct: 3, nearHpsSide: 'both',
+        hpsBreakout: false, above21: false, above50: false, above200: false,
+        golden: false, rsMomentum: false, sectorOutperf: false, rsi60: false, volSpike: false,
+        nearAth: false, nearAthPct: 5, near52: false, near52Pct: 5
+      });
+      const [trackedFlags, setTrackedFlags] = useState(() => {
+        try { return JSON.parse(localStorage.getItem('aq_tracked_flags_v1') || '{}'); } catch { return {}; }
+      });
+      const [railTab, setRailTab] = useState('scan'); // 'scan' | 'watchlist' | 'tracked'
+      const [activeWlId, setActiveWlId] = useState('all'); // 'all' | watchlist.id
+      const [flagFilter, setFlagFilter] = useState('all'); // 'all' | 'red' | 'blue' | 'green'
+
+      useEffect(() => {
+        try { localStorage.setItem('aq_custom_screeners_v1', JSON.stringify(customPresets)); } catch {}
+      }, [customPresets]);
+      useEffect(() => {
+        try { localStorage.setItem('aq_tracked_flags_v1', JSON.stringify(trackedFlags)); } catch {}
+      }, [trackedFlags]);
+
+      const FLAG_COLORS = { red: '#EF4444', blue: '#3B82F6', green: '#10B981' };
+      const [flagMenu, setFlagMenu] = useState(null); // { sym, top, left }
+      const setFlagColor = (sym, color) => {
+        setTrackedFlags(prev => {
+          const copy = { ...prev };
+          if (color) copy[sym] = color; else delete copy[sym];
+          return copy;
+        });
+        setFlagMenu(null);
+      };
+      const cycleFlag = (sym, e) => {
+        if (e) e.stopPropagation();
+        const rect = e?.currentTarget?.getBoundingClientRect();
+        if (!rect) { setFlagColor(sym, trackedFlags[sym] ? '' : 'red'); return; }
+        setFlagMenu(prev => (prev && prev.sym === sym) ? null : {
+          sym,
+          top: Math.min(window.innerHeight - 48, Math.max(8, rect.bottom + 4)),
+          left: Math.min(window.innerWidth - 150, Math.max(8, rect.left))
+        });
+      };
+      useEffect(() => {
+        if (!flagMenu) return;
+        const close = () => setFlagMenu(null);
+        const onEsc = (e) => { if (e.key === 'Escape') setFlagMenu(null); };
+        window.addEventListener('click', close);
+        window.addEventListener('keydown', onEsc);
+        return () => { window.removeEventListener('click', close); window.removeEventListener('keydown', onEsc); };
+      }, [flagMenu]);
+      const FlagSvg = ({ color, emptyStroke = '#52525B' }) => (
+        <svg className="w-[11px] h-[14px] shrink-0" viewBox="0 0 12 14" aria-hidden="true">
+          <path d="M1.5 1.5h9l-2.2 5.5 2.2 5.5h-9z" fill={color ? FLAG_COLORS[color] : 'none'} stroke={color ? FLAG_COLORS[color] : emptyStroke} strokeWidth="1.25" />
+        </svg>
+      );
+      const calcHpsDist = (s) => (s && s.e50 > 0 ? +(((s.ltp - s.e50) / s.e50) * 100).toFixed(1) : null);
+      const matchesNearHps = (s, pct, side) => {
+        if (!s || !s.e50 || s.e50 <= 0) return false;
+        const d = ((s.ltp - s.e50) / s.e50) * 100;
+        if (side === 'above') return d >= 0 && d <= pct;
+        if (side === 'below') return d <= 0 && Math.abs(d) <= pct;
+        return Math.abs(d) <= pct;
+      };
+      const openCreateModal = (presetToEdit = null) => {
+        if (presetToEdit) {
+          setEditingPresetId(presetToEdit.id);
+          setCreateDraft({
+            name: presetToEdit.name || '',
+            universe: presetToEdit.universe || 'n500',
+            nearHps: !!presetToEdit.tech?.nearHps,
+            nearHpsPct: presetToEdit.tech?.nearHpsPct ?? 3,
+            nearHpsSide: presetToEdit.tech?.nearHpsSide || 'both',
+            hpsBreakout: !!presetToEdit.tech?.hpsBreakout,
+            above21: !!presetToEdit.tech?.above21,
+            above50: !!presetToEdit.tech?.above50,
+            above200: !!presetToEdit.tech?.above200,
+            golden: !!presetToEdit.tech?.golden,
+            rsMomentum: !!presetToEdit.tech?.rsMomentum,
+            sectorOutperf: !!presetToEdit.tech?.sectorOutperf,
+            rsi60: !!presetToEdit.tech?.rsi60,
+            volSpike: !!presetToEdit.tech?.volSpike,
+            nearAth: !!presetToEdit.tech?.nearAth,
+            nearAthPct: presetToEdit.tech?.nearAthPct ?? 5,
+            near52: !!presetToEdit.tech?.near52,
+            near52Pct: presetToEdit.tech?.near52Pct ?? 5
+          });
+        } else {
+          setEditingPresetId(null);
+          setCreateDraft({
+            name: 'Near HPS ±3%', universe: universe === 'fo' ? 'fo' : 'n500',
+            nearHps: true, nearHpsPct: 3, nearHpsSide: 'both',
+            hpsBreakout: false, above21: false, above50: false, above200: false,
+            golden: false, rsMomentum: false, sectorOutperf: false, rsi60: false, volSpike: false,
+            nearAth: false, nearAthPct: 5, near52: false, near52Pct: 5
+          });
+        }
+        setCreateOpen(true);
+      };
+      const createMatchCount = useMemo(() => {
+        let r = RS_DATA.filter(s => createDraft.universe === 'ipo' ? !!s.isIpo : (createDraft.universe === 'n500' || s.universe === 'both'));
+        if (createDraft.nearHps) r = r.filter(s => matchesNearHps(s, createDraft.nearHpsPct, createDraft.nearHpsSide));
+        if (createDraft.hpsBreakout) r = r.filter(s => (s.ltp > s.e50 && s.rsi > 55));
+        if (createDraft.above21) r = r.filter(s => s.ltp >= s.e21);
+        if (createDraft.above50) r = r.filter(s => s.ltp > s.e50);
+        if (createDraft.above200) r = r.filter(s => s.ltp > s.e200);
+        if (createDraft.golden) r = r.filter(s => s.e50 > s.e200);
+        if (createDraft.rsMomentum) r = r.filter(s => s.rs >= 75 && (s.rs_data['1M']?.diff > 0 || s.rs_data['3M']?.diff > 0));
+        if (createDraft.sectorOutperf) r = r.filter(s => s.rs_data['3M'].diff > 0);
+        if (createDraft.rsi60) r = r.filter(s => s.rsi > 60);
+        if (createDraft.volSpike) r = r.filter(s => s.vol_x >= 2);
+        if (createDraft.nearAth) r = r.filter(s => s.ltp >= s.ath * (1 - createDraft.nearAthPct / 100));
+        if (createDraft.near52) r = r.filter(s => s.ltp >= s.h52 * (1 - createDraft.near52Pct / 100));
+        return r.length;
+      }, [createDraft, liveVer]);
+      const saveCustomPreset = () => {
+        const cleanName = (createDraft.name || '').trim() || `Near HPS ±${createDraft.nearHpsPct}%`;
+        const built = {
+          id: editingPresetId || `cp_${Date.now()}`,
+          name: cleanName,
+          isCustom: true,
+          universe: createDraft.universe,
+          isIpoMode: createDraft.universe === 'ipo',
+          filters: [],
+          tech: {
+            nearHps: createDraft.nearHps, nearHpsPct: createDraft.nearHpsPct, nearHpsSide: createDraft.nearHpsSide,
+            hpsBreakout: createDraft.hpsBreakout, above21: createDraft.above21, above50: createDraft.above50,
+            above200: createDraft.above200, golden: createDraft.golden, rsMomentum: createDraft.rsMomentum,
+            sectorOutperf: createDraft.sectorOutperf, rsi60: createDraft.rsi60, volSpike: createDraft.volSpike,
+            nearAth: createDraft.nearAth, nearAthPct: createDraft.nearAthPct, near52: createDraft.near52, near52Pct: createDraft.near52Pct
+          }
+        };
+        setCustomPresets(prev => editingPresetId ? prev.map(p => p.id === editingPresetId ? built : p) : [built, ...prev]);
+        applyPreset(built);
+        setRailTab('scan');
+        setCreateOpen(false);
+      };
+      const deleteCustomPreset = (id) => {
+        setCustomPresets(prev => prev.filter(p => p.id !== id));
+        if (activePresetName) setActivePresetName('');
+      };
       const [viewSectorChart, setViewSectorChart] = useState(false);
+      const [openSectoralStudio, setOpenSectoralStudio] = useState(false);
       const [viewChartCards, setViewChartCards] = useState(false);
       const [cardsPage, setCardsPage] = useState(1);
       const [draft, setDraft] = useState({ k: 'roe', op: '>', v: '' });
@@ -13098,6 +13794,22 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       const [wlLoading, setWlLoading] = useState(false);
       const [wlSuccessMsg, setWlSuccessMsg] = useState('');
       const [wlErrorMsg, setWlErrorMsg] = useState('');
+      const [wlRemoteMatches, setWlRemoteMatches] = useState([]);
+      const [wlAddingSym, setWlAddingSym] = useState('');
+
+      useEffect(() => {
+        if (railTab !== 'watchlist') { setWlRemoteMatches([]); return; }
+        const term = q.trim();
+        if (term.length < 2) { setWlRemoteMatches([]); return; }
+        let alive = true;
+        const t = setTimeout(async () => {
+          try {
+            const res = await api.get(`/watchlists/search?q=${encodeURIComponent(term)}`);
+            if (alive) setWlRemoteMatches(res.data?.results || res.data?.stocks || []);
+          } catch (e) { if (alive) setWlRemoteMatches([]); }
+        }, 220);
+        return () => { alive = false; clearTimeout(t); };
+      }, [railTab, q]);
 
       const fetchWatchlists = async () => {
         try {
@@ -13141,7 +13853,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         }
       };
 
-      const techOn = Object.entries(tech).some(([k, v]) => k !== 'near52Pct' && k !== 'nearAthPct' && k !== 'ipoAthPct' && k !== 'nearHpsPct' && v);
+      const techOn = Object.entries(tech).some(([k, v]) => k !== 'near52Pct' && k !== 'nearAthPct' && k !== 'ipoAthPct' && k !== 'nearHpsPct' && k !== 'nearHpsSide' && v);
       const results = useMemo(() => {
         if (universe === 'sectors' || mode === 'sectors') {
           let sr = sectorScope === 'main19' ? SECTOR_INDICES_DATA.filter(s => s.isMain19) : [...SECTOR_INDICES_DATA];
@@ -13149,7 +13861,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             const u = q.trim().toUpperCase();
             sr = sr.filter(s => s.symbol.includes(u) || s.name.toUpperCase().includes(u) || s.sector.toUpperCase().includes(u));
           }
-          if (tech.nearHps) sr = sr.filter(s => Math.abs((s.ltp - s.e50) / s.e50) * 100 <= tech.nearHpsPct);
+          if (tech.nearHps) sr = sr.filter(s => matchesNearHps(s, tech.nearHpsPct, tech.nearHpsSide));
           if (tech.hpsBreakout) sr = sr.filter(s => (s.ltp > s.e50 && s.rsi > 55));
           if (tech.nearAth) sr = sr.filter(s => s.ltp >= s.ath * (1 - tech.nearAthPct / 100));
           if (tech.near52) sr = sr.filter(s => s.ltp >= s.h52 * (1 - tech.near52Pct / 100));
@@ -13171,7 +13883,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         
         if (tech.ipoBase) r = r.filter(s => s.ltp >= s.ath * (1 - tech.ipoAthPct / 100));
         if (tech.above21) r = r.filter(s => s.ltp >= s.e21);
-        if (tech.nearHps) r = r.filter(s => Math.abs((s.ltp - s.e50) / s.e50) * 100 <= tech.nearHpsPct);
+        if (tech.nearHps) r = r.filter(s => matchesNearHps(s, tech.nearHpsPct, tech.nearHpsSide));
         if (tech.hpsBreakout) r = r.filter(s => (s.ltp > s.e50 && s.rsi > 55));
         if (tech.nearAth) r = r.filter(s => s.ltp >= s.ath * (1 - tech.nearAthPct / 100));
         if (tech.near52) r = r.filter(s => s.ltp >= s.h52 * (1 - tech.near52Pct / 100));
@@ -13189,36 +13901,183 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         return [...r].sort((a, b) => b[sortKey] - a[sortKey]);
       }, [universe, mode, sectorScope, filters, tech, q, sortKey, liveVer]);
 
+      const allWatchlistStocks = useMemo(() => {
+        const rsBySym = new Map();
+        for (const s of RS_DATA) rsBySym.set(s.symbol, s);
+        for (const s of SECTOR_INDICES_DATA) if (!rsBySym.has(s.symbol)) rsBySym.set(s.symbol, s);
+        const targetWls = activeWlId === 'all' ? userWatchlists : userWatchlists.filter(w => String(w.id) === String(activeWlId));
+        const seen = new Set();
+        const out = [];
+        for (const wl of targetWls) {
+          for (const it of (wl.items || wl.stocks || [])) {
+            const sym = (it.symbol || it.stock_symbol || '').toUpperCase();
+            if (!sym || seen.has(sym)) continue;
+            seen.add(sym);
+            const existing = rsBySym.get(sym);
+            if (existing) {
+              out.push(existing);
+            } else {
+              const ltp = Number(it.ltp) || 0;
+              const h52 = Number(it.high_52w) || ltp;
+              const l52 = Number(it.low_52w) || ltp;
+              const perf = it.perf || {};
+              const secPerf = it.sector_perf || {};
+              const relSec = it.rel_vs_sector || {};
+              out.push({
+                symbol: sym,
+                name: it.name || it.company_name || sym,
+                sector: it.sector || 'Equities',
+                universe: 'watchlist',
+                ltp,
+                change_pct: Number(it.change_pct) || 0,
+                ath: h52, h52, l52,
+                e21: ltp, e50: ltp, e200: ltp,
+                rsi: 50, vol_x: 1, rs: 50,
+                pe: 0, pb: 0, roe: 0, roce: 0, de: 0, mcap: 0,
+                sales_g: 0, eps_g: 0, opm: 0, npm: 0, dy: 0, cr: 0, icr: 0,
+                prom: 0, fii: 0, dii: 0, pledge: 0,
+                rs_data: {
+                  '1M': { stock: Number(perf['1M']) || 0, sector: Number(secPerf['1M']) || 0, diff: Number(relSec['1M']) || 0 },
+                  '3M': { stock: Number(perf['3M']) || 0, sector: Number(secPerf['3M']) || 0, diff: Number(relSec['3M']) || 0 },
+                  '6M': { stock: Number(perf['6M']) || 0, sector: Number(secPerf['6M']) || 0, diff: Number(relSec['6M']) || 0 },
+                  '12M': { stock: Number(perf['1Y']) || 0, sector: Number(secPerf['1Y']) || 0, diff: Number(relSec['1Y']) || 0 },
+                }
+              });
+            }
+          }
+        }
+        return out;
+      }, [userWatchlists, activeWlId, liveVer]);
+
+      const totalWatchlistCount = useMemo(() => {
+        const seen = new Set();
+        for (const wl of userWatchlists) {
+          for (const it of (wl.items || wl.stocks || [])) {
+            const sym = (it.symbol || it.stock_symbol || '').toUpperCase();
+            if (sym) seen.add(sym);
+          }
+        }
+        return seen.size;
+      }, [userWatchlists]);
+
+      const watchlistFiltered = useMemo(() => {
+        let list = [...allWatchlistStocks];
+        if (q.trim()) {
+          const u = q.trim().toUpperCase();
+          list = list.filter(s => s.symbol.includes(u) || (s.name || '').toUpperCase().includes(u));
+        }
+        if (flagFilter !== 'all') list = list.filter(s => trackedFlags[s.symbol] === flagFilter);
+        return list.sort((a, b) => (b[sortKey] ?? 0) - (a[sortKey] ?? 0));
+      }, [allWatchlistStocks, q, flagFilter, trackedFlags, sortKey]);
+
+      const wlAddCandidates = useMemo(() => {
+        if (railTab !== 'watchlist') return [];
+        const term = q.trim().toUpperCase();
+        if (!term) return [];
+        const existingSyms = new Set(allWatchlistStocks.map(s => s.symbol));
+        const seen = new Set();
+        const list = [];
+        for (const s of RS_DATA) {
+          if (s.symbol.includes(term) || (s.name || '').toUpperCase().includes(term)) {
+            if (!seen.has(s.symbol)) {
+              seen.add(s.symbol);
+              list.push({ symbol: s.symbol, name: s.name, sector: s.sector || 'Equities', inWl: existingSyms.has(s.symbol) });
+            }
+          }
+          if (list.length >= 8) break;
+        }
+        for (const r of wlRemoteMatches) {
+          const sym = (r.symbol || r.stock_symbol || '').toUpperCase();
+          if (!sym || seen.has(sym)) continue;
+          seen.add(sym);
+          list.push({ symbol: sym, name: r.name || r.company_name || sym, sector: r.sector || 'Equities', inWl: existingSyms.has(sym) });
+          if (list.length >= 10) break;
+        }
+        return list;
+      }, [railTab, q, allWatchlistStocks, wlRemoteMatches]);
+
+      const handleQuickAddToWatchlist = async (item) => {
+        setWlAddingSym(item.symbol);
+        try {
+          let targetId = activeWlId !== 'all' ? activeWlId : (userWatchlists[0]?.id || null);
+          if (!targetId) {
+            const created = await api.post('/watchlists', { name: 'Main Portfolio' });
+            targetId = created.data?.watchlist_id || created.data?.id;
+          }
+          if (targetId) {
+            await api.post(`/watchlists/${targetId}/stocks`, {
+              symbol: item.symbol,
+              exchange: 'NSE',
+              company_name: item.name || item.symbol,
+              sector: item.sector || 'Equities'
+            });
+            await fetchWatchlists();
+            setSelected(item.symbol);
+            setQ('');
+          }
+        } catch (e) {
+          console.error('Quick add watchlist error:', e);
+        } finally {
+          setWlAddingSym('');
+        }
+      };
+
+      const trackedStocks = useMemo(() => {
+        const all = [...RS_DATA, ...SECTOR_INDICES_DATA, ...allWatchlistStocks];
+        const seen = new Set();
+        let list = all.filter(s => {
+          if (!trackedFlags[s.symbol] || seen.has(s.symbol)) return false;
+          seen.add(s.symbol);
+          return true;
+        });
+        if (q.trim()) {
+          const u = q.trim().toUpperCase();
+          list = list.filter(s => s.symbol.includes(u) || (s.name || '').toUpperCase().includes(u));
+        }
+        if (flagFilter !== 'all') list = list.filter(s => trackedFlags[s.symbol] === flagFilter);
+        return list.sort((a, b) => (b[sortKey] ?? 0) - (a[sortKey] ?? 0));
+      }, [trackedFlags, flagFilter, q, sortKey, allWatchlistStocks, liveVer]);
+
+      const visibleResults = useMemo(() => {
+        if (railTab === 'watchlist') return watchlistFiltered;
+        if (railTab === 'tracked') return trackedStocks;
+        if (flagFilter !== 'all') return results.filter(s => trackedFlags[s.symbol] === flagFilter);
+        return results;
+      }, [railTab, watchlistFiltered, trackedStocks, results, flagFilter, trackedFlags]);
+
+      const totalTrackedCount = Object.keys(trackedFlags).length;
+
       // Group by sector when sectorOutperf is active
       const groupedBySector = useMemo(() => {
-        if (!tech.sectorOutperf) return null;
+        if (!tech.sectorOutperf || railTab !== 'scan') return null;
         const groups = {};
-        for (const s of results) {
+        for (const s of visibleResults) {
           const sec = s.sector || 'Other';
           if (!groups[sec]) groups[sec] = [];
           groups[sec].push(s);
         }
         // Sort sectors by number of outperforming stocks descending
         return Object.entries(groups).sort((a, b) => b[1].length - a[1].length);
-      }, [results, tech.sectorOutperf]);
+      }, [visibleResults, tech.sectorOutperf, railTab]);
 
-      const stock = SECTOR_INDICES_DATA.find(s => s.symbol === selected) || RS_DATA.find(s => s.symbol === selected) || (universe === 'sectors' || mode === 'sectors' ? SECTOR_INDICES_DATA[0] : RS_DATA[0]);
+      const stock = SECTOR_INDICES_DATA.find(s => s.symbol === selected) || RS_DATA.find(s => s.symbol === selected) || allWatchlistStocks.find(s => s.symbol === selected) || (universe === 'sectors' || mode === 'sectors' ? SECTOR_INDICES_DATA[0] : RS_DATA[0]);
       useEffect(() => {
         const onKey = (e) => {
           if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
           if (e.key === 'Escape' && isFullscreen) { setIsFullscreen(false); return; }
           if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
           e.preventDefault();
-          const i = results.findIndex(s => s.symbol === selected);
-          const n = results[Math.max(0, Math.min(results.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+          const i = visibleResults.findIndex(s => s.symbol === selected);
+          const n = visibleResults[Math.max(0, Math.min(visibleResults.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
           if (n) setSelected(n.symbol);
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-      }, [results, selected, isFullscreen]);
+      }, [visibleResults, selected, isFullscreen]);
 
       const addFilter = () => { const v = parseFloat(draft.v); if (isNaN(v)) return; setFilters(f => [...f.filter(x => !(x.k === draft.k && x.op === draft.op)), { ...draft, v }]); setDraft(d => ({ ...d, v: '' })); };
       const applyPreset = (p) => {
+        setActivePresetName(p.name || '');
         if (p.isSectorMode) {
           setMode('sectors');
           setUniverse('sectors');
@@ -13234,11 +14093,13 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           setViewSectorChart(false);
           const firstIpo = RS_DATA.find(s => s.isIpo && s.ltp >= s.ath * 0.95) || RS_DATA.find(s => s.isIpo);
           if (firstIpo) setSelected(firstIpo.symbol);
+        } else if (p.universe) {
+          setUniverse(p.universe);
         } else if (universe === 'sectors' || universe === 'ipo') {
           setUniverse('n500');
         }
-        setFilters(p.filters);
-        setTech(t => ({ ...t, ipoBase: false, above21: false, nearHps: false, hpsBreakout: false, nearAth: false, near52: false, sectorOutperf: false, sectorMomentum: false, rsMomentum: false, above200: false, above50: false, golden: false, rsi60: false, volSpike: false, ...(p.tech || {}) }));
+        setFilters(p.filters || []);
+        setTech(t => ({ ...t, ipoBase: false, above21: false, nearHps: false, nearHpsSide: 'both', hpsBreakout: false, nearAth: false, near52: false, sectorOutperf: false, sectorMomentum: false, rsMomentum: false, above200: false, above50: false, golden: false, rsi60: false, volSpike: false, ...(p.tech || {}) }));
       };
       const downloadCsv = () => {
         if (!results.length) return;
@@ -13288,7 +14149,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         URL.revokeObjectURL(url);
       };
 
-      const reset = () => { setFilters([]); if (universe === 'ipo') setUniverse('n500'); setTech(t => ({ ...t, ipoBase: false, above21: false, nearHps: false, nearAth: false, near52: false, sectorOutperf: false, sectorMomentum: false, rsMomentum: false, above200: false, above50: false, golden: false, rsi60: false, volSpike: false })); setViewSectorChart(false); };
+      const reset = () => { setActivePresetName(''); setFlagFilter('all'); setFilters([]); if (universe === 'ipo') setUniverse('n500'); setTech(t => ({ ...t, ipoBase: false, above21: false, nearHps: false, nearHpsSide: 'both', nearAth: false, near52: false, sectorOutperf: false, sectorMomentum: false, rsMomentum: false, above200: false, above50: false, golden: false, rsi60: false, volSpike: false })); setViewSectorChart(false); };
       // Active technical toggles, shown as removable chips above the (collapsible) filter drawer
       const TECH_CHIP_LABELS = [
         ['above21', 'Above 21 EMA'], ['above50', 'Above 50 EMA'], ['above200', 'Above 200 EMA'], ['golden', '50 EMA > 200 EMA'],
@@ -13411,7 +14272,17 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
               </button>
             </div>
 
-            <div className="flex items-center space-x-3 ml-auto">
+            <div className="flex items-center space-x-2.5 ml-auto">
+              {/* 1-Click Track / Flag Ribbon for Active Stock */}
+              <button
+                onClick={(e) => cycleFlag(stock.symbol, e)}
+                className={`px-2 py-1 rounded-md text-[11px] font-mono border transition-colors flex items-center gap-1.5 ${trackedFlags[stock.symbol] ? 'border-white/25 bg-white/[0.06] text-white' : 'border-[#1A2538] bg-[#0B111D] text-slate-400 hover:text-white'}`}
+                title="Flag & track this stock (cycles Red / Blue / Green)"
+              >
+                <FlagSvg color={trackedFlags[stock.symbol]} />
+                <span>{trackedFlags[stock.symbol] ? 'Tracked' : 'Track'}</span>
+              </button>
+
               {/* Watchlist Add Dropdown Button */}
               <div className="relative">
                 <button
@@ -13537,8 +14408,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             </div>
           )}
 
-          {/* IPO Base & Breakout Summary Strip (shown for recent NSE IPOs) */}
-          {!viewSectorChart && stock.isIpo && (
+          {/* IPO Base & Breakout Summary Strip (shown for recent NSE IPOs, hidden in Full Chart) */}
+          {!fullView && !viewSectorChart && stock.isIpo && (
             <div className="border-t border-amber-500/25 bg-[#0B111D]/80 px-3 py-2 shrink-0">
               <div className="flex items-center justify-between mb-1.5">
                 <div className="flex items-center space-x-2">
@@ -13581,9 +14452,11 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             </div>
           )}
 
-          {/* ITEM 3: Relative Strength (RS) Matrix vs Sector in 1M, 3M, 6M, 12M */}
-          <div className="border-t border-[#1A2538] bg-[#0B111D]/40 px-3 py-2 shrink-0">
-            <div className="flex items-center justify-between mb-1.5">
+          {/* ITEM 3: Relative Strength (RS) Matrix vs Sector & Quarterly Financials (hidden in Full Chart) */}
+          {!fullView && (
+            <React.Fragment>
+          <div className="border-t border-[#1A2538] bg-[#0B111D]/40 px-3 py-1.5 shrink-0">
+            <div className="flex items-center justify-between mb-1">
               <div className="flex items-center space-x-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
                 <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Relative Strength (RS) vs Sector</span>
@@ -13597,16 +14470,16 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                 <span className="text-[9px] px-1 py-0.2 rounded bg-cyan-500/10 border border-cyan-500/30">View Sector Chart</span>
               </button>
             </div>
-            <div className="grid grid-cols-4 gap-2 text-center">
+            <div className="grid grid-cols-4 gap-1.5 text-center">
               {['1M', '3M', '6M', '12M'].map(tf => {
                 const d = stock.rs_data[tf];
                 return (
-                  <div key={tf} className="bg-[#0A0E17] border border-[#1A2538] rounded p-1.5">
-                    <div className="text-[10px] text-slate-400 font-mono mb-0.5">{tf} Return</div>
-                    <div className="text-xs font-mono font-semibold tabular-nums text-slate-200">
+                  <div key={tf} className="bg-[#0A0E17] border border-[#1A2538] rounded px-1.5 py-1">
+                    <div className="text-[9.5px] text-slate-400 font-mono leading-tight">{tf} Return</div>
+                    <div className="text-[11.5px] font-mono font-semibold tabular-nums text-slate-200 leading-snug">
                       {rsPct(d.stock)}
                     </div>
-                    <div className="text-[10px] font-mono tabular-nums mt-0.5 pt-0.5 border-t border-white/[0.04]">
+                    <div className="text-[9.5px] font-mono tabular-nums pt-0.5 border-t border-white/[0.04] leading-tight">
                       <span className="text-slate-500">vs Sec: </span>
                       <span className={rsClr(d.diff)}>{rsPct(d.diff)}</span>
                     </div>
@@ -13618,10 +14491,10 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
 
           {/* Quarterly Financials */}
           <div className="border-t border-[#1A2538] overflow-x-auto shrink-0">
-            <table className="w-full text-[11px] font-mono tabular-nums">
+            <table className="w-full text-[10.5px] font-mono tabular-nums">
               <thead><tr className="text-slate-600">
-                <th className="text-left font-normal px-3 py-1">Quarterly Financials</th>
-                {['Q3 FY25', 'Q4 FY25', 'Q1 FY26', 'Q2 FY26', 'Q3 FY26'].map(h => <th key={h} className="text-right font-normal px-3 py-1">{h}</th>)}
+                <th className="text-left font-normal px-3 py-0.5">Quarterly Financials</th>
+                {['Q3 FY25', 'Q4 FY25', 'Q1 FY26', 'Q2 FY26', 'Q3 FY26'].map(h => <th key={h} className="text-right font-normal px-3 py-0.5">{h}</th>)}
               </tr></thead>
               <tbody>
                 {[['Sales Cr', stock.mcap / 18], ['EPS', stock.ltp / stock.pe / 4]].map(([l, base]) => {
@@ -13629,10 +14502,10 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                   const vals = [0, 1, 2, 3, 4].map(i => base * (0.85 + i * 0.04 + r() * 0.08));
                   return (
                     <tr key={l} className="border-t border-[#1A2538]/60">
-                      <td className="px-3 py-1 text-slate-500">{l}</td>
+                      <td className="px-3 py-0.5 text-slate-500">{l}</td>
                       {vals.map((v, i) => {
                         const yoy = i > 0 ? (v / vals[i - 1] - 1) * 100 : null;
-                        return <td key={i} className="text-right px-3 py-1 text-slate-300">{rsFmt(v, l === 'EPS' ? 2 : 0)}{yoy != null && <span className={`ml-1.5 text-[9px] ${rsClr(yoy)}`}>{yoy > 0 ? '+' : ''}{yoy.toFixed(0)}%</span>}</td>;
+                        return <td key={i} className="text-right px-3 py-0.5 text-slate-300">{rsFmt(v, l === 'EPS' ? 2 : 0)}{yoy != null && <span className={`ml-1.5 text-[9px] ${rsClr(yoy)}`}>{yoy > 0 ? '+' : ''}{yoy.toFixed(0)}%</span>}</td>;
                       })}
                     </tr>
                   );
@@ -13640,6 +14513,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
               </tbody>
             </table>
           </div>
+            </React.Fragment>
+          )}
 
           {/* Bottom Quick Metric Bar */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 border-t border-[#1A2538] text-[11px] text-slate-500 shrink-0">
@@ -13651,10 +14526,14 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         </div>
       );
 
+      if (openSectoralStudio) {
+        return <SectoralRsStudio onBack={() => setOpenSectoralStudio(false)} liveMarketOpen={liveMarketOpen} liveTs={liveTs} />;
+      }
+
       return (
-        <section className="space-y-3 relative">
+        <section className="space-y-2 relative">
           {/* Top Bar Controls */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#1A2538]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-1.5 border-b border-[#1A2538]">
             <div className="flex items-center space-x-2.5">
               <span className="w-2 h-2 rounded-sm bg-blue-500"></span>
               <h2 className="text-sm font-bold text-white tracking-wide uppercase">Screener</h2>
@@ -13683,14 +14562,14 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                   </svg>
                   <span>Export CSV</span>
                 </button>
-                {[['n500', 'Nifty 500'], ['fo', 'Nifty F&O'], ['ipo', `IPO Universe (${Object.keys(IPO_META_MAP).length})`], ['sectors', 'Sectoral Charts']].map(([k, l]) => (
+                {[['n500', 'Nifty 500'], ['fo', 'Nifty F&O'], ['ipo', `IPO Universe (${Object.keys(IPO_META_MAP).length})`], ['sectors', 'Overall Sectors']].map(([k, l]) => (
                   <button key={k} onClick={() => {
-                    setUniverse(k);
                     if (k === 'sectors') {
-                      setMode('sectors');
-                      setViewSectorChart(false);
-                      setSelected(SECTOR_INDICES_DATA[0].symbol);
-                    } else if (k === 'ipo') {
+                      setOpenSectoralStudio(true);
+                      return;
+                    }
+                    setUniverse(k);
+                    if (k === 'ipo') {
                       if (mode === 'sectors') setMode('technical');
                       setViewSectorChart(false);
                       const topIpo = RS_DATA.find(s => s.isIpo && s.ltp >= s.ath * 0.95) || RS_DATA.find(s => s.isIpo);
@@ -13699,7 +14578,14 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                       setMode('technical');
                       setSelected(RS_DATA[0].symbol);
                     }
-                  }} className={`px-2.5 py-1 rounded ${universe === k ? (k === 'sectors' ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold' : k === 'ipo' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold shadow-[0_0_8px_rgba(245,158,11,0.2)]' : 'bg-white/[0.08] text-slate-100') : 'text-slate-500 hover:text-slate-300'}`}>{l}</button>
+                  }} className={`px-2.5 py-1 rounded inline-flex items-center gap-1 ${universe === k ? (k === 'sectors' ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold' : k === 'ipo' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold shadow-[0_0_8px_rgba(245,158,11,0.2)]' : 'bg-white/[0.08] text-slate-100') : 'text-slate-500 hover:text-slate-300'}`}>
+                    <span>{l}</span>
+                    {k === 'sectors' && (
+                      <svg className="w-3 h-3 opacity-75" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 17L17 7M9 7h8v8" />
+                      </svg>
+                    )}
+                  </button>
                 ))}
               </div>
             </div>
@@ -13713,14 +14599,260 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             document.body
           )}
 
-          {/* Main 3-Column Grid */}
-          <div className={`grid grid-cols-1 ${showValuation ? 'lg:grid-cols-[290px_minmax(0,1fr)] xl:grid-cols-[290px_minmax(0,1fr)_270px]' : 'lg:grid-cols-[290px_minmax(0,1fr)]'} gap-3 lg:h-[calc(100vh-150px)] lg:min-h-[600px]`}>
+          {/* Inline Flag Color Picker Popover (appears right next to clicked flag) */}
+          {flagMenu && ReactDOM.createPortal(
+            <div
+              onClick={e => e.stopPropagation()}
+              style={{ top: flagMenu.top, left: flagMenu.left }}
+              className="fixed z-[10000] flex items-center gap-1 px-1.5 py-1 rounded-md bg-[#11141B] border border-[#2A3142] shadow-xl"
+            >
+              {['red', 'blue', 'green'].map(c => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setFlagColor(flagMenu.sym, c)}
+                  title={`Mark ${c}`}
+                  className={`p-1 rounded transition-colors ${trackedFlags[flagMenu.sym] === c ? 'bg-white/15 ring-1 ring-white/40' : 'hover:bg-white/10'}`}
+                >
+                  <FlagSvg color={c} />
+                </button>
+              ))}
+              {trackedFlags[flagMenu.sym] && (
+                <button
+                  type="button"
+                  onClick={() => setFlagColor(flagMenu.sym, '')}
+                  title="Remove flag"
+                  className="ml-0.5 pl-1.5 pr-1 py-0.5 border-l border-white/15 text-[10px] font-mono text-slate-400 hover:text-white"
+                >
+                  Clear
+                </button>
+              )}
+            </div>,
+            document.body
+          )}
+
+          {/* Create / Edit Custom Screener Modal */}
+          {createOpen && ReactDOM.createPortal(
+            <div
+              onClick={() => setCreateOpen(false)}
+              className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4"
+            >
+              <div
+                onClick={e => e.stopPropagation()}
+                className="w-full max-w-md rounded-lg bg-[#0B0D11] border border-[#242833] text-slate-100 shadow-2xl overflow-hidden"
+              >
+                <div className="px-4 py-3 border-b border-[#1E222B] flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-semibold text-white">
+                      {editingPresetId ? 'Edit Custom Screener' : 'Create Custom Screener'}
+                    </h3>
+                    <p className="text-[11px] text-slate-400">Save under Presets and inspect live on Screener charts</p>
+                  </div>
+                  <button onClick={() => setCreateOpen(false)} className="text-slate-400 hover:text-white px-1.5 py-0.5 text-sm">x</button>
+                </div>
+
+                <div className="p-4 space-y-3.5 text-xs">
+                  <div className="grid grid-cols-[1fr_120px] gap-2.5">
+                    <div>
+                      <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1">Screener Name</label>
+                      <input
+                        value={createDraft.name}
+                        onChange={e => setCreateDraft(d => ({ ...d, name: e.target.value }))}
+                        placeholder="e.g. Near HPS ±2%"
+                        className="w-full px-2.5 py-1.5 rounded bg-[#000000] border border-[#262A36] text-slate-100 focus:outline-none focus:border-cyan-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1">Universe</label>
+                      <select
+                        value={createDraft.universe}
+                        onChange={e => setCreateDraft(d => ({ ...d, universe: e.target.value }))}
+                        className="w-full px-2 py-1.5 rounded bg-[#000000] border border-[#262A36] text-slate-100 focus:outline-none"
+                      >
+                        <option value="n500">Nifty 500</option>
+                        <option value="fo">Nifty F&amp;O</option>
+                        <option value="ipo">IPO Universe</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Near HPS Alpha Primary Block */}
+                  <div className="rounded-md border border-[#232733] bg-[#000000] p-3 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="font-semibold text-slate-100 text-xs">Near HPS Alpha</div>
+                        <div className="text-[10.5px] text-slate-400">Find stocks trading near the HPS Alpha line to track</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setCreateDraft(d => ({ ...d, nearHps: !d.nearHps }))}
+                        className={`px-2.5 py-1 rounded text-[11px] font-mono font-semibold border transition-colors ${createDraft.nearHps ? 'bg-cyan-500/20 border-cyan-500/60 text-cyan-300' : 'border-[#2B303E] text-slate-500'}`}
+                      >
+                        {createDraft.nearHps ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+
+                    {createDraft.nearHps && (
+                      <div className="space-y-2 pt-1 border-t border-[#1A1D26]">
+                        <div>
+                          <div className="text-[10px] font-mono uppercase text-slate-400 mb-1">Distance Band</div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[1, 2, 3, 5, 10, 15].map(pct => (
+                              <button
+                                key={pct}
+                                type="button"
+                                onClick={() => setCreateDraft(d => ({ ...d, nearHpsPct: pct }))}
+                                className={`px-2 py-1 rounded text-[11px] font-mono border ${createDraft.nearHpsPct === pct ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 font-semibold' : 'border-[#252936] text-slate-400 hover:text-slate-200'}`}
+                              >
+                                ±{pct}%
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-mono uppercase text-slate-400 mb-1">Approach Side</div>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {[['both', 'Both Sides'], ['above', 'Above HPS'], ['below', 'Below HPS']].map(([val, lbl]) => (
+                              <button
+                                key={val}
+                                type="button"
+                                onClick={() => setCreateDraft(d => ({ ...d, nearHpsSide: val }))}
+                                className={`py-1 rounded text-[11px] border ${createDraft.nearHpsSide === val ? 'bg-white/[0.12] border-white/40 text-white font-medium' : 'border-[#252936] text-slate-400 hover:text-slate-200'}`}
+                              >
+                                {lbl}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Additional Technical Conditions */}
+                  <div>
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">Optional Conditions</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        ['hpsBreakout', 'HPS Breakout'],
+                        ['above21', 'Above 21 EMA'],
+                        ['above50', 'Above 50 EMA'],
+                        ['above200', 'Above 200 EMA'],
+                        ['golden', '50 > 200 EMA'],
+                        ['rsMomentum', 'RS > 75'],
+                        ['sectorOutperf', 'Sector Outperf'],
+                        ['rsi60', 'RSI > 60'],
+                        ['volSpike', 'Vol 2x'],
+                        ['nearAth', 'Within 5% ATH'],
+                        ['near52', 'Within 5% 52WH']
+                      ].map(([k, lbl]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => setCreateDraft(d => ({ ...d, [k]: !d[k] }))}
+                          className={`px-2 py-1 rounded text-[11px] border transition-colors ${createDraft[k] ? 'bg-amber-500/15 border-amber-500/50 text-amber-300 font-medium' : 'border-[#252936] bg-[#000000] text-slate-400 hover:text-slate-200'}`}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="px-4 py-3 border-t border-[#1E222B] bg-[#08090B] flex items-center justify-between">
+                  <span className="text-[11px] font-mono text-slate-400">
+                    Matches now: <strong className="text-cyan-300">{createMatchCount} stocks</strong>
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setCreateOpen(false)} className="px-3 py-1.5 rounded border border-[#2A2E3B] text-xs text-slate-300 hover:text-white">Cancel</button>
+                    <button onClick={saveCustomPreset} className="px-3.5 py-1.5 rounded bg-white text-black font-semibold text-xs hover:bg-slate-200">
+                      Save &amp; Run
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )}
+
+          {/* Main 3-Column Grid — fits cleanly inside 100vh without page scroll */}
+          <div className={`grid grid-cols-1 ${showValuation ? 'lg:grid-cols-[290px_minmax(0,1fr)] xl:grid-cols-[290px_minmax(0,1fr)_270px]' : 'lg:grid-cols-[290px_minmax(0,1fr)]'} gap-2.5 lg:h-[calc(100vh-134px)]`}>
             
-            {/* LEFT: scanner + results */}
+            {/* LEFT: Screener Rail (Unified Scan + Tracked Watchlist) */}
             <div className="flex flex-col min-h-0 rounded-lg bg-[#0B111D] border border-[#1A2538] overflow-hidden max-h-[70vh] lg:max-h-none">
               <div className="p-2.5 border-b border-[#1A2538] space-y-2 shrink-0">
+                {/* Clean Editorial Underline Tabs: Scan | Watchlist | Tracked */}
+                <div className="flex items-center justify-between border-b border-[#1A2538] pb-1.5">
+                  <div className="flex items-center gap-3 text-[11.5px]">
+                    <button
+                      onClick={() => setRailTab('scan')}
+                      className={`pb-1 -mb-[7px] border-b-2 transition-colors ${railTab === 'scan' ? 'border-white text-white font-semibold' : 'border-transparent text-slate-400 hover:text-slate-200'}`}
+                    >
+                      Scan <span className="font-mono text-[10px] opacity-65">{results.length}</span>
+                    </button>
+                    <button
+                      onClick={() => { setRailTab('watchlist'); if (!userWatchlists.length) fetchWatchlists(); }}
+                      className={`pb-1 -mb-[7px] border-b-2 transition-colors ${railTab === 'watchlist' ? 'border-white text-white font-semibold' : 'border-transparent text-slate-400 hover:text-slate-200'}`}
+                    >
+                      Watchlist <span className="font-mono text-[10px] opacity-65">{totalWatchlistCount}</span>
+                    </button>
+                    <button
+                      onClick={() => setRailTab('tracked')}
+                      className={`pb-1 -mb-[7px] border-b-2 transition-colors ${railTab === 'tracked' ? 'border-white text-white font-semibold' : 'border-transparent text-slate-400 hover:text-slate-200'}`}
+                    >
+                      Tracked <span className="font-mono text-[10px] opacity-65">{totalTrackedCount}</span>
+                    </button>
+                  </div>
+                  {(railTab === 'tracked' || totalTrackedCount > 0) && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => setFlagFilter('all')}
+                        className={`text-[10px] font-mono px-1 rounded transition-colors ${flagFilter === 'all' ? 'text-white font-semibold' : 'text-slate-500 hover:text-slate-300'}`}
+                      >
+                        All
+                      </button>
+                      {['red', 'blue', 'green'].map(f => (
+                        <button
+                          key={f}
+                          onClick={() => setFlagFilter(flagFilter === f ? 'all' : f)}
+                          title={`Filter ${f} flagged`}
+                          className={`w-3.5 h-3.5 rounded-full inline-flex items-center justify-center transition-opacity ${flagFilter === f ? 'ring-1 ring-offset-1 ring-offset-transparent ring-slate-400 opacity-100' : 'opacity-45 hover:opacity-100'}`}
+                        >
+                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: FLAG_COLORS[f] }} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Watchlist Picker (shown when Watchlist tab is active) */}
+                {railTab === 'watchlist' && userWatchlists.length > 0 && (
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={activeWlId}
+                      onChange={e => setActiveWlId(e.target.value)}
+                      aria-label="Filter by watchlist"
+                      className="flex-1 min-w-0 bg-[#0A0E17] border border-[#1A2538] rounded-md text-[11px] text-slate-200 px-2 py-1.5 focus:outline-none focus:border-blue-500/60"
+                    >
+                      <option value="all">All Watchlists ({totalWatchlistCount})</option>
+                      {userWatchlists.map(w => (
+                        <option key={w.id} value={String(w.id)}>{w.name} ({(w.items || w.stocks || []).length})</option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={fetchWatchlists}
+                      title="Refresh watchlists"
+                      className="shrink-0 px-2 py-1.5 rounded-md border border-[#1A2538] bg-[#0A0E17] text-[10.5px] font-mono text-slate-400 hover:text-white transition-colors"
+                    >
+                      Sync
+                    </button>
+                  </div>
+                )}
+
+                {/* Full-word Mode Tabs & Presets (shown for Scan / Tracked, hidden on Watchlist for clean space) */}
+                {railTab !== 'watchlist' && (
+                  <React.Fragment>
                 <div className="grid grid-cols-3 gap-1 bg-[#0A0E17] p-0.5 rounded-md text-[11px]">
-                  {[['technical', 'Technical'], ['fundamental', 'Fundamental'], ['sectors', 'Sector Charts']].map(([k, l]) => (
+                  {[['technical', 'Technical'], ['fundamental', 'Fundamental'], ['sectors', 'Sectors']].map(([k, l]) => (
                     <button key={k} onClick={() => {
                       setMode(k);
                       if (k === 'sectors') {
@@ -13732,25 +14864,66 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                         setDraft({ k: k === 'fundamental' ? 'roe' : 'rsi', op: '>', v: '' });
                       }
                     }}
-                      className={`py-1 rounded ${mode === k ? (k === 'sectors' ? 'bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/40' : 'bg-white/[0.08] text-slate-100') : 'text-slate-500 hover:text-slate-300'}`}>{l}</button>
+                      className={`py-1 rounded transition-colors ${mode === k ? (k === 'sectors' ? 'bg-cyan-500/20 text-cyan-300 font-semibold' : 'bg-white/[0.08] text-slate-100 font-medium') : 'text-slate-500 hover:text-slate-300'}`}>{l}</button>
                   ))}
                 </div>
 
-                {/* Compact filter bar: presets menu + collapsible filter drawer (keeps the results list visible) */}
+                {/* Single-row Presets (with Create option) + Filters */}
                 <div className="flex items-center gap-1.5">
-                  <select value="" onChange={e => { const p = RS_PRESETS.find(x => x.name === e.target.value); if (p) applyPreset(p); }} aria-label="Apply a preset screen"
-                    className="flex-1 min-w-0 bg-[#0A0E17] border border-[#1A2538] rounded-md text-[11px] text-slate-300 px-2 py-1.5 focus:outline-none focus:border-blue-500/60">
+                  <select
+                    value={activePresetName}
+                    onChange={e => {
+                      const val = e.target.value;
+                      if (val === '__create__') { openCreateModal(null); return; }
+                      const cp = customPresets.find(x => x.name === val);
+                      if (cp) { applyPreset(cp); setRailTab('scan'); return; }
+                      const p = RS_PRESETS.find(x => x.name === val);
+                      if (p) { applyPreset(p); setRailTab('scan'); }
+                    }}
+                    aria-label="Apply or create a preset screen"
+                    className="flex-1 min-w-0 bg-[#0A0E17] border border-[#1A2538] rounded-md text-[11px] text-slate-200 px-2 py-1.5 focus:outline-none focus:border-blue-500/60"
+                  >
                     <option value="">Presets…</option>
-                    {RS_PRESETS.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+                    <option value="__create__">+ Create Custom Screener…</option>
+                    {customPresets.length > 0 && (
+                      <optgroup label="My Custom Screeners">
+                        {customPresets.map(p => <option key={p.id} value={p.name}>{p.name}</option>)}
+                      </optgroup>
+                    )}
+                    <optgroup label="Built-in Presets">
+                      {RS_PRESETS.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+                    </optgroup>
                   </select>
+                  <button
+                    onClick={() => openCreateModal(null)}
+                    title="Create custom screener"
+                    className="shrink-0 w-7 h-7 rounded-md border border-[#1A2538] bg-[#0A0E17] text-slate-300 hover:text-white hover:border-slate-500 inline-flex items-center justify-center text-sm font-medium transition-colors"
+                  >
+                    +
+                  </button>
                   <button onClick={() => setFiltersOpen(o => !o)} aria-expanded={filtersOpen}
-                    className={`shrink-0 px-2.5 py-1.5 rounded-md text-[11px] border flex items-center gap-1.5 transition-colors ${filtersOpen ? 'bg-white/[0.08] border-slate-500 text-white' : 'border-[#1A2538] bg-[#0A0E17] text-slate-300 hover:text-white hover:border-slate-500'}`}>
+                    className={`shrink-0 px-2 py-1.5 rounded-md text-[11px] border flex items-center gap-1 transition-colors ${filtersOpen ? 'bg-white/[0.08] border-slate-500 text-white' : 'border-[#1A2538] bg-[#0A0E17] text-slate-300 hover:text-white hover:border-slate-500'}`}>
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5h18l-7 8v5l-4 2v-7L3 5z" /></svg>
-                    <span>Filters</span>
-                    {activeFilterCount > 0 && <span className="px-1.5 rounded bg-amber-500/20 text-amber-300 font-mono font-semibold">{activeFilterCount}</span>}
-                    <svg className={`w-3 h-3 transition-transform ${filtersOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" /></svg>
+                    {activeFilterCount > 0 && <span className="px-1 rounded bg-amber-500/20 text-amber-300 font-mono font-semibold">{activeFilterCount}</span>}
                   </button>
                 </div>
+                  </React.Fragment>
+                )}
+
+                {/* Active Custom Preset quick edit/delete bar */}
+                {(() => {
+                  const activeCustom = customPresets.find(p => p.name === activePresetName);
+                  if (!activeCustom) return null;
+                  return (
+                    <div className="flex items-center justify-between px-2 py-1 rounded bg-cyan-500/[0.08] border border-cyan-500/25 text-[10.5px] font-mono">
+                      <span className="text-cyan-300 truncate">{activeCustom.name}</span>
+                      <div className="flex items-center gap-2 shrink-0 ml-2">
+                        <button onClick={() => openCreateModal(activeCustom)} className="text-slate-300 hover:text-white">Edit</button>
+                        <button onClick={() => deleteCustomPreset(activeCustom.id)} className="text-rose-400 hover:text-rose-300">Del</button>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Active filters: always visible, one chip per filter that is on */}
                 {activeFilterCount > 0 && (
@@ -13927,24 +15100,72 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                   </button>
                 </div>
               )}
-              <div className="flex items-center gap-2 px-2.5 py-1.5 border-b border-[#1A2538] shrink-0">
-                <input value={q} onChange={e => setQ(e.target.value)} placeholder={(universe === 'sectors' || mode === 'sectors') ? "Filter sectors..." : "Filter stocks..."} className="flex-1 min-w-0 bg-transparent text-[11px] text-slate-200 placeholder-slate-600 focus:outline-none" />
-                <select value={sortKey} onChange={e => setSortKey(e.target.value)} className="bg-transparent text-[10px] text-slate-400 focus:outline-none">
-                  <option value="change_pct">Sort: % Chg</option><option value="rs">Sort: RS</option><option value="roe">Sort: ROE</option><option value="mcap">Sort: MCap</option>
-                </select>
+              <div className="relative px-2.5 py-1.5 border-b border-[#1A2538] shrink-0">
+                <div className="flex items-center gap-2">
+                  <input
+                    value={q}
+                    onChange={e => setQ(e.target.value)}
+                    placeholder={railTab === 'watchlist' ? 'Add or filter watchlist stock...' : ((universe === 'sectors' || mode === 'sectors') ? 'Filter sectors...' : 'Filter stocks...')}
+                    className="flex-1 min-w-0 bg-transparent text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none"
+                  />
+                  {q && (
+                    <button type="button" onClick={() => setQ('')} className="text-[10px] text-slate-500 hover:text-slate-300 px-1">x</button>
+                  )}
+                  <select value={sortKey} onChange={e => setSortKey(e.target.value)} className="bg-transparent text-[10px] text-slate-400 focus:outline-none">
+                    <option value="change_pct">Sort: % Chg</option><option value="rs">Sort: RS</option><option value="roe">Sort: ROE</option><option value="mcap">Sort: MCap</option>
+                  </select>
+                </div>
+
+                {/* Inline Add-to-Watchlist dropdown when typing inside Watchlist tab */}
+                {railTab === 'watchlist' && wlAddCandidates.length > 0 && (
+                  <div className="absolute left-1.5 right-1.5 top-full mt-1 z-30 rounded-md border border-[#243046] bg-[#0B111D] shadow-xl max-h-56 overflow-y-auto divide-y divide-[#151F33]">
+                    {wlAddCandidates.map(item => (
+                      <div key={item.symbol} className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] hover:bg-white/[0.04]">
+                        <button
+                          type="button"
+                          onClick={() => { setSelected(item.symbol); if (item.inWl) setQ(''); }}
+                          className="min-w-0 text-left flex-1"
+                        >
+                          <div className="font-mono font-semibold text-slate-200 truncate">{item.symbol}</div>
+                          <div className="text-[10px] text-slate-500 truncate">{item.name}</div>
+                        </button>
+                        {item.inWl ? (
+                          <span className="text-[10px] font-mono text-emerald-400 shrink-0">Added</span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={wlAddingSym === item.symbol}
+                            onClick={() => handleQuickAddToWatchlist(item)}
+                            className="px-2 py-0.5 rounded border border-blue-500/40 bg-blue-500/15 text-blue-300 hover:bg-blue-500/25 text-[10px] font-mono font-semibold shrink-0 disabled:opacity-50"
+                          >
+                            {wlAddingSym === item.symbol ? '...' : '+ Add'}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <div className="grid grid-cols-[1fr_auto_auto] gap-x-3 px-2.5 py-1 text-[10px] uppercase tracking-wider text-slate-600 shrink-0">
-                <span>Symbol</span><span className="text-right w-16">LTP</span><span className="text-right w-14">Chg</span>
+              <div className="grid grid-cols-[1fr_auto_auto] gap-x-2.5 px-2.5 py-1 text-[10px] uppercase tracking-wider text-slate-500 border-b border-[#181A20] shrink-0">
+                <span>Symbol</span><span className="text-right w-14">Last</span><span className="text-right w-14">{tech.nearHps ? 'vs HPS' : 'Chg%'}</span>
               </div>
-              <div className="flex-1 overflow-y-auto min-h-0 divide-y divide-[#151F33]">
-                {results.length === 0 && <div className="p-4 text-center text-xs text-slate-500">No stocks match these filters</div>}
+              <div className="flex-1 overflow-y-auto min-h-0 divide-y divide-[#121418]">
+                {visibleResults.length === 0 && (
+                  <div className="p-5 text-center text-xs text-slate-500">
+                    {railTab === 'watchlist'
+                      ? 'No watchlist stocks found. Add stocks from any chart using + Watchlist.'
+                      : (railTab === 'tracked'
+                        ? 'No flagged stocks yet. Click the flag icon next to any stock to track it.'
+                        : 'No stocks match these filters')}
+                  </div>
+                )}
                 
                 {/* Sector-Grouped View when Sector Outperformance is active */}
                 {groupedBySector ? (
                   groupedBySector.map(([secName, secStocks]) => (
                     <div key={secName} className="py-1">
-                      <div className="px-2.5 py-1.5 bg-[#0A0E17]/90 sticky top-0 z-10 flex items-center justify-between border-y border-[#1A2538]/70 backdrop-blur-xs">
+                      <div className="px-2.5 py-1.5 bg-[#08090B] sticky top-0 z-10 flex items-center justify-between border-y border-[#1A1C22]">
                         <span className="text-[11px] font-bold text-slate-200 tracking-tight flex items-center space-x-1.5">
                           <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
                           <span>{secName}</span>
@@ -13953,63 +15174,103 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                           {secStocks.length} {secStocks.length === 1 ? 'stock' : 'stocks'}
                         </span>
                       </div>
-                      <div className="divide-y divide-[#151F33]/40">
+                      <div className="divide-y divide-[#121418]">
                         {secStocks.map(s => (
-                          <button key={s.symbol} onClick={() => setSelected(s.symbol)}
-                            className={`w-full grid grid-cols-[1fr_auto_auto] gap-x-3 items-center px-2.5 py-1.5 text-left border-l-2 transition-colors ${s.symbol === selected ? 'bg-blue-500/[0.1] border-blue-500' : 'border-transparent hover:bg-white/[0.03]'}`}>
-                            <span className="min-w-0">
-                              <span className="block text-xs text-slate-200 truncate font-medium">
-                                {s.symbol}
-                                {s.ltp >= s.ath * 0.96 && <span className="ml-1 text-[9px] text-emerald-400 font-mono">ATH</span>}
-                                {s.ltp >= s.h52 * 0.95 && <span className="ml-1 text-[9px] text-amber-400 font-mono">52WH</span>}
-                                {s.ltp > s.e200 && <span className="ml-1 text-[9px] text-slate-500 font-mono">200E</span>}
+                          <div key={s.symbol} onClick={() => setSelected(s.symbol)}
+                            className={`w-full grid grid-cols-[1fr_auto_auto] gap-x-2.5 items-center px-2.5 py-1.5 text-left border-l-2 cursor-pointer transition-colors ${s.symbol === selected ? 'bg-[#14161D] border-white' : 'border-transparent hover:bg-white/[0.04]'}`}>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <button type="button" onClick={(e) => cycleFlag(s.symbol, e)} title="Toggle tracking flag" className="p-0.5 hover:opacity-80">
+                                <FlagSvg color={trackedFlags[s.symbol]} />
+                              </button>
+                              <span className="min-w-0">
+                                <span className="block text-xs text-slate-200 truncate font-medium">
+                                  {s.symbol}
+                                  {s.ltp >= s.ath * 0.96 && <span className="ml-1 text-[9px] text-emerald-400 font-mono">ATH</span>}
+                                  {s.ltp >= s.h52 * 0.95 && <span className="ml-1 text-[9px] text-amber-400 font-mono">52WH</span>}
+                                  {s.ltp > s.e200 && <span className="ml-1 text-[9px] text-slate-500 font-mono">200E</span>}
+                                </span>
+                                <span className="block text-[10px] text-emerald-400/80 font-mono tabular-nums">vs Sec 3M: +{s.rs_data['3M'].diff}%</span>
                               </span>
-                              <span className="block text-[10px] text-emerald-400/80 font-mono tabular-nums">
-                                vs Sec 3M: +{s.rs_data['3M'].diff}%
-                              </span>
-                            </span>
-                            <span className="text-right w-16 text-xs font-mono tabular-nums text-slate-300">{rsFmt(s.ltp)}</span>
+                            </div>
+                            <span className="text-right w-14 text-xs font-mono tabular-nums text-slate-200">{rsFmt(s.ltp)}</span>
                             <span className={`text-right w-14 text-xs font-mono tabular-nums ${rsClr(s.change_pct)}`}>{rsPct(s.change_pct)}</span>
-                          </button>
+                          </div>
                         ))}
                       </div>
                     </div>
                   ))
                 ) : (
-                  /* Standard Flat View */
-                  results.map(s => {
-                    const sOffAth = s.ath > 0 ? ((s.ltp / s.ath - 1) * 100) : -99;
-                    const isIpoBrk = s.isIpo && sOffAth >= -1.8;
-                    const isIpoBase = s.isIpo && !isIpoBrk && sOffAth >= -(tech.ipoAthPct || 5);
-                    return (
-                      <button key={s.symbol} onClick={() => setSelected(s.symbol)}
-                        className={`w-full grid grid-cols-[1fr_auto_auto] gap-x-3 items-center px-2.5 py-1.5 text-left border-l-2 ${s.symbol === selected ? (s.isIpo && (tech.ipoBase || universe === 'ipo') ? 'bg-amber-500/[0.12] border-amber-400' : 'bg-blue-500/[0.08] border-blue-500') : 'border-transparent hover:bg-white/[0.03]'}`}>
-                        <span className="min-w-0">
-                          <span className="flex items-center gap-1 text-xs text-slate-200 truncate">
-                            <span className="font-medium truncate">{s.symbol}</span>
-                            {isIpoBrk && <span className="px-1 py-0.2 rounded text-[8.5px] font-mono font-bold bg-emerald-500/20 text-[#3ecf7d] border border-[#3ecf7d]/40 shrink-0">IPO BREAKOUT</span>}
-                            {isIpoBase && <span className="px-1 py-0.2 rounded text-[8.5px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35 shrink-0">IPO BASE</span>}
-                            {s.isIpo && !isIpoBrk && !isIpoBase && <span className="px-1 py-0.2 rounded text-[8.5px] font-mono text-amber-400/80 border border-amber-500/25 shrink-0">IPO</span>}
-                            {!s.isIpo && s.ltp >= s.ath * 0.96 && <span className="ml-0.5 text-[9px] text-emerald-400 font-mono">ATH</span>}
-                            {!s.isIpo && s.ltp >= s.h52 * 0.95 && <span className="ml-0.5 text-[9px] text-amber-400 font-mono">52WH</span>}
-                            {s.ltp > s.e200 && <span className="ml-0.5 text-[9px] text-slate-500 font-mono">200E</span>}
-                          </span>
-                          <span className="block text-[10px] text-slate-500 truncate">
-                            {s.isIpo && (tech.ipoBase || universe === 'ipo')
-                              ? `ATH ₹${rsFmt(s.ath, 0)} (${sOffAth.toFixed(1)}%) · ${s.baseDays || '--'}d base`
-                              : s.sector}
-                          </span>
-                        </span>
-                        <span className="text-right w-16 text-xs font-mono tabular-nums text-slate-300">{rsFmt(s.ltp)}</span>
-                        <span className={`text-right w-14 text-xs font-mono tabular-nums ${rsClr(s.change_pct)}`}>{rsPct(s.change_pct)}</span>
-                      </button>
-                    );
-                  })
+                  /* TradingView Pure-Black Flag Rail View */
+                  (() => {
+                    const renderRow = (s) => {
+                      const sOffAth = s.ath > 0 ? ((s.ltp / s.ath - 1) * 100) : -99;
+                      const isIpoBrk = s.isIpo && sOffAth >= -1.8;
+                      const isIpoBase = s.isIpo && !isIpoBrk && sOffAth >= -(tech.ipoAthPct || 5);
+                      const hpsD = calcHpsDist(s);
+                      const hasFlag = !!trackedFlags[s.symbol];
+                      return (
+                        <div key={s.symbol} onClick={() => setSelected(s.symbol)}
+                          className={`group w-full grid grid-cols-[1fr_auto_auto] gap-x-2.5 items-center px-2.5 py-1.5 text-left border-l-2 cursor-pointer transition-colors ${s.symbol === selected ? 'bg-blue-500/[0.08] border-blue-500' : 'border-transparent hover:bg-white/[0.03]'}`}>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <button
+                              type="button"
+                              onClick={(e) => cycleFlag(s.symbol, e)}
+                              title="Click to flag / track"
+                              className={`p-0.5 shrink-0 transition-opacity ${hasFlag ? 'opacity-100' : 'opacity-0 group-hover:opacity-60 hover:!opacity-100'}`}
+                            >
+                              <FlagSvg color={trackedFlags[s.symbol]} />
+                            </button>
+                            <span className="min-w-0">
+                              <span className="flex items-center gap-1 text-xs text-slate-200 truncate">
+                                <span className="font-medium truncate">{s.symbol}</span>
+                                {isIpoBrk && <span className="px-1 py-0.2 rounded text-[8.5px] font-mono font-bold bg-emerald-500/20 text-[#3ecf7d] border border-[#3ecf7d]/40 shrink-0">IPO BREAKOUT</span>}
+                                {isIpoBase && <span className="px-1 py-0.2 rounded text-[8.5px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35 shrink-0">IPO BASE</span>}
+                                {s.isIpo && !isIpoBrk && !isIpoBase && <span className="px-1 py-0.2 rounded text-[8.5px] font-mono text-amber-400/80 border border-amber-500/25 shrink-0">IPO</span>}
+                                {!s.isIpo && s.ltp >= s.ath * 0.96 && <span className="ml-0.5 text-[9px] text-emerald-400 font-mono shrink-0">ATH</span>}
+                                {!s.isIpo && s.ltp >= s.h52 * 0.95 && <span className="ml-0.5 text-[9px] text-amber-400 font-mono shrink-0">52WH</span>}
+                                {s.ltp > s.e200 && <span className="ml-0.5 text-[9px] text-slate-500 font-mono shrink-0">200E</span>}
+                              </span>
+                              <span className="block text-[10px] text-slate-500 truncate">
+                                {s.isIpo && (tech.ipoBase || universe === 'ipo')
+                                  ? `ATH ₹${rsFmt(s.ath, 0)} (${sOffAth.toFixed(1)}%) · ${s.baseDays || '--'}d base`
+                                  : (tech.nearHps ? `${s.sector} · ${rsPct(s.change_pct)}` : (hpsD != null && railTab === 'tracked' ? `HPS ${hpsD >= 0 ? '+' : ''}${hpsD}% · ${s.sector}` : s.sector))}
+                              </span>
+                            </span>
+                          </div>
+                          <span className="text-right w-14 text-xs font-mono tabular-nums text-slate-300">{rsFmt(s.ltp)}</span>
+                          {tech.nearHps && hpsD != null ? (
+                            <span className="text-right w-14 text-xs font-mono tabular-nums text-cyan-400 font-semibold">{hpsD >= 0 ? '+' : ''}{hpsD}%</span>
+                          ) : (
+                            <span className={`text-right w-14 text-xs font-mono tabular-nums ${rsClr(s.change_pct)}`}>{rsPct(s.change_pct)}</span>
+                          )}
+                        </div>
+                      );
+                    };
+                    if (railTab === 'scan' && flagFilter === 'all') {
+                      const flaggedInScan = visibleResults.filter(s => !!trackedFlags[s.symbol]);
+                      const otherInScan = visibleResults.filter(s => !trackedFlags[s.symbol]);
+                      if (flaggedInScan.length > 0) {
+                        return (
+                          <React.Fragment>
+                            <div className="px-2.5 py-1 bg-[#0A0E17] text-[9.5px] font-mono uppercase tracking-wider text-slate-500 flex justify-between">
+                              <span>Tracking ({flaggedInScan.length})</span><span>Flagged</span>
+                            </div>
+                            {flaggedInScan.map(renderRow)}
+                            <div className="px-2.5 py-1 bg-[#0A0E17] text-[9.5px] font-mono uppercase tracking-wider text-slate-500 flex justify-between">
+                              <span>Matches ({otherInScan.length})</span><span>Up/Down</span>
+                            </div>
+                            {otherInScan.map(renderRow)}
+                          </React.Fragment>
+                        );
+                      }
+                    }
+                    return visibleResults.map(renderRow);
+                  })()
                 )}
               </div>
               <div className="px-2.5 py-1.5 border-t border-[#1A2538] text-[10px] text-slate-500 flex items-center justify-between shrink-0 bg-[#0A0E17]/60">
                 <span className="truncate">
-                  {results.length} stocks {groupedBySector && <>across <strong className="text-slate-400">{groupedBySector.length} sectors</strong></>}
+                  {visibleResults.length} stocks {groupedBySector && <>across <strong className="text-slate-400">{groupedBySector.length} sectors</strong></>}
                 </span>
                 <div className="flex items-center space-x-2 shrink-0">
                   <button
@@ -14047,6 +15308,602 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       );
     }
 
+
+    const PLATFORM_UPDATES_LOG = [
+      {
+        version: 'v2.5',
+        date: '28 Nov 2026',
+        status: 'Live in Production',
+        title: 'Custom Screener Builder, Overall Sectors RS, Price Alerts Hub & Research Milestones',
+        category: 'Screener',
+        items: [
+          { tag: 'Screener', text: 'Create & save Custom Screeners under Presets (+ Create Custom Screener) with Near HPS Alpha distance bands (±1% to ±15%), approach side (Both / Above / Below), universe picker, and live match count.' },
+          { tag: 'Tracking', text: 'Unified Scan | Watchlist | Tracked tabs inside the Screener rail, inline Red / Blue / Green flag color popover, and direct inline stock search & + Add inside the Watchlist tab.' },
+          { tag: 'Sectors', text: 'Dedicated Overall Sectors view (↗) covering all 22 NSE Sectoral Indices with live 1M / 3M / 6M / 1Y returns, RS vs Nifty 50 / Raw Returns toggle, 1-click drilldown into constituent stocks with F&O tags, and + Watchlist inside the chart header.' },
+          { tag: 'Alerts', text: 'Top-bar Price Alerts Bell & Manager showing every stock with an active alert, 1-click jump to live chart, and instant alert deletion synced live with chart strips.' },
+          { tag: 'Charts', text: 'Full Chart mode now hides Relative Strength & Quarterly Financials for 100% viewport charting; Screener grid tightened to fit cleanly in one screen without vertical scrolling.' },
+          { tag: 'Retention', text: 'Top-bar Research Focus Progress Ring (60-min daily active timer, NSE trading-day streak skipping weekends, milestone checklist) and bottom-right institutional celebration toasts.' }
+        ]
+      },
+      {
+        version: 'v2.4',
+        date: '28 Nov 2026',
+        status: 'Live in Production',
+        title: '5-Year Daily & 10-Year Weekly Chart History + Chart Rail Fix',
+        category: 'Charts',
+        items: [
+          { tag: 'Backend', text: 'Extended /watchlists/history lookback: Daily charts now serve 5 years (~1,250 bars) and Weekly charts serve 10 years (~520 bars) with zero added server load via 5-minute caching.' },
+          { tag: 'Performance', text: 'HPS MiniChartCard grids use compact 6-month history (~125 daily bars) to keep multi-card screens fast and lightweight.' },
+          { tag: 'UI Fix', text: 'Fixed chart drawing rail bottom trash icon overlapping the Active Alerts strip and added full Light-mode styling for alerts.' }
+        ]
+      },
+      {
+        version: 'v2.3',
+        date: '28 Nov 2026',
+        status: 'Live in Production',
+        title: 'Full Nifty 50 + F&O Live Ticker, HPS Live Charts & Indicator Defaults',
+        category: 'Charts',
+        items: [
+          { tag: 'Ticker', text: 'Slowed moving ticker cadence (~2.8s per stock) and merged all Nifty 50 + Nifty F&O stocks (~220 symbols) into NIFTY 50 · F&O.' },
+          { tag: 'HPS Charts', text: 'Fixed flat intraday candle bug on HPS & HPS Selected cards so every card renders live daily candlestick structure.' },
+          { tag: 'Defaults', text: 'All charts (Screener, Overall Sectors, and Stock modals) now open with only HPS Alpha ON by default; 21 / 50 / 200 EMAs remain 1-click toggleable.' },
+          { tag: 'Theme', text: 'Synced RsChart canvas colors cleanly with the site-wide Dark | Light theme switch.' }
+        ]
+      },
+      {
+        version: 'v2.2',
+        date: '27 Nov 2026',
+        status: 'Live in Production',
+        title: 'Top Navigation Bar, Global Stock Search, HPS Redesign & Institutional Light Mode',
+        category: 'UI & Theme',
+        items: [
+          { tag: 'Navigation', text: 'Replaced desktop sidebar with single-row Top Navigation Bar, grouped HPS / HPS Selected / HPS Mean Reversion under HPS ▾, and fixed Admin ▾ dropdown clipping.' },
+          { tag: 'Search', text: 'Added Global Stock & Index Search (/) in the top bar with Indices & Stocks grouping and 1-click + Watchlist.' },
+          { tag: 'Theme', text: 'Introduced soft institutional Light Mode (#EEF1F5 canvas, #F6F8FA surfaces, WCAG AA contrast) across all views including Strategy Backtest.' },
+          { tag: 'Access', text: 'Restricted Dhan Broker status and Strategy Backtest engine strictly to admin accounts; non-admin users see the Historical Portfolio Simulation release notice.' }
+        ]
+      }
+    ];
+
+    function PlatformUpdatesView({ onBack }) {
+      const [catFilter, setCatFilter] = useState('All');
+      const [q, setQ] = useState('');
+      const cats = ['All', 'Screener', 'Sectors', 'Charts', 'Tracking', 'Retention', 'Backend', 'UI & Theme'];
+
+      const filteredReleases = useMemo(() => {
+        const term = q.trim().toLowerCase();
+        return PLATFORM_UPDATES_LOG.map(rel => {
+          const items = rel.items.filter(it => {
+            const catOk = catFilter === 'All' || it.tag === catFilter || rel.category === catFilter;
+            const qOk = !term || it.text.toLowerCase().includes(term) || it.tag.toLowerCase().includes(term) || rel.title.toLowerCase().includes(term) || rel.version.toLowerCase().includes(term);
+            return catOk && qOk;
+          });
+          return { ...rel, items };
+        }).filter(rel => rel.items.length > 0);
+      }, [catFilter, q]);
+
+      const totalUpdates = PLATFORM_UPDATES_LOG.reduce((acc, r) => acc + r.items.length, 0);
+
+      return (
+        <section className="max-w-5xl mx-auto space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="px-2.5 py-1 rounded-md border border-white/[0.1] bg-[#0B111D] text-[11px] font-mono text-slate-300 hover:text-white transition-colors"
+                >
+                  &larr; Back
+                </button>
+                <h2 className="text-base font-bold text-white tracking-tight">Admin · Platform Updates &amp; Release Log</h2>
+                <span className="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-mono text-[10.5px] font-semibold">
+                  {PLATFORM_UPDATES_LOG.length} Releases · {totalUpdates} Changes
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 mt-1">Central log of all shipped and staged AlphaQuant Terminal features, fixes, and backend upgrades.</p>
+            </div>
+            <input
+              value={q}
+              onChange={e => setQ(e.target.value)}
+              placeholder="Search updates..."
+              className="w-56 px-3 py-1.5 rounded-md bg-[#0B111D] border border-[#1A2538] text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500/60"
+            />
+          </div>
+
+          {/* Category Filter Strip */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {cats.map(c => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCatFilter(c)}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-mono border transition-colors ${catFilter === c ? 'bg-white/[0.12] border-white/30 text-white font-semibold' : 'border-white/[0.08] bg-[#0B111D] text-slate-400 hover:text-slate-200'}`}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+
+          {/* Release Cards */}
+          <div className="space-y-4">
+            {filteredReleases.length === 0 && (
+              <div className="rounded-lg border border-white/[0.08] bg-[#0B111D] p-8 text-center text-xs text-slate-500 font-mono">
+                No updates match your filter.
+              </div>
+            )}
+            {filteredReleases.map(rel => (
+              <article key={rel.version} className="rounded-lg border border-[#1A2538] bg-[#0B111D] overflow-hidden">
+                <div className="px-4 py-3 border-b border-[#1A2538] bg-[#0A0E17] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="px-2 py-0.5 rounded bg-white/[0.08] font-mono text-xs font-bold text-white">{rel.version}</span>
+                    <h3 className="text-sm font-semibold text-white">{rel.title}</h3>
+                  </div>
+                  <div className="flex items-center gap-2.5 font-mono text-[11px]">
+                    <span className="text-slate-500">{rel.date}</span>
+                    <span className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${rel.status === 'Live in Production' ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400' : 'bg-amber-500/15 border-amber-500/35 text-amber-300'}`}>
+                      {rel.status}
+                    </span>
+                  </div>
+                </div>
+                <ul className="divide-y divide-[#151F33]">
+                  {rel.items.map((it, idx) => (
+                    <li key={idx} className="px-4 py-2.5 flex items-start gap-3 text-xs">
+                      <span className="shrink-0 w-20 text-center px-1.5 py-0.5 rounded border border-white/[0.08] bg-[#0A0E17] font-mono text-[10px] text-cyan-300 mt-0.5">
+                        {it.tag}
+                      </span>
+                      <span className="text-slate-300 leading-relaxed">{it.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+    function PriceAlertsBellWidget({ onOpenStock }) {
+      const [alerts, setAlerts] = useState([]);
+      const [open, setOpen] = useState(false);
+      const [loading, setLoading] = useState(false);
+
+      const loadAlerts = async () => {
+        setLoading(true);
+        try {
+          const res = await api.get('/watchlists/alerts');
+          if (res.data && Array.isArray(res.data.alerts)) {
+            setAlerts(res.data.alerts);
+          }
+        } catch (e) {}
+        setLoading(false);
+      };
+
+      useEffect(() => {
+        loadAlerts();
+        const onChanged = () => loadAlerts();
+        window.addEventListener('aq:alerts-changed', onChanged);
+        return () => window.removeEventListener('aq:alerts-changed', onChanged);
+      }, []);
+
+      useEffect(() => {
+        if (!open) return;
+        const onClick = () => setOpen(false);
+        const onEsc = (e) => { if (e.key === 'Escape') setOpen(false); };
+        window.addEventListener('click', onClick);
+        window.addEventListener('keydown', onEsc);
+        return () => { window.removeEventListener('click', onClick); window.removeEventListener('keydown', onEsc); };
+      }, [open]);
+
+      const handleDelete = async (e, id) => {
+        e.stopPropagation();
+        try {
+          await api.delete(`/watchlists/alerts/${id}`);
+          setAlerts(prev => prev.filter(a => a.id !== id));
+          window.dispatchEvent(new Event('aq:alerts-changed'));
+        } catch (err) {}
+      };
+
+      const handleOpenChart = (al) => {
+        setOpen(false);
+        const found = (typeof RS_DATA !== 'undefined' && RS_DATA.find(s => s.symbol === al.symbol))
+          || (typeof SECTOR_INDICES_DATA !== 'undefined' && SECTOR_INDICES_DATA.find(s => s.symbol === al.symbol));
+        if (onOpenStock) {
+          onOpenStock(found || { symbol: al.symbol, name: al.symbol, ltp: al.price, change_pct: 0, sector: 'Equities' });
+        }
+      };
+
+      const uniqueStocks = new Set(alerts.map(a => a.symbol)).size;
+
+      return (
+        <div className="relative" onClick={e => e.stopPropagation()}>
+          <button
+            type="button"
+            onClick={() => { const next = !open; setOpen(next); if (next) loadAlerts(); }}
+            title={alerts.length ? `${alerts.length} active price alert${alerts.length > 1 ? 's' : ''} across ${uniqueStocks} stock${uniqueStocks > 1 ? 's' : ''}` : 'My Price Alerts'}
+            className={`relative inline-flex items-center gap-1.5 px-2 py-1 rounded-md border transition-colors text-[11px] font-mono ${open ? 'border-amber-400/60 bg-amber-500/10 text-amber-300' : 'border-white/[0.1] bg-[#070B13] text-slate-300 hover:text-white hover:border-white/[0.25]'}`}
+          >
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+            </svg>
+            {alerts.length > 0 && (
+              <span className="px-1.5 py-0 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-bold leading-tight">
+                {alerts.length}
+              </span>
+            )}
+          </button>
+
+          {open && (
+            <div className="absolute right-0 mt-2 w-80 rounded-lg bg-[#0D1118] border border-[#232A38] shadow-2xl z-50 overflow-hidden text-xs aq-pop-in">
+              <div className="px-3.5 py-2.5 border-b border-[#1E2430] flex items-center justify-between bg-[#0A0E17]">
+                <div>
+                  <div className="font-semibold text-white text-[12.5px]">My Price Alerts</div>
+                  <div className="text-[10px] font-mono text-slate-400">
+                    {alerts.length} active across {uniqueStocks} {uniqueStocks === 1 ? 'stock' : 'stocks'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={loadAlerts}
+                  className="px-2 py-0.5 rounded border border-white/[0.1] text-[10px] font-mono text-slate-400 hover:text-white transition-colors"
+                >
+                  {loading ? '...' : 'Refresh'}
+                </button>
+              </div>
+
+              <div className="max-h-80 overflow-y-auto divide-y divide-[#181F2D]">
+                {alerts.length === 0 ? (
+                  <div className="p-5 text-center space-y-1">
+                    <div className="text-slate-300 font-medium text-xs">No active price alerts</div>
+                    <div className="text-[11px] text-slate-500 leading-relaxed">
+                      Open any stock chart and click the alert bell tool on the chart rail to arm a target price.
+                    </div>
+                  </div>
+                ) : (
+                  alerts.map(al => (
+                    <div
+                      key={al.id}
+                      onClick={() => handleOpenChart(al)}
+                      className="px-3.5 py-2.5 hover:bg-white/[0.04] cursor-pointer transition-colors flex items-start justify-between gap-2.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-white text-[12px]">{al.symbol}</span>
+                          <span className={`px-1.5 py-0.2 rounded text-[9.5px] font-mono border ${al.cond === 'crossing_down' ? 'bg-rose-500/10 border-rose-500/30 text-rose-400' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'}`}>
+                            {al.cond === 'crossing_down' ? 'Crossing Down' : 'Crossing Up'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 mt-1 font-mono text-[11px]">
+                          <span className="text-amber-300 font-semibold">₹{Number(al.price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                          {al.tg && <span className="text-[9.5px] text-sky-400">TG</span>}
+                          {al.email && <span className="text-[9.5px] text-slate-400">Email</span>}
+                        </div>
+                        {al.note && <div className="text-[10.5px] text-slate-400 truncate mt-0.5">{al.note}</div>}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[10px] font-mono text-cyan-400">Chart &rarr;</span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDelete(e, al.id)}
+                          title="Delete alert"
+                          className="w-5 h-5 rounded hover:bg-rose-500/15 text-slate-500 hover:text-rose-400 inline-flex items-center justify-center text-xs"
+                        >
+                          x
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="px-3.5 py-2 border-t border-[#1E2430] bg-[#0A0E17] text-[10px] font-mono text-slate-500 flex justify-between">
+                <span>Click any row to open chart</span>
+                <span>Evaluated live</span>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function ResearchMilestoneWidget({ user }) {
+      const storageKey = `aq_research_stats_v1_${user?.username || 'trader'}`;
+      const todayIso = () => new Date().toISOString().slice(0, 10);
+      const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
+      const prevTradingDayIso = () => {
+        const d = new Date();
+        d.setDate(d.getDate() - 1);
+        while (isWeekend(d)) d.setDate(d.getDate() - 1);
+        return d.toISOString().slice(0, 10);
+      };
+
+      const loadStats = () => {
+        const today = todayIso();
+        try {
+          const raw = JSON.parse(localStorage.getItem(storageKey) || 'null');
+          if (raw && raw.date === today) return raw;
+          const prevDay = prevTradingDayIso();
+          const nextStreak = raw && (raw.date === prevDay || raw.date === today) ? (raw.streak || 1) + (raw.date === today ? 0 : 1) : 1;
+          return {
+            date: today,
+            activeSec: 0,
+            streak: nextStreak,
+            chartsViewed: 0,
+            hourCelebrated: false,
+            milestones: raw?.milestones || {}
+          };
+        } catch {
+          return { date: today, activeSec: 0, streak: 1, chartsViewed: 0, hourCelebrated: false, milestones: {} };
+        }
+      };
+
+      const [stats, setStats] = useState(loadStats);
+      const [open, setOpen] = useState(false);
+      const [toast, setToast] = useState(null); // { eyebrow, title, subtitle, badge }
+
+      useEffect(() => {
+        try { localStorage.setItem(storageKey, JSON.stringify(stats)); } catch {}
+      }, [stats, storageKey]);
+
+      const triggerCelebration = (payload) => {
+        setToast(payload);
+      };
+
+      useEffect(() => {
+        if (!toast) return;
+        const t = setTimeout(() => setToast(null), 6500);
+        return () => clearTimeout(t);
+      }, [toast]);
+
+      // Track active visible session time (pauses when tab is hidden)
+      useEffect(() => {
+        const iv = setInterval(() => {
+          if (document.hidden) return;
+          setStats(prev => {
+            const nextSec = (prev.activeSec || 0) + 10;
+            const hitOneHour = nextSec >= 3600 && !prev.hourCelebrated;
+            if (hitOneHour) {
+              const flaggedCnt = (() => { try { return Object.keys(JSON.parse(localStorage.getItem('aq_tracked_flags_v1') || '{}')).length; } catch { return 0; } })();
+              setTimeout(() => {
+                triggerCelebration({
+                  eyebrow: 'RESEARCH MILESTONE · 1 HOUR',
+                  title: '1 Hour of Focused Research',
+                  subtitle: `Consistent desk discipline — ${prev.chartsViewed || 1} charts analyzed, ${flaggedCnt} setups tracked, ${prev.streak}-day NSE streak.`,
+                  badge: '60m'
+                });
+              }, 0);
+            }
+            return {
+              ...prev,
+              activeSec: nextSec,
+              hourCelebrated: prev.hourCelebrated || hitOneHour,
+              milestones: hitOneHour ? { ...(prev.milestones || {}), oneHour: true } : prev.milestones
+            };
+          });
+        }, 10000);
+        return () => clearInterval(iv);
+      }, []);
+
+      // Close popover on outside click or Escape
+      useEffect(() => {
+        if (!open) return;
+        const onClick = () => setOpen(false);
+        const onEsc = (e) => { if (e.key === 'Escape') setOpen(false); };
+        window.addEventListener('click', onClick);
+        window.addEventListener('keydown', onEsc);
+        return () => { window.removeEventListener('click', onClick); window.removeEventListener('keydown', onEsc); };
+      }, [open]);
+
+      const activeMins = Math.floor((stats.activeSec || 0) / 60);
+      const pct = Math.min(100, Math.round(((stats.activeSec || 0) / 3600) * 100));
+      const radius = 7;
+      const circ = 2 * Math.PI * radius;
+      const dashOffset = circ * (1 - pct / 100);
+      const flaggedCount = (() => { try { return Object.keys(JSON.parse(localStorage.getItem('aq_tracked_flags_v1') || '{}')).length; } catch { return 0; } })();
+      const customScanCount = (() => { try { return JSON.parse(localStorage.getItem('aq_custom_screeners_v1') || '[]').length; } catch { return 0; } })();
+
+      const PREVIEW_CELEBRATIONS = [
+        {
+          id: '1hr', label: '1-Hr Focus', accent: '#10B981', borderCls: 'border-emerald-500/40', textCls: 'text-emerald-400',
+          eyebrow: 'RESEARCH MILESTONE · 1 HOUR',
+          title: '1 Hour of Focused Research',
+          subtitle: `Consistent desk discipline — ${Math.max(14, stats.chartsViewed || 0)} charts reviewed · ${flaggedCount} setups tracked · ${stats.streak}-day NSE streak.`
+        },
+        {
+          id: 'streak', label: '7-Day Streak', accent: '#F59E0B', borderCls: 'border-amber-500/40', textCls: 'text-amber-400',
+          eyebrow: 'TRADING-DAY HABIT · 7 DAYS',
+          title: '7-Day NSE Research Streak',
+          subtitle: 'You showed up for 7 consecutive NSE market sessions (weekends auto-paused). Keep the edge sharp.'
+        },
+        {
+          id: 'screener', label: 'Custom Scan', accent: '#06B6D4', borderCls: 'border-cyan-500/40', textCls: 'text-cyan-400',
+          eyebrow: 'WORKFLOW MASTERY · UNLOCKED',
+          title: 'Custom Quant Builder Unlocked',
+          subtitle: 'Saved your first Near HPS custom preset — your setups now update live alongside your charts.'
+        },
+        {
+          id: 'charts', label: '25 Charts', accent: '#38BDF8', borderCls: 'border-sky-500/40', textCls: 'text-sky-400',
+          eyebrow: 'CHART SCANNER FLOW · 25 CHARTS',
+          title: '25 Charts Analyzed Today',
+          subtitle: 'High-conviction tape reading — you scanned 25 NSE setups using HPS Alpha structure.'
+        },
+        {
+          id: 'eod', label: '3:30 PM Recap', accent: '#8B5CF6', borderCls: 'border-violet-500/40', textCls: 'text-violet-400',
+          eyebrow: 'POST-MARKET DESK SUMMARY',
+          title: 'Session Wrap — Well Done',
+          subtitle: `Today: ${Math.max(48, activeMins)}m active · ${Math.max(22, stats.chartsViewed || 0)} charts reviewed · ${Math.max(3, flaggedCount)} flagged · ${Math.max(1, customScanCount)} custom scan.`
+        },
+        {
+          id: 'breakout', label: 'Setup Hit', accent: '#10B981', borderCls: 'border-emerald-500/50', textCls: 'text-emerald-400',
+          eyebrow: 'FLAGGED SETUP · BREAKOUT HIT',
+          title: 'DIXON Crossed Your Target',
+          subtitle: 'Your Red-flagged setup broke above HPS Alpha (+2.4%) with 1.8x relative volume.'
+        }
+      ];
+
+      const triggerPreview = (item, e) => {
+        if (e) e.stopPropagation();
+        setToast(null);
+        setTimeout(() => setToast(item), 30);
+      };
+
+      return (
+        <React.Fragment>
+          <div className="relative" onClick={e => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setOpen(o => !o)}
+              title={`Daily research focus: ${activeMins}m / 60m (${stats.streak}-day streak)`}
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-white/[0.1] bg-[#070B13] hover:border-white/[0.25] transition-colors text-[11px] font-mono text-slate-300"
+            >
+              <svg className="w-[18px] h-[18px] -rotate-90" viewBox="0 0 18 18" aria-hidden="true">
+                <circle cx="9" cy="9" r={radius} fill="none" stroke="currentColor" strokeWidth="2" className="opacity-20" />
+                <circle
+                  cx="9" cy="9" r={radius} fill="none"
+                  stroke={pct >= 100 ? '#10B981' : '#0EA5E9'}
+                  strokeWidth="2"
+                  strokeDasharray={circ}
+                  strokeDashoffset={dashOffset}
+                  strokeLinecap="round"
+                  style={{ transition: 'stroke-dashoffset 400ms ease' }}
+                />
+              </svg>
+              <span>{activeMins >= 60 ? `${Math.floor(activeMins / 60)}h ${activeMins % 60}m` : `${activeMins}m`}</span>
+            </button>
+
+            {open && (
+              <div className="absolute right-0 mt-2 w-72 rounded-lg bg-[#0D1118] border border-[#232A38] shadow-2xl p-3.5 z-50 text-xs aq-pop-in">
+                <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#1E2430]">
+                  <div>
+                    <div className="font-semibold text-white text-[12.5px]">Research Desk Activity</div>
+                    <div className="text-[10.5px] font-mono text-slate-400">Daily 60m focus goal</div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-mono text-[10.5px] font-semibold">
+                    {stats.streak}d Streak
+                  </span>
+                </div>
+
+                {/* Focus Progress Bar */}
+                <div className="mb-3">
+                  <div className="flex justify-between text-[11px] font-mono mb-1">
+                    <span className="text-slate-400">Active Focus Today</span>
+                    <span className="text-white font-semibold">{activeMins} / 60 min ({pct}%)</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{ width: `${Math.max(4, pct)}%`, background: pct >= 100 ? '#10B981' : '#0EA5E9' }}
+                    />
+                  </div>
+                </div>
+
+                {/* Desk Stats */}
+                <div className="grid grid-cols-3 gap-1.5 mb-3 text-center">
+                  <div className="rounded bg-[#080B10] border border-[#1B2230] py-1.5 px-1">
+                    <div className="text-[13px] font-mono font-bold text-white">{stats.streak}d</div>
+                    <div className="text-[9.5px] text-slate-500">NSE Streak</div>
+                  </div>
+                  <div className="rounded bg-[#080B10] border border-[#1B2230] py-1.5 px-1">
+                    <div className="text-[13px] font-mono font-bold text-cyan-400">{flaggedCount}</div>
+                    <div className="text-[9.5px] text-slate-500">Flagged</div>
+                  </div>
+                  <div className="rounded bg-[#080B10] border border-[#1B2230] py-1.5 px-1">
+                    <div className="text-[13px] font-mono font-bold text-emerald-400">{customScanCount}</div>
+                    <div className="text-[9.5px] text-slate-500">Custom Scans</div>
+                  </div>
+                </div>
+
+                {/* Milestones Checklist */}
+                <div className="space-y-1.5 mb-3 text-[11px]">
+                  {[
+                    ['1-Hour Deep Research', pct >= 100 || !!stats.milestones?.oneHour],
+                    ['Custom Screener Created', customScanCount > 0],
+                    ['Active Setup Tracking', flaggedCount > 0],
+                    ['Multi-Day NSE Streak', stats.streak >= 3]
+                  ].map(([label, done]) => (
+                    <div key={label} className="flex items-center justify-between">
+                      <span className={done ? 'text-slate-200' : 'text-slate-500'}>{label}</span>
+                      <span className={`font-mono text-[10px] ${done ? 'text-emerald-400 font-semibold' : 'text-slate-600'}`}>
+                        {done ? 'Unlocked' : 'In progress'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {user?.role === 'admin' && (
+                  <div className="pt-2 border-t border-[#1E2430]">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1.5">Admin · Preview Celebrations</div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {PREVIEW_CELEBRATIONS.map(item => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={(e) => triggerPreview(item, e)}
+                          className="py-1.5 px-2 rounded-md border border-[#232B3A] bg-[#080B10] hover:border-cyan-500/50 hover:text-white text-slate-300 font-mono text-[10.5px] text-left flex items-center gap-1.5 transition-colors"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: item.accent }} />
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Institutional Celebration Toast (Bottom-Right Portal, zero chart interruption) */}
+          {toast && ReactDOM.createPortal(
+            <div key={toast.id || toast.title} className="fixed bottom-5 right-5 z-[10050] w-[364px] max-w-[calc(100vw-24px)] aq-milestone-toast">
+              <div className={`relative overflow-hidden rounded-xl bg-[#0B0F17] border ${toast.borderCls || 'border-emerald-500/40'} shadow-[0_20px_50px_rgba(0,0,0,0.55)] p-4 text-slate-100`}>
+                {/* Metallic subtle shimmer sweep */}
+                <div className="aq-milestone-shimmer" aria-hidden="true" />
+                {/* Subtle rising micro-sparks */}
+                <div className="aq-sparks" aria-hidden="true">
+                  <span style={{ left: '14%', background: toast.accent || '#10B981', animationDelay: '0ms' }} />
+                  <span style={{ left: '28%', background: '#38BDF8', animationDelay: '90ms' }} />
+                  <span style={{ left: '46%', background: '#F59E0B', animationDelay: '40ms' }} />
+                  <span style={{ left: '64%', background: toast.accent || '#10B981', animationDelay: '140ms' }} />
+                  <span style={{ left: '82%', background: '#38BDF8', animationDelay: '70ms' }} />
+                </div>
+
+                <div className="relative flex items-start gap-3">
+                  {/* Animated Completion Ring */}
+                  <div className="shrink-0 w-10 h-10 rounded-full bg-white/[0.04] border border-white/[0.12] flex items-center justify-center">
+                    <svg className="w-6 h-6" viewBox="0 0 28 28" aria-hidden="true">
+                      <circle cx="14" cy="14" r="11" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="2.2" />
+                      <circle cx="14" cy="14" r="11" fill="none" stroke={toast.accent || '#10B981'} strokeWidth="2.2" strokeLinecap="round" className="aq-ring-draw" />
+                      <path d="M9.5 14.3l3 3 6-6.2" fill="none" stroke={toast.accent || '#10B981'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="aq-check-draw" />
+                    </svg>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-[9.5px] font-mono font-bold uppercase tracking-widest ${toast.textCls || 'text-emerald-400'}`}>{toast.eyebrow}</span>
+                      <button
+                        type="button"
+                        onClick={() => setToast(null)}
+                        className="text-slate-500 hover:text-white text-xs px-1"
+                        aria-label="Dismiss celebration"
+                      >
+                        x
+                      </button>
+                    </div>
+                    <div className="text-[13.5px] font-semibold text-white mt-0.5 leading-snug">{toast.title}</div>
+                    <p className="text-[11.5px] text-slate-400 mt-1 leading-relaxed">{toast.subtitle}</p>
+                  </div>
+                </div>
+
+                {/* Smooth auto-dismiss progress bar */}
+                <div className="absolute left-0 right-0 bottom-0 h-[2.5px] bg-white/[0.06]">
+                  <div className="h-full aq-toast-drain" style={{ background: toast.accent || '#10B981' }} />
+                </div>
+              </div>
+            </div>,
+            document.body
+          )}
+        </React.Fragment>
+      );
+    }
 
     ReactDOM.createRoot(document.getElementById('root')).render(<App />);
   </script>
@@ -14087,6 +15944,22 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
     /* Preserve crisp white text inside colored Heatmap tiles & solid colored buttons */
     .aq-site-light [style*="background"] *,.aq-site-light [style*="background"],.aq-site-light .bg-blue-600,.aq-site-light .bg-blue-600 *,.aq-site-light .bg-emerald-600,.aq-site-light .bg-emerald-600 *,.aq-site-light .bg-emerald-700,.aq-site-light .bg-emerald-700 *,.aq-site-light .bg-amber-600,.aq-site-light .bg-amber-600 *,.aq-site-light .bg-rose-600,.aq-site-light .bg-rose-600 *,.aq-site-light .bg-cyan-600,.aq-site-light .bg-cyan-600 *{color:#FFFFFF!important}
     .aq-site-light [style*="background"] .bg-black\/30,.aq-site-light [style*="background"] [class*="bg-black/"]{background:rgba(0,0,0,0.24)!important;color:#FFFFFF!important}
+    /* Institutional Milestone Celebration Animations (GPU-composited, 0% server load) */
+    @keyframes aqPopIn{0%{opacity:0;transform:translateY(-6px) scale(.97)}100%{opacity:1;transform:translateY(0) scale(1)}}
+    @keyframes aqToastSlideUp{0%{opacity:0;transform:translateY(22px) scale(.96)}100%{opacity:1;transform:translateY(0) scale(1)}}
+    @keyframes aqShimmerSweep{0%{transform:translateX(-120%) skewX(-18deg)}100%{transform:translateX(260%) skewX(-18deg)}}
+    @keyframes aqRingDraw{0%{stroke-dasharray:70;stroke-dashoffset:70}100%{stroke-dasharray:70;stroke-dashoffset:0}}
+    @keyframes aqCheckDraw{0%{stroke-dasharray:20;stroke-dashoffset:20;opacity:0}40%{opacity:1}100%{stroke-dasharray:20;stroke-dashoffset:0;opacity:1}}
+    @keyframes aqSparkRise{0%{opacity:0;transform:translateY(14px) scale(.6)}30%{opacity:.95}100%{opacity:0;transform:translateY(-28px) scale(1.1)}}
+    @keyframes aqToastDrain{0%{width:100%}100%{width:0%}}
+    .aq-pop-in{animation:aqPopIn 160ms cubic-bezier(.22,1,.36,1) both}
+    .aq-milestone-toast{animation:aqToastSlideUp 320ms cubic-bezier(.22,1,.36,1) both}
+    .aq-milestone-shimmer{position:absolute;inset:0;width:45%;background:linear-gradient(90deg,transparent,rgba(16,185,129,0.14),transparent);animation:aqShimmerSweep 1.3s ease-out 180ms 1 both;pointer-events:none}
+    .aq-ring-draw{transform-origin:center;transform:rotate(-90deg);animation:aqRingDraw 620ms cubic-bezier(.22,1,.36,1) 120ms both}
+    .aq-check-draw{animation:aqCheckDraw 360ms ease-out 460ms both}
+    .aq-sparks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+    .aq-sparks span{position:absolute;bottom:14px;width:4px;height:4px;border-radius:1px;animation:aqSparkRise 950ms cubic-bezier(.22,1,.36,1) forwards}
+    .aq-toast-drain{animation:aqToastDrain 6500ms linear forwards}
   </style>
 </body>
 </html>
