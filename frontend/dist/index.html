@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AlphaQuant Terminal | Indian Equity Intelligence</title>
-  <meta name="description" content="AlphaQuant Terminal — Institutional-grade Indian equity market breadth analyser, multi-timeframe HPS technical scanner, relative strength watchlist, and Nifty 50 range analytics for NSE & BSE." />
+  <title>AlphaQuant · NSE Market Research</title>
+  <meta name="description" content="AlphaQuant — NSE market breadth, multi-timeframe HPS screening, sectoral relative strength, charting, and watchlists." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://alphaquanttechnolgy.com/" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="AlphaQuant Terminal | Indian Equity Intelligence" />
-  <meta property="og:description" content="Multi-timeframe quantitative equity screener, market breadth analytics, and sector relative strength tracking for NSE & BSE." />
+  <meta property="og:title" content="AlphaQuant · NSE Market Research" />
+  <meta property="og:description" content="NSE market breadth, multi-timeframe screening, sectoral relative strength, and charting." />
   <meta property="og:url" content="https://alphaquanttechnolgy.com/" />
   <meta property="og:image" content="https://alphaquanttechnolgy.com/assets/alphaquant_badge_dark.svg" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="AlphaQuant Terminal | Indian Equity Intelligence" />
-  <meta name="twitter:description" content="Quantitative Indian equity analytics, market breadth, and multi-timeframe technical screening." />
+  <meta name="twitter:title" content="AlphaQuant · NSE Market Research" />
+  <meta name="twitter:description" content="NSE market breadth, multi-timeframe screening, sectoral relative strength, and charting." />
   <link rel="icon" type="image/svg+xml" href="/assets/alphaquant_favicon.svg" />
   <link rel="apple-touch-icon" href="/assets/alphaquant_badge_dark.svg" />
   
@@ -1705,7 +1705,7 @@ const AQ_LANDING_CSS = `
 
 /* index strip */
 .aq-index{padding:12px 0 100px}
-.aq-index ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(8,1fr);border-top:1px solid var(--rule)}
+.aq-index ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);row-gap:16px;border-top:1px solid var(--rule)}
 .aq-index li a{display:block;padding:18px 12px 0 0;color:var(--mute);font-size:12.5px;transition:color .18s var(--ease)}
 .aq-index li a:hover{color:var(--paper)}
 .aq-index li .n{display:block;font:500 11px ui-monospace,monospace;color:var(--dim);margin-bottom:8px}
@@ -1877,13 +1877,15 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
 
   const modules = [
     ['breadth', 'Market Breadth'],
-    ['screener', 'Screener Tools'],
+    ['screener', 'Screener & Builder'],
+    ['sectors-rs', 'Overall Sectors'],
     ['hps-stocks', 'HPS Stocks'],
     ['hps-selected', 'HPS Selected'],
     ['hps-mr', 'HPS Mean Reversion'],
     ['weekly', 'Weekly Position'],
     ['backtest', 'Strategy Backtest'],
     ['watchlist', 'Watchlist'],
+    ['alerts-desk', 'Alerts & Desk'],
   ];
 
   return (
@@ -1919,7 +1921,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                 </span>
               ))}
             </h1>
-            <p className="sub aq-fade" style={{ transitionDelay: '.9s' }}>Quantitative Research · Market Intelligence · Systematic Strategies</p>
+            <p className="sub aq-fade" style={{ transitionDelay: '.9s' }}>Data Over Gut · High Probability Setups (HPS) · NSE Market Research</p>
             <div className="ctas aq-fade" style={{ transitionDelay: '1.05s' }}>
               <button className="aq-btn solid" onClick={onOpenRegister}>Request Access <span className="arr">→</span></button>
               <button className="aq-btn line" onClick={() => scrollTo('platform')}>Explore Platform</button>
@@ -1962,7 +1964,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         <div className="wrap">
           <ol>
             {modules.map(([id, t], i) => (
-              <li key={id}><a href={`#${id}`} onClick={e => { e.preventDefault(); scrollTo(id); }}><span className="n">0{i + 1}</span>{t}</a></li>
+              <li key={id}><a href={`#${id}`} onClick={e => { e.preventDefault(); scrollTo(id); }}><span className="n">{String(i + 1).padStart(2, '0')}</span>{t}</a></li>
             ))}
           </ol>
         </div>
@@ -1982,7 +1984,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           </div>
           <div style={{ marginTop: 48 }}>
             <AqShot
-              src="/assets/landing/01_market_breadth.png"
+              src="/assets/landing/01_market_breadth.png?v=3"
               alt="AlphaQuant Market Breadth Analyser showing Today in Brief, 24-Sector Performance Heat Map and constituent stocks"
               label="Market Breadth Analyser"
               meta="24 Sectors · Live Feed"
@@ -1992,39 +1994,61 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         </div>
       </section>
 
-      {/* 02 SCREENER TOOLS */}
+      {/* 02 SCREENER & CUSTOM BUILDER */}
       <section id="screener" className="aq-sec">
         <div className="wrap">
           <div className="aq-head-split">
             <div>
-              <div data-rv className="aq-rv"><span className="eyebrow">02 · Screener Tools</span></div>
-              <h2 data-rv className="aq-rv d1 serif">Filter the noise.<br />Inspect the chart in place.</h2>
+              <div data-rv className="aq-rv"><span className="eyebrow">02 · Screener &amp; Custom Builder</span></div>
+              <h2 data-rv className="aq-rv d1 serif">Build your own scan.<br />Inspect the chart in place.</h2>
             </div>
-            <p data-rv className="aq-rv d2 lede">Combine technical shortcuts, sector filters, IPO base setups and relative strength against sector benchmarks—with Chart Cards, HVE/HVY markers and high-resolution PNG export.</p>
+            <p data-rv className="aq-rv d2 lede">Create and save personal Near HPS Alpha presets alongside built-in technical, fundamental and IPO Base scans—paired with a unified Scan, Watchlist and Tracked rail beside 5-year Daily and 10-year Weekly charts.</p>
           </div>
           <div style={{ marginTop: 48 }}>
             <AqShot
-              src="/assets/landing/02_screener.png?v=2"
-              alt="AlphaQuant Screener Tools with live candlestick chart, HPS Alpha, HVE/HVY volume badges, Technical and Sector filters, Relative Strength vs Sector and Quarterly Financials"
-              label="Screener · Nifty 500 · Nifty F&O · IPO Universe"
-              meta="19 Main / 38 All Sectors"
+              src="/assets/landing/02_screener.png?v=3"
+              alt="AlphaQuant Screener Tools with Custom Screener Builder, Near HPS Alpha, Unified Scan Watchlist Tracked rail, Relative Strength vs Sector and Quarterly Financials"
+              label="Screener · Custom Presets · Scan / Watchlist / Tracked"
+              meta="5Y Daily · 10Y Weekly"
             />
           </div>
           <div data-rv className="aq-anno">
-            <div><span className="n">01</span><h4>Technical &amp; IPO Shortcuts</h4><p>IPO Base (&lt;5% ATH), Near HPS Alpha, High RS Momentum (&gt;75), EMA stacks, RSI and volume breakouts.</p></div>
-            <div><span className="n">02</span><h4>Sector Outperformance</h4><p>Toggle between the 19 primary sectors and all 38 sub-sectors, with 1M–12M Relative Strength vs Sector.</p></div>
-            <div><span className="n">03</span><h4>Chart Cards &amp; Export</h4><p>Switch to a 2-column Chart Cards grid, export CSVs, add straight to Watchlist, or save branded PNG charts.</p></div>
+            <div><span className="n">01</span><h4>Custom Screener Builder</h4><p>Save custom presets under Presets with Near HPS Alpha bands (±1%–15%), approach side, universe selection and live match counts.</p></div>
+            <div><span className="n">02</span><h4>Unified Scan · Watchlist · Tracked</h4><p>Flag setups in Red, Blue or Green, add watchlist stocks inline, and flip charts rapidly with Up / Down keys.</p></div>
+            <div><span className="n">03</span><h4>Pure Full Chart &amp; Cards</h4><p>Open distraction-free Full Chart with HPS Alpha enabled by default, switch to 2-column Chart Cards, export CSVs or save PNGs.</p></div>
           </div>
         </div>
       </section>
 
-      {/* 03 HPS STOCKS */}
+      {/* 03 OVERALL SECTORS RS */}
+      <section id="sectors-rs" className="aq-sec">
+        <div className="wrap aq-split-lr">
+          <div>
+            <div data-rv className="aq-rv"><span className="eyebrow">03 · Overall Sectors</span></div>
+            <h2 data-rv className="aq-rv d1 serif">Twenty-two NSE sectors,<br />ranked top-down.</h2>
+            <p data-rv className="aq-rv d2 lede">Compare all 22 official NSE sectoral indices across 1D, 1M, 3M, 6M and 1Y horizons—then drill straight into any sector's constituent stocks to isolate the strongest leaders.</p>
+            <ul data-rv className="aq-specs aq-rv d3">
+              <li><b>Sector RS</b><span>Toggle between Relative Strength vs Nifty 50 and Raw Returns across 1M, 3M, 6M and 1Y</span></li>
+              <li><b>Constituents</b><span>One-click drilldown into sector holdings with F&amp;O tags and Stock RS vs Sector</span></li>
+              <li><b>Charting</b><span>Switch between Index Chart and Stock Chart in place, and add directly to Watchlist</span></li>
+            </ul>
+          </div>
+          <AqShot
+            src="/assets/landing/03_overall_sectors.png?v=3"
+            alt="AlphaQuant Overall Sectors showing 22 NSE Sectoral Indices Relative Strength vs Nifty 50 and live index chart"
+            label="Overall Sectors · 22 NSE Sectoral Indices"
+            meta="RS vs Nifty 50 · 1M–1Y"
+          />
+        </div>
+      </section>
+
+      {/* 04 HPS STOCKS */}
       <section id="hps-stocks" className="aq-sec">
         <div className="wrap aq-split-lr">
           <div>
-            <div data-rv className="aq-rv"><span className="eyebrow">03 · HPS Stocks</span></div>
-            <h2 data-rv className="aq-rv d1 serif">High Probability<br />Trend Breakouts.</h2>
-            <p data-rv className="aq-rv d2 lede">Multi-timeframe breakout scanner tracking bullish breakouts and bearish breakdowns across Nifty 500 and Nifty F&amp;O.</p>
+            <div data-rv className="aq-rv"><span className="eyebrow">04 · HPS — High Probability Setup</span></div>
+            <h2 data-rv className="aq-rv d1 serif">High Probability Setup.<br />Trend Breakouts.</h2>
+            <p data-rv className="aq-rv d2 lede">HPS stands for High Probability Setup—a multi-timeframe breakout scanner tracking structured bullish breakouts and bearish breakdowns across Nifty 500 and Nifty F&amp;O.</p>
             <ul data-rv className="aq-specs aq-rv d3">
               <li><b>Timeframes</b><span>4-Hour, Daily, Weekly and Monthly structural horizons</span></li>
               <li><b>Signals</b><span>Bullish Breakout and Bearish Breakdown with Spread (%) and ADX(14)</span></li>
@@ -2032,7 +2056,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             </ul>
           </div>
           <AqShot
-            src="/assets/landing/03_hps_stocks.png"
+            src="/assets/landing/03_hps_stocks.png?v=3"
             alt="AlphaQuant HPS Stocks Multi-Timeframe Breakout Tracker"
             label="HPS Stocks · Multi-Timeframe"
             meta="4H · 1D · 1W · 1M"
@@ -2040,17 +2064,17 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         </div>
       </section>
 
-      {/* 04 HPS SELECTED */}
+      {/* 05 HPS SELECTED */}
       <section id="hps-selected" className="aq-sec">
         <div className="wrap aq-split-rl">
           <AqShot
-            src="/assets/landing/04_hps_selected.png"
+            src="/assets/landing/04_hps_selected.png?v=3"
             alt="AlphaQuant HPS Selected Top 10 breakout candidates ranked by ADX(14)"
             label="HPS Selected · Top 10 by ADX(14)"
             meta="Live Top 10 · Saved Top 3 (7D)"
           />
           <div>
-            <div data-rv className="aq-rv"><span className="eyebrow">04 · HPS Selected</span></div>
+            <div data-rv className="aq-rv"><span className="eyebrow">05 · HPS Selected</span></div>
             <h2 data-rv className="aq-rv d1 serif">Curated from HPS,<br />ranked by trend power.</h2>
             <p data-rv className="aq-rv d2 lede">Narrows the full HPS universe down to the Top 10 candidates per timeframe ranked by maximum ADX(14) trend strength.</p>
             <ul data-rv className="aq-specs aq-rv d3">
@@ -2062,19 +2086,19 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         </div>
       </section>
 
-      {/* 05 HPS MEAN REVERSION */}
+      {/* 06 HPS MEAN REVERSION */}
       <section id="hps-mr" className="aq-sec">
         <div className="wrap">
           <div className="aq-head-split">
             <div>
-              <div data-rv className="aq-rv"><span className="eyebrow">05 · HPS Mean Reversion</span></div>
+              <div data-rv className="aq-rv"><span className="eyebrow">06 · HPS Mean Reversion</span></div>
               <h2 data-rv className="aq-rv d1 serif">Structured setups<br />for trend reversals.</h2>
             </div>
             <p data-rv className="aq-rv d2 lede">Tracks stocks returning to structural support bands across Daily, Weekly and Monthly horizons, graded into Level-1, Level-2 and Level-3 zones.</p>
           </div>
           <div style={{ marginTop: 48 }}>
             <AqShot
-              src="/assets/landing/05_hps_mean_reversion.png"
+              src="/assets/landing/05_hps_mean_reversion.png?v=3"
               alt="AlphaQuant HPS Mean Reversion module showing Daily, Weekly, Monthly horizons and Level-1 to Level-3 support zones"
               label="HPS Mean Reversion · Value Spectrum"
               meta="Level-1 · Level-2 · Level-3"
@@ -2084,11 +2108,11 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         </div>
       </section>
 
-      {/* 06 WEEKLY POSITION */}
+      {/* 07 WEEKLY POSITION */}
       <section id="weekly" className="aq-sec">
         <div className="wrap aq-split-lr">
           <div>
-            <div data-rv className="aq-rv"><span className="eyebrow">06 · Weekly Position</span></div>
+            <div data-rv className="aq-rv"><span className="eyebrow">07 · Weekly Position</span></div>
             <h2 data-rv className="aq-rv d1 serif">One candle sets<br />the week.</h2>
             <p data-rv className="aq-rv d2 lede">A rule-based Nifty 50 positional framework anchored on Tuesday's first hour, with automated Telegram alerts.</p>
             <ol className="aq-wsteps aq-rv d3" data-rv>
@@ -2099,7 +2123,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             </ol>
           </div>
           <AqShot
-            src="/assets/landing/06_weekly_position.png?v=2"
+            src="/assets/landing/06_weekly_position.png?v=3"
             alt="AlphaQuant Weekly Position Nifty 50 1-Hour Price and Trigger Levels chart with Entry Alert, Exit Alert and Recent Cycles"
             label="Weekly Position · NIFTY 50 1H"
             meta="Tuesday 09:15 · Monday if Holiday"
@@ -2107,19 +2131,19 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         </div>
       </section>
 
-      {/* 07 STRATEGY BACKTEST */}
+      {/* 08 STRATEGY BACKTEST */}
       <section id="backtest" className="aq-sec">
         <div className="wrap">
           <div className="aq-head-split">
             <div>
-              <div data-rv className="aq-rv"><span className="eyebrow">07 · Strategy Backtest</span></div>
+              <div data-rv className="aq-rv"><span className="eyebrow">08 · Strategy Backtest</span></div>
               <h2 data-rv className="aq-rv d1 serif">Test the rules.<br />Audit every trade.</h2>
             </div>
             <p data-rv className="aq-rv d2 lede">Bar-by-bar historical simulation across NSE F&amp;O daily candles using HPS Alpha crossover entry, highest-ADX priority, Indian statutory costs and month-wise trade logs.</p>
           </div>
           <div style={{ marginTop: 48 }}>
             <AqShot
-              src="/assets/landing/07_strategy_backtest.png"
+              src="/assets/landing/07_strategy_backtest.png?v=3"
               alt="AlphaQuant Strategy Backtest showing 5-year NSE F&O HPS Alpha Breakout simulation, CAGR, Drawdown and Profit Factor"
               label="Strategy Backtest · NSE F&O Historical Simulation"
               meta="HPS Alpha + Highest ADX"
@@ -2129,35 +2153,57 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         </div>
       </section>
 
-      {/* 08 WATCHLIST */}
+      {/* 09 WATCHLIST */}
       <section id="watchlist" className="aq-sec">
         <div className="wrap aq-split-rl">
           <AqShot
-            src="/assets/landing/08_watchlist.png"
+            src="/assets/landing/08_watchlist.png?v=3"
             alt="AlphaQuant Personal Research Workspace Watchlist measuring holdings against Sector, Nifty 50 and Nifty 500"
             label="Personal Watchlist · RS wrt Index"
             meta="Sector · Nifty 50 · Nifty 500"
           />
           <div>
-            <div data-rv className="aq-rv"><span className="eyebrow">08 · Watchlist</span></div>
+            <div data-rv className="aq-rv"><span className="eyebrow">09 · Watchlist</span></div>
             <h2 data-rv className="aq-rv d1 serif">Your names,<br />measured against Nifty.</h2>
             <p data-rv className="aq-rv d2 lede">Build custom NSE and BSE watchlists organized automatically by sector, and measure every holding's Relative Strength against its sector benchmark, Nifty 50 and Nifty 500.</p>
             <ul data-rv className="aq-specs aq-rv d3">
-              <li><b>Benchmarks</b><span>Relative Strength vs Sector, Nifty 50 and Nifty 500</span></li>
-              <li><b>Direct Add</b><span>Add any stock straight from Screener or HPS tables in one click</span></li>
+              <li><b>Benchmarks</b><span>Relative Strength vs Sector, Nifty 50 and Nifty 500 across 1D to 1Y</span></li>
+              <li><b>Direct Add</b><span>Add any stock from Global Search (/), Screener rail, Sector charts or HPS tables</span></li>
               <li><b>Organization</b><span>Automatic sector grouping with live LTP, volume and 52W levels</span></li>
             </ul>
           </div>
         </div>
       </section>
 
+      {/* 10 ALERTS & RESEARCH DESK */}
+      <section id="alerts-desk" className="aq-sec">
+        <div className="wrap aq-split-lr">
+          <div>
+            <div data-rv className="aq-rv"><span className="eyebrow">10 · Alerts &amp; Research Desk</span></div>
+            <h2 data-rv className="aq-rv d1 serif">Every alert tracked.<br />Every session measured.</h2>
+            <p data-rv className="aq-rv d2 lede">Arm target-price alerts straight from any chart, manage every watched stock from the top-bar bell, switch between Dark and Light institutional themes, and track daily research consistency.</p>
+            <ul data-rv className="aq-specs aq-rv d3">
+              <li><b>Price Alerts Hub</b><span>Central top-bar manager for all Crossing Up / Down targets via Telegram and Email</span></li>
+              <li><b>Workspace</b><span>Global / stock &amp; index search, 220-stock Nifty 50 + F&amp;O live ticker, Dark &amp; Light themes</span></li>
+              <li><b>Desk Discipline</b><span>60-minute daily focus ring, weekend-aware NSE trading streaks and session milestones</span></li>
+            </ul>
+          </div>
+          <AqShot
+            src="/assets/landing/10_alerts_desk.png?v=3"
+            alt="AlphaQuant Price Alerts Bell Hub and 1-Hour Research Focus Milestone over live Screener"
+            label="My Price Alerts · Research Desk"
+            meta="Telegram · Email · Streaks"
+          />
+        </div>
+      </section>
+
       {/* METHOD */}
       <section id="method" className="aq-sec">
         <div className="wrap">
-          <div data-rv className="aq-rv"><span className="eyebrow">Method</span></div>
-          <h2 data-rv className="aq-rv d1 serif" style={{ maxWidth: 760 }}>A research platform. Not a broker.</h2>
+          <div data-rv className="aq-rv"><span className="eyebrow">Method · Data Over Gut</span></div>
+          <h2 data-rv className="aq-rv d1 serif" style={{ maxWidth: 820 }}>Data over gut.<br />A research platform, not a broker.</h2>
           <div className="aq-method">
-            <div data-rv className="aq-rv d1"><h4 className="serif">Rules first</h4><p>Every scan follows a written, repeatable definition. Nothing is discretionary or hidden.</p></div>
+            <div data-rv className="aq-rv d1"><h4 className="serif">Data over gut</h4><p>Every scan follows measurable price structure, relative strength and volume—never opinion or guesswork.</p></div>
             <div data-rv className="aq-rv d2"><h4 className="serif">Data you can verify</h4><p>Prices, breadth and historical simulations are presented with clear timestamps and assumptions.</p></div>
             <div data-rv className="aq-rv d3"><h4 className="serif">You decide</h4><p>AlphaQuant surfaces candidates and monitors structure. It does not place trades or give investment advice.</p></div>
           </div>
@@ -8644,7 +8690,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                 <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider ${
                   isLight ? 'bg-blue-600/10 text-blue-700' : 'bg-blue-500/15 text-blue-400'
                 }`}>
-                  Relative Strength Intelligence · {selectedTf}
+                  Relative Strength Summary · {selectedTf}
                 </span>
                 {activeInsights.map((line, i) => (
                   <span key={i} className="text-xs leading-relaxed">
@@ -15313,14 +15359,13 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       {
         version: 'v2.5',
         date: '28 Nov 2026',
-        status: 'Live in Production',
-        title: 'Custom Screener Builder, Overall Sectors RS, Price Alerts Hub & Research Milestones',
+        status: 'Ready to Deploy',
+        title: 'Custom Screener Builder, Overall Sectors RS & Research Milestones',
         category: 'Screener',
         items: [
           { tag: 'Screener', text: 'Create & save Custom Screeners under Presets (+ Create Custom Screener) with Near HPS Alpha distance bands (±1% to ±15%), approach side (Both / Above / Below), universe picker, and live match count.' },
           { tag: 'Tracking', text: 'Unified Scan | Watchlist | Tracked tabs inside the Screener rail, inline Red / Blue / Green flag color popover, and direct inline stock search & + Add inside the Watchlist tab.' },
           { tag: 'Sectors', text: 'Dedicated Overall Sectors view (↗) covering all 22 NSE Sectoral Indices with live 1M / 3M / 6M / 1Y returns, RS vs Nifty 50 / Raw Returns toggle, 1-click drilldown into constituent stocks with F&O tags, and + Watchlist inside the chart header.' },
-          { tag: 'Alerts', text: 'Top-bar Price Alerts Bell & Manager showing every stock with an active alert, 1-click jump to live chart, and instant alert deletion synced live with chart strips.' },
           { tag: 'Charts', text: 'Full Chart mode now hides Relative Strength & Quarterly Financials for 100% viewport charting; Screener grid tightened to fit cleanly in one screen without vertical scrolling.' },
           { tag: 'Retention', text: 'Top-bar Research Focus Progress Ring (60-min daily active timer, NSE trading-day streak skipping weekends, milestone checklist) and bottom-right institutional celebration toasts.' }
         ]
@@ -15830,24 +15875,22 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                   ))}
                 </div>
 
-                {user?.role === 'admin' && (
-                  <div className="pt-2 border-t border-[#1E2430]">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1.5">Admin · Preview Celebrations</div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {PREVIEW_CELEBRATIONS.map(item => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={(e) => triggerPreview(item, e)}
-                          className="py-1.5 px-2 rounded-md border border-[#232B3A] bg-[#080B10] hover:border-cyan-500/50 hover:text-white text-slate-300 font-mono text-[10.5px] text-left flex items-center gap-1.5 transition-colors"
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: item.accent }} />
-                          <span className="truncate">{item.label}</span>
-                        </button>
-                      ))}
-                    </div>
+                <div className="pt-2 border-t border-[#1E2430]">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1.5">Preview All 6 Celebrations</div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {PREVIEW_CELEBRATIONS.map(item => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={(e) => triggerPreview(item, e)}
+                        className="py-1.5 px-2 rounded-md border border-[#232B3A] bg-[#080B10] hover:border-cyan-500/50 hover:text-white text-slate-300 font-mono text-[10.5px] text-left flex items-center gap-1.5 transition-colors"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: item.accent }} />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    ))}
                   </div>
-                )}
+                </div>
               </div>
             )}
           </div>
