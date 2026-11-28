@@ -1640,607 +1640,604 @@
     // =========================================================================
 
 /* ==================== AQ LANDING (portable into index.html) ==================== */
-const AQ_LANDING_CSS = `
-.aq{--ink:#0B0D10;--ink2:#101317;--paper:#E8E6E1;--mute:#8A8F98;--dim:#5A606A;--rule:#1C2026;--sig:#3ECF7D;--neg:#E5675B;
-  --ease:cubic-bezier(.22,1,.36,1);background:var(--ink);color:var(--paper);
-  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-.aq *{box-sizing:border-box}
-.aq a{color:inherit;text-decoration:none}
-.aq .serif{font-family:"Instrument Serif",Georgia,serif;font-weight:400;letter-spacing:-.01em}
-.aq .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
-.aq .wrap{max-width:1220px;margin:0 auto;padding:0 40px}
-.aq .eyebrow{font:500 11px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
-.aq :focus-visible{outline:1px solid var(--sig);outline-offset:3px}
+/* Public landing page, v2. Plain HTML + canvas, mounted by the PublicLandingPage component below.
+   All styles are scoped under .aqv2. Integration contract is unchanged:
+   <PublicLandingPage onOpenLogin onOpenRegister onOpenLegal /> */
+const AQ_LANDING_CSS = `.aqv2{--bg:#060A13;--bg2:#0A101C;--bg3:#0F1727;--ln:#1A2436;--ln2:#2B3850;--fg:#EEF2F9;--mu:#8E9AB0;--dim:#5E6B83;--blue:#60A5FA;--cyan:#7DD3FC;--up:#34D399;--dn:#FB7185;--ice:#E9EEF3;--ink:#0D1826;
+ --sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif;--serif:"Instrument Serif",Georgia,serif;--mono:ui-monospace,"SF Mono",Menlo,monospace;--ease:cubic-bezier(.22,1,.36,1);--pad:clamp(20px,3.4vw,48px)}
+.aqv2 *{box-sizing:border-box}
+.aqv2{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip;letter-spacing:0;position:relative;min-height:100vh}
+.aqv2 .mono,.aqv2 .ey,.aqv2 .tag{font-variant-numeric:tabular-nums}
+.aqv2 a{color:inherit;text-decoration:none}
+.aqv2 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+.aqv2 h1,.aqv2 h2,.aqv2 h3,.aqv2 h4,.aqv2 p,.aqv2 ol,.aqv2 ul,.aqv2 dl,.aqv2 dd{margin:0;padding:0}
+.aqv2 ol,.aqv2 ul{list-style:none}
+.aqv2 img{display:block;max-width:100%}
+.aqv2 :focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.aqv2 .wrap{max-width:1280px;margin:0 auto;padding:0 var(--pad);position:relative}
+.aqv2 .serif,.aqv2 h1,.aqv2 h2{font-family:var(--serif);font-weight:400;letter-spacing:-.01em}
+.aqv2 h3{font:600 21px/1.22 var(--sans);letter-spacing:-.02em}
+.aqv2 .ey{font:500 11px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+.aqv2 .cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.aqv2 #flow{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.aqv2 .hero,.aqv2 .sec,.aqv2 .cta,.aqv2 .foot{position:relative;z-index:1}
+.aqv2 .up{color:var(--up)}
+.aqv2 .dn{color:var(--dn)}
+.aqv2 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:46px;padding:0 22px;border-radius:6px;font:600 14px/1 var(--sans);border:1px solid var(--ln2);transition:transform .25s var(--ease),background .25s,border-color .25s;white-space:nowrap}
+.aqv2 .btn:hover{transform:translateY(-2px);border-color:var(--mu)}
+.aqv2 .btn.s{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.aqv2 .btn.s:hover{background:#fff}
+.aqv2 .btn .ar,.aqv2 .lnk .ar{display:inline-block;transition:transform .3s var(--ease)}
+.aqv2 .btn:hover .ar,.aqv2 .lnk:hover .ar{transform:translateX(4px)}
+.aqv2 .lnk{display:inline-flex;gap:8px;align-items:center;font:600 14px/1.2 var(--sans);padding:6px 0;border-bottom:1px solid var(--ln2);transition:border-color .2s}
+.aqv2 .lnk:hover{border-color:var(--fg)}
+.aqv2 [data-rv]{opacity:0;transform:translateY(20px);transition:opacity .9s var(--ease),transform .9s var(--ease);transition-delay:var(--d,0s)}
+.aqv2 [data-rv].in{opacity:1;transform:none}
+.aqv2 /* nav */
+.nav{position:fixed;inset:0 0 auto 0;z-index:50;height:66px;display:flex;align-items:center;border-bottom:1px solid transparent;transition:background .35s,border-color .35s}
+.aqv2 .nav.on{background:rgba(6,10,19,.92);border-color:var(--ln)}
+.aqv2 .nav .wrap{display:flex;align-items:center;justify-content:space-between;width:100%}
+.aqv2 .logo svg line{stroke-dasharray:30;stroke-dashoffset:30;animation:aqLgd .7s var(--ease) .2s forwards}
+.aqv2 .logo svg line+polygon{opacity:0;animation:aqLgf .6s var(--ease) .7s forwards}
+.aqv2 .logo svg polygon+line{animation-delay:1.1s}
+.aqv2 .logo svg circle{transform-box:fill-box;transform-origin:center;transform:scale(0);animation:aqLgp .5s var(--ease) 1.6s forwards}
+@keyframes aqLgd{to{stroke-dashoffset:0}}
+@keyframes aqLgf{to{opacity:1}}
+@keyframes aqLgp{60%{transform:scale(1.8)}to{transform:scale(1)}}
+.aqv2 .mk{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:56px;align-items:center;margin-top:72px}
+.aqv2 .mk .box{position:relative;aspect-ratio:4/3;border:1px solid var(--ln);border-radius:10px;background:var(--bg2);overflow:hidden}
+.aqv2 .mk p{color:var(--mu);font-size:16px;max-width:460px;margin-top:14px}
+.aqv2 .mk .cap{position:absolute;left:18px;top:14px;font:500 10.5px var(--mono);letter-spacing:.08em;color:var(--dim);z-index:2}
+.aqv2 .mk .lg3{position:absolute;left:0;right:0;bottom:0;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--ln);margin:0}
+.aqv2 .mk .lg3 li{padding:13px 18px 14px;border-left:1px solid var(--ln);opacity:.38;transition:opacity .5s var(--ease)}
+.aqv2 .mk .lg3 li:first-child{border-left:0}
+.aqv2 .mk .lg3 li.on{opacity:1}
+.aqv2 .mk .lg3 b{display:block;font:500 10.5px var(--mono);letter-spacing:.1em;color:var(--cyan)}
+.aqv2 .mk .lg3 span{display:block;font-size:13px;color:var(--mu);margin:4px 0 0}
+.aqv2 .logo{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;display:flex;align-items:center;gap:10px;font:600 17px/1 var(--sans);letter-spacing:-.03em}
+.aqv2 .logo i{font-style:normal;font-weight:400;color:var(--mu)}
+.aqv2 .logo svg{width:26px;height:26px}
+.aqv2 .nav .lk{display:flex;gap:32px;font-size:13.5px;color:var(--mu)}
+.aqv2 .nav .lk a:hover{color:var(--fg)}
+.aqv2 .nav .ac{display:flex;gap:18px;align-items:center;font-size:13.5px}
+.aqv2 .nav .ac .lg{color:var(--mu)}
+.aqv2 .nav .ac .btn{height:36px;padding:0 15px;font-size:13px}
+.aqv2 /* hero */
+.hero{position:relative;min-height:max(680px,100vh);display:flex;flex-direction:column;overflow:hidden}
+.aqv2 .hero .in{position:relative;z-index:2;padding-top:clamp(120px,19vh,180px);pointer-events:none}
+.aqv2 .hero .in>*{pointer-events:auto}
+.aqv2 h1{font-size:clamp(48px,6.4vw,92px);line-height:.98;margin-top:22px}
+.aqv2 h1 .l{display:block;overflow:hidden;padding-bottom:.16em;margin-bottom:-.16em}
+.aqv2 h1 .l>span{display:block;transform:translateY(106%);animation:aqUp 1.1s var(--ease) .1s forwards}
+.aqv2 h1 .l:nth-child(2)>span{animation-delay:.22s;color:var(--mu)}
+@keyframes aqUp{to{transform:none}}
+@keyframes aqFd{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.aqv2 .hero .sb{font-size:clamp(15px,1.2vw,17px);color:var(--mu);max-width:480px;margin-top:24px;opacity:0;animation:aqFd 1s var(--ease) .5s forwards}
+.aqv2 .hero .ct{display:flex;gap:12px;margin-top:30px;flex-wrap:wrap;opacity:0;animation:aqFd 1s var(--ease) .65s forwards}
+.aqv2 .hero .rd{position:absolute;z-index:2;right:var(--pad);top:96px;text-align:right;font:500 11.5px/1.7 var(--mono);color:var(--mu);letter-spacing:.06em}
+.aqv2 .hero .rd b{display:block;font:400 26px/1.2 var(--mono);color:var(--fg);letter-spacing:0}
+.aqv2 .strip{position:relative;z-index:2;margin-top:auto;border-top:1px solid var(--ln);background:linear-gradient(rgba(6,10,19,.2),rgba(6,10,19,.9))}
+.aqv2 .strip .row{display:grid;grid-template-columns:1.2fr repeat(5,1fr) 1.4fr}
+.aqv2 .strip .c{padding:16px 18px;border-left:1px solid var(--ln);min-width:0}
+.aqv2 .strip .c:first-child{border-left:0;padding-left:0}
+.aqv2 .strip .k{font:500 10.5px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aqv2 .strip .v{font:400 14px/1.2 var(--mono);margin-top:8px;white-space:nowrap}
+.aqv2 .strip .v span{margin-left:8px;font-size:12.5px}
+.aqv2 .adb{display:flex;height:3px;margin-top:9px;gap:1px}
+.aqv2 .adb i{display:block;height:100%}
+.aqv2 /* sections */
+.sec{position:relative;padding:clamp(88px,11vw,150px) 0}
+.aqv2 .sec h2,.aqv2 .cta h2{font-size:clamp(38px,4.5vw,62px);line-height:1.02;margin-top:16px;max-width:860px}
+.aqv2 .sec .lede{font-size:16px;color:var(--mu);max-width:520px;margin-top:20px}
+.aqv2 .band{position:relative;overflow:hidden}
+.aqv2 /* research (rain) */
+#research{padding-top:0}
+.aqv2 .rain{position:relative;height:clamp(520px,74vh,720px);overflow:hidden}
+.aqv2 .rain .cv,.aqv2 .fx .cv{-webkit-mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
+.aqv2 .rain .tx{position:absolute;z-index:2;left:0;right:0;bottom:clamp(40px,7vh,72px)}
+.aqv2 .exp{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:56px;margin-top:72px;align-items:start}
+.aqv2 .exp .it{position:relative;padding:24px 0;border-top:1px solid var(--ln);cursor:pointer;opacity:.42;transition:opacity .35s}
+.aqv2 .exp .it:hover{opacity:.75}
+.aqv2 .exp .it.on{opacity:1}
+.aqv2 .exp .it:last-child{border-bottom:1px solid var(--ln)}
+.aqv2 .exp .pg{position:absolute;left:0;top:-1px;height:1px;width:0;background:var(--cyan)}
+.aqv2 .exp .it.on .pg{width:100%;transition:width 7s linear}
+.aqv2 .exp.hold .it.on .pg{transition:none;width:100%}
+.aqv2 .exp .hd{display:flex;gap:22px;align-items:baseline}
+.aqv2 .exp .n{font:500 12px var(--mono);color:var(--dim)}
+.aqv2 .exp .it.on .n{color:var(--cyan)}
+.aqv2 .exp .bd{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s var(--ease)}
+.aqv2 .exp .it.on .bd{grid-template-rows:1fr}
+.aqv2 .exp .bd>div{overflow:hidden;padding-left:40px}
+.aqv2 .exp .bd p{color:var(--mu);font-size:15px;margin-top:12px;max-width:440px}
+.aqv2 .exp .m{margin-top:14px;font:500 12px var(--mono);color:var(--blue);display:flex;gap:18px;flex-wrap:wrap;padding-bottom:2px}
+.aqv2 .exp .m a:hover{color:var(--fg)}
+.aqv2 .exp .pan{position:sticky;top:92px;border:1px solid var(--ln);border-radius:10px;background:var(--bg2);overflow:hidden}
+.aqv2 .exp .cap,.aqv2 .exp .ft{display:flex;justify-content:space-between;gap:16px;padding:14px 18px;font:500 11px var(--mono);letter-spacing:.06em;color:var(--mu)}
+.aqv2 .exp .cap{border-bottom:1px solid var(--ln)}
+.aqv2 .exp .cap span:last-child{color:var(--fg)}
+.aqv2 .exp .ft{border-top:1px solid var(--ln);color:var(--dim)}
+.aqv2 .exp .vz{position:relative;height:clamp(280px,32vw,400px)}
+.aqv2 .led{border-top:1px solid var(--ln2);margin-top:72px}
+.aqv2 .led li{display:grid;grid-template-columns:72px minmax(0,1.1fr) minmax(0,1fr);gap:40px;padding:36px 0;border-bottom:1px solid var(--ln);align-items:start}
+.aqv2 .led .n{font:500 12px var(--mono);color:var(--dim);padding-top:10px}
+.aqv2 .led p{color:var(--mu);font-size:15px}
+.aqv2 .led .m{margin-top:14px;font:500 12px var(--mono);color:var(--blue);display:flex;gap:18px;flex-wrap:wrap}
+.aqv2 /* product blocks */
+.fx{position:relative;height:clamp(360px,52vh,520px);margin-top:56px;overflow:hidden;cursor:crosshair;touch-action:pan-y}
+.aqv2 .fx .hint{position:absolute;right:var(--pad);top:16px;font:500 11px var(--mono);letter-spacing:.08em;color:var(--dim);z-index:2}
+.aqv2 .duo{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:72px}
+.aqv2 .prod .tag{font:500 11px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
+.aqv2 .prod h3{margin-top:14px}
+.aqv2 .prod .pp{margin-top:14px;font-size:16px;color:var(--mu);max-width:520px}
+.aqv2 .prod .ds{margin-top:10px;font-size:15px;color:var(--mu);max-width:520px}
+.aqv2 .prod .go{margin-top:22px}
+.aqv2 .split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:64px;align-items:center;margin-top:96px}
+.aqv2 .split.rev{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.aqv2 .specs{margin-top:24px;border-top:1px solid var(--ln)}
+.aqv2 .specs li{display:grid;grid-template-columns:112px 1fr;gap:16px;padding:12px 0;border-bottom:1px solid var(--ln);font-size:14px;color:var(--mu)}
+.aqv2 .specs b{font:500 11px/1.8 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--fg)}
+.aqv2 .shot{display:block;width:100%;background:var(--bg2);border:1px solid var(--ln);border-radius:8px;overflow:hidden;cursor:zoom-in;transition:border-color .3s,transform .5s var(--ease)}
+.aqv2 .shot:hover{border-color:var(--ln2);transform:translateY(-3px)}
+.aqv2 .shot .bar{display:flex;justify-content:space-between;gap:12px;align-items:center;height:38px;padding:0 14px;border-bottom:1px solid var(--ln);font:500 11px var(--mono);letter-spacing:.05em;color:var(--mu)}
+.aqv2 .shot .bar span:last-child{color:var(--dim)}
+.aqv2 .shot .vp{display:block;position:relative;overflow:hidden;background:#090C13}
+.aqv2 .shot .vp img{width:100%;height:auto}
+.aqv2 .shot .vp.cr{aspect-ratio:16/11}
+.aqv2 .shot .vp.cr img{position:absolute;left:0;top:-11%;width:150%;height:auto;max-width:none;aspect-ratio:2880/1800}
+.aqv2 .note{font:400 12px/1.6 var(--mono);color:var(--dim);margin-top:16px;max-width:520px}
+.aqv2 /* radar */
+.rad{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:40px;align-items:center}
+.aqv2 .rad .box{position:relative;aspect-ratio:1/1;max-height:620px;width:100%;cursor:crosshair}
+.aqv2 /* constellation */
+#p9{min-height:min(860px,100vh);display:flex;align-items:center;overflow:hidden}
+.aqv2 #p9 .c{position:relative;z-index:2;text-align:center;max-width:860px;margin:0 auto;pointer-events:none}
+.aqv2 #p9 .c>*{pointer-events:auto}
+.aqv2 #p9 h2{margin:16px auto 0}
+.aqv2 #p9 .lede{margin:22px auto 0}
+.aqv2 /* pipeline */
+.pipe{margin-top:72px;display:grid;grid-template-columns:repeat(4,1fr);position:relative}
+.aqv2 .pipe::before{content:"";position:absolute;left:0;right:0;top:5px;height:1px;background:var(--ln2);transform:scaleX(0);transform-origin:left;transition:transform 1.8s cubic-bezier(.65,0,.35,1)}
+.aqv2 .pipe.in::before{transform:scaleX(1)}
+.aqv2 .pipe li{padding-right:28px;opacity:0;transform:translateY(10px);transition:opacity .7s var(--ease),transform .7s var(--ease);transition-delay:calc(var(--i)*.3s + .2s)}
+.aqv2 .pipe.in li{opacity:1;transform:none}
+.aqv2 .pipe li::before{content:"";display:block;width:11px;height:11px;border-radius:50%;background:var(--bg);border:1.5px solid var(--cyan);margin-bottom:26px;position:relative;box-shadow:0 0 14px rgba(125,211,252,.5)}
+.aqv2 .pipe .n{font:500 11.5px var(--mono);letter-spacing:.1em;color:var(--dim)}
+.aqv2 .pipe h3{margin-top:8px}
+.aqv2 .pipe p{font-size:15px;color:var(--mu);margin-top:10px;max-width:250px}
+.aqv2 .pipe .m{font:500 11.5px/1.7 var(--mono);color:var(--cyan);margin-top:16px}
+.aqv2 /* frost */
 
-/* nav */
-.aq-nav{position:fixed;inset:0 0 auto 0;z-index:50;height:64px;display:flex;align-items:center;transition:background .42s var(--ease),border-color .42s var(--ease);border-bottom:1px solid transparent}
-.aq-nav.on{background:rgba(11,13,16,.92);border-color:var(--rule)}
-.aq-nav .wrap{display:flex;align-items:center;justify-content:space-between;width:100%}
-.aq-brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.01em}
-.aq-brand img{width:26px;height:26px}
-.aq-links{display:flex;gap:30px;align-items:center;font-size:13.5px;color:var(--mute)}
-.aq-links a{position:relative;transition:color .18s var(--ease)}
-.aq-links a:hover{color:var(--paper)}
-.aq-links a.ul::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:1px;background:var(--paper);transform:scaleX(0);transform-origin:left;transition:transform .32s var(--ease)}
-.aq-links a.ul:hover::after{transform:scaleX(1)}
 
-/* buttons */
-.aq-btn{display:inline-flex;align-items:center;gap:10px;height:44px;padding:0 22px;border-radius:4px;font:600 14px/1 inherit;cursor:pointer;border:1px solid transparent;
-  transition:transform .18s var(--ease),background .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease)}
-.aq-btn:active{transform:scale(.97)}
-.aq-btn.solid{background:var(--paper);color:var(--ink)}
-.aq-btn.solid:hover{background:#fff}
-.aq-btn.line{border-color:#2A2F37;color:var(--paper);background:transparent}
-.aq-btn.line:hover{border-color:var(--paper)}
-.aq-btn .arr{transition:transform .28s var(--ease)}
-.aq-btn:hover .arr{transform:translateX(3px)}
-.aq-btn.sm{height:34px;padding:0 14px;font-size:13px}
+.frost{position:relative;margin-top:56px;aspect-ratio:2880/1800;max-height:86vh;width:100%;border-radius:10px;overflow:hidden;border:1px solid var(--ln2);cursor:crosshair;touch-action:pan-y;background:#0A0E17}
+.aqv2 .frost .pill{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;background:var(--fg);color:var(--bg);padding:12px 20px;border-radius:999px;font:500 12px var(--mono);letter-spacing:.1em;pointer-events:none;transition:opacity .6s}
+.aqv2 .frost.used .pill{opacity:0}
+.aqv2 .facts{margin-top:40px;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--ln)}
+.aqv2 .facts div{padding:20px 24px 0 0}
+.aqv2 .facts dt{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.aqv2 .facts dd{margin-top:8px;font-size:14.5px}
+.aqv2 /* cta + footer */
+.cta{position:relative;padding:clamp(120px,15vw,200px) 0;overflow:hidden}
+.aqv2 .cta h2{position:relative;z-index:2;margin-top:0}
+.aqv2 .cta .ct{display:flex;gap:12px;margin-top:40px;flex-wrap:wrap;position:relative;z-index:2}
+.aqv2 .cta .fine{margin-top:22px;font-size:14px;color:var(--dim);max-width:480px;position:relative;z-index:2}
+.aqv2 .foot{border-top:1px solid var(--ln);padding:64px 0 40px;font-size:14px;color:var(--mu)}
+.aqv2 .foot .cols{display:grid;grid-template-columns:1.6fr repeat(3,1fr);gap:40px}
+.aqv2 .foot h4{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:14px}
+.aqv2 .foot li{margin-bottom:9px}
+.aqv2 .foot li a:hover{color:var(--fg)}
+.aqv2 .foot .tg{margin-top:16px;font-size:15px;max-width:260px}
+.aqv2 .foot .disc{margin-top:56px;padding-top:24px;border-top:1px solid var(--ln);font-size:12.5px;line-height:1.7;color:var(--dim);max-width:940px}
+.aqv2 .foot .disc p+p{margin-top:10px}
+.aqv2 .foot .lgl{margin-top:24px;font:400 12px var(--mono);color:var(--dim);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.aqv2 /* lightbox + toast */
+#lb{position:fixed;inset:0;z-index:100;background:rgba(4,6,11,.95);display:none;flex-direction:column}
+.aqv2 #lb.on{display:flex}
+.aqv2 #lb .tb{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--ln);font:500 12px var(--mono);color:var(--mu)}
+.aqv2 #lb .tb button{border:1px solid var(--ln2);border-radius:6px;padding:8px 12px;color:var(--fg)}
+.aqv2 #lb .sc{flex:1;overflow:auto;padding:24px;display:flex;justify-content:center;align-items:flex-start;cursor:zoom-out}
+.aqv2 #lb img{width:min(1360px,100%);border:1px solid var(--ln);border-radius:6px;max-width:none}
+.aqv2 #toast{position:fixed;left:50%;top:82px;transform:translateX(-50%);z-index:120;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:6px;font:500 13px var(--sans);opacity:0;pointer-events:none;transition:opacity .3s;max-width:90vw}
+.aqv2 #toast.on{opacity:1}
+@media (max-width:1000px){.aqv2 .nav .lk{display:none}
+.aqv2 .hero .rd{display:none}
+.aqv2 .strip .row{grid-template-columns:repeat(3,1fr)}
+.aqv2 .strip .c:first-child{grid-column:1/-1;border-bottom:1px solid var(--ln);padding:12px 0}
+.aqv2 .strip .c:nth-child(2),.aqv2 .strip .c:nth-child(5){border-left:0;padding-left:0}
+.aqv2 .strip .c:nth-child(n+5){border-top:1px solid var(--ln)}
+.aqv2 .exp{grid-template-columns:1fr;gap:32px}
+.aqv2 .exp .pan{position:static;order:-1}
+.aqv2 .led li{grid-template-columns:44px 1fr;gap:12px 20px}
+.aqv2 .led li>div:last-child{grid-column:2}
+.aqv2 .duo,.aqv2 .split,.aqv2 .split.rev,.aqv2 .rad,.aqv2 .mk{grid-template-columns:1fr;gap:36px}
+.aqv2 .split.rev .shot{order:2}
+.aqv2 .rad .box{max-width:520px;margin:0 auto}
+.aqv2 .pipe{grid-template-columns:1fr 1fr;row-gap:44px}
+.aqv2 .pipe::before{display:none}
+.aqv2 .pipe li::before{margin-bottom:16px}
+.aqv2 .facts{grid-template-columns:1fr 1fr}
+.aqv2 .foot .cols{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.aqv2 .nav .ac .btn{display:none}
+.aqv2 .hero{min-height:1080px}
+.aqv2 .hero .in{padding-top:104px}
+.aqv2 .strip{background:var(--bg)}
+.aqv2 .hero .ct .btn,.aqv2 .cta .ct .btn{flex:1 1 100%}
+.aqv2 .strip .row{grid-template-columns:1fr 1fr}
+.aqv2 .strip .c:nth-child(n){padding:12px 0;border-left:0;border-top:1px solid var(--ln);border-bottom:0}
+.aqv2 .strip .c:first-child{border-top:0}
+.aqv2 .strip .c:nth-child(odd){padding-left:14px;border-left:1px solid var(--ln)}
+.aqv2 .strip .c:first-child,.aqv2 .strip .c:last-child{grid-column:1/-1;border-left:0;padding-left:0}
+.aqv2 .led li{grid-template-columns:1fr}
+.aqv2 .led li>div:last-child{grid-column:1}
+.aqv2 .led .n{padding:0}
+.aqv2 .duo{gap:64px}
+.aqv2 .split{margin-top:72px}
+.aqv2 .specs li{grid-template-columns:1fr;gap:2px}
+.aqv2 .pipe{grid-template-columns:1fr}
+.aqv2 .facts{grid-template-columns:1fr}
+.aqv2 .facts div{padding:14px 0;border-bottom:1px solid var(--ln)}
+.aqv2 .frost{border-radius:0;margin-left:calc(var(--pad)*-1);margin-right:calc(var(--pad)*-1);width:auto;border-left:0;border-right:0}}
+@media (prefers-reduced-motion:reduce){.aqv2 .logo svg *{animation:none!important;stroke-dashoffset:0!important;opacity:1!important;transform:none!important}
+.aqv2 [data-rv],.aqv2 .pipe li{opacity:1!important;transform:none!important;transition:none!important}
+.aqv2 h1 .l>span,.aqv2 .hero .sb,.aqv2 .hero .ct{animation:none!important;opacity:1!important;transform:none!important}}`;
+const AQ_LANDING_HTML = `<nav class="nav" id="nav"><div class="wrap">
+ <a class="logo" href="#top">MARK<span>Alpha<i>Quant</i></span></a>
+ <div class="lk"><a href="#research">Research</a><a href="#strategies">Strategies</a><a href="#p1">Products</a><a href="#about">About</a></div>
+ <div class="ac"><a class="lg" href="#" data-act="login">Login</a><a class="btn s" href="#" data-act="register">Create Account</a></div>
+</div></nav>
 
-/* hero */
-.aq-hero{min-height:100vh;display:flex;align-items:center;padding:120px 0 72px;position:relative}
-.aq-hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:64px;align-items:center;width:100%}
-.aq-hero h1{font-size:clamp(48px,6.4vw,92px);line-height:.98;margin:22px 0 26px}
-.aq-hero h1 .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em}
-.aq-hero h1 .w>span{display:inline-block;transform:translateY(105%);transition:transform .9s var(--ease)}
-.aq-hero.go h1 .w>span{transform:none}
-.aq-hero h1 em{font-style:italic;color:var(--mute)}
-.aq-hero .sub{color:var(--mute);font-size:15px;max-width:460px}
-.aq-hero .ctas{display:flex;gap:14px;margin-top:38px;flex-wrap:wrap}
-.aq-fade{opacity:0;transform:translateY(10px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
-.aq-hero.go .aq-fade{opacity:1;transform:none}
-.aq-mark{width:44px;height:44px}
-.aq-mark path{stroke-dasharray:240;stroke-dashoffset:240;transition:stroke-dashoffset .9s var(--ease)}
-.aq-hero.go .aq-mark path{stroke-dashoffset:0}
+<!-- HERO · 01 Particle Tape -->
+<header class="hero" id="top">
+ <div class="rd"><span id="rdd">NIFTY 50 &middot; DAILY CLOSE</span><b id="rdv">&nbsp;</b><span id="rdc">&nbsp;</span></div>
+ <div class="wrap in">
+  <p class="ey" id="heroey">Scan. Chart. Decide.</p>
+  <h1 class="serif"><span class="l"><span>Scan with rules.</span></span><span class="l"><span>Chart with evidence.</span></span></h1>
+  <p class="sb">A rule-based scanner and charting terminal for Nifty 500 and Nifty F&amp;O, built to bring structure, clarity, and discipline to market decisions.</p>
+  <div class="ct"><a class="btn s" href="#research">Explore Our Research <span class="ar">&rarr;</span></a><a class="btn" href="#" data-act="login">Access Terminal</a></div>
+ </div>
+ <div class="strip"><div class="wrap"><div class="row" id="strip"></div></div></div>
+</header>
 
-.aq-chartpanel{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:22px 0}
-.aq-chartpanel .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
-.aq-chartpanel .px{font-size:30px}
-.aq-line path.l{stroke-dasharray:3000;stroke-dashoffset:3000;transition:stroke-dashoffset 2.2s var(--ease) .5s}
-.aq-hero.go .aq-line path.l{stroke-dashoffset:0}
-.aq-line path.a{opacity:0;transition:opacity 1.2s var(--ease) 1.6s}
-.aq-hero.go .aq-line path.a{opacity:1}
-.aq-adbar{display:flex;height:4px;margin-top:6px;background:#1A1E24}
-.aq-adbar i{display:block;height:100%}
-.up{color:var(--sig)}.dn{color:var(--neg)}
+<!-- RESEARCH · 02 Glyph Rain -->
+<section class="sec" id="research">
+ <div class="rain" data-fx="rain"><div class="tx"><div class="wrap">
+  <p class="ey" data-rv data-decrypt>Research &amp; Intelligence</p>
+  <h2 data-rv>Every number on the tape, read by rule.</h2>
+  <p class="lede" data-rv style="--d:.1s">AlphaQuant covers the Nifty 500 and Nifty F&amp;O universes with four connected lines of research. Each is defined in writing, so the same question returns the same answer tomorrow.</p>
+ </div></div></div>
+ <div class="wrap"><div class="exp" data-rv><div class="lst" id="explst"><div class="it on" role="button" tabindex="0" data-i="0" aria-pressed="true"><i class="pg"></i><div class="hd"><span class="n">01</span><h3>Quantitative research</h3></div><div class="bd"><div><p>Relative strength against sector, Nifty 50 and Nifty 500 over one to twelve months; ADX-ranked trend strength; distance to defined support levels.</p><div class="m"><a href="#p5">HPS Selected</a><a href="#p9">Watchlist</a></div></div></div></div><div class="it" role="button" tabindex="0" data-i="1" aria-pressed="false"><i class="pg"></i><div class="hd"><span class="n">02</span><h3>Market intelligence</h3></div><div class="bd"><div><p>A daily read of the tape before any single stock: advance and decline counts, a sector heat map, top movers and a plain-language brief.</p><div class="m"><a href="#p1">Market Breadth</a><a href="#p3">Overall Sectors</a></div></div></div></div><div class="it" role="button" tabindex="0" data-i="2" aria-pressed="false"><i class="pg"></i><div class="hd"><span class="n">03</span><h3>Technical research</h3></div><div class="bd"><div><p>Multi-timeframe structure from four-hour to monthly, moving-average context, momentum, and high-volume sessions marked on the chart.</p><div class="m"><a href="#p2">Screener</a><a href="#p4">HPS Stocks</a></div></div></div></div><div class="it" role="button" tabindex="0" data-i="3" aria-pressed="false"><i class="pg"></i><div class="hd"><span class="n">04</span><h3>Systematic strategies</h3></div><div class="bd"><div><p>Rules written down in full, monitored automatically, and tested bar by bar against history with Indian statutory costs included.</p><div class="m"><a href="#p7">Weekly Position</a><a href="#p8">Strategy Backtest</a></div></div></div></div></div><div class="pan"><div class="cap"><span id="expcap"></span><span id="expval"></span></div><div class="vz" data-fx="explore"></div><div class="ft" id="expft"></div></div></div></div>
+</section>
 
-/* index strip */
-.aq-index{padding:12px 0 100px}
-.aq-index ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);row-gap:16px;border-top:1px solid var(--rule)}
-.aq-index li a{display:block;padding:18px 12px 0 0;color:var(--mute);font-size:12.5px;transition:color .18s var(--ease)}
-.aq-index li a:hover{color:var(--paper)}
-.aq-index li .n{display:block;font:500 11px ui-monospace,monospace;color:var(--dim);margin-bottom:8px}
+<!-- PRODUCTS 01–10, in the terminal's order -->
+<section class="sec" id="p1" style="padding-top:0">
+ <div class="wrap prod"><p class="ey" data-rv>Products &middot; ten modules, one terminal</p><p class="tag" data-rv style="margin-top:44px">01 &middot; Market Breadth</p><h2 data-rv>The whole market, before the first chart.</h2>
+  <p class="lede" data-rv>Is participation broad or narrow? Advance and decline ratios for Nifty 500 and F&amp;O, a sector heat map, top movers, and a written brief of the day. Wipe the glass to see it.</p>
+  <div class="go" data-rv><a class="lnk" href="#" data-act="open:breadth">Open Market Breadth <span class="ar">&rarr;</span></a></div>
+  <div style="margin-top:48px"><div class="shot" data-rv style="cursor:default;transform:none"><span class="bar"><span>01 &middot; Market Breadth Analyser</span><button type="button" data-z="01_market_breadth" data-l="01 · Market Breadth Analyser" style="color:var(--mu)">Enlarge</button></span><div class="frost" data-fx="frost" style="margin:0;width:100%;border:0;border-radius:0;max-height:none"><div class="pill">WIPE TO CLEAR</div></div></div></div></div>
+</section>
 
-/* sections */
-.aq-sec{padding:116px 0;border-top:1px solid var(--rule)}
-.aq-sec h2{font-size:clamp(38px,4.5vw,62px);line-height:1.02;margin:14px 0 18px}
-.aq-sec p.lede{color:var(--mute);max-width:520px;margin:0;font-size:15px}
-.aq-rv{opacity:0;transform:translateY(24px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
-.aq-rv.in{opacity:1;transform:none}
-.aq-rv.d1{transition-delay:.08s}.aq-rv.d2{transition-delay:.16s}.aq-rv.d3{transition-delay:.24s}
+<section class="sec" id="p2" data-tint>
+ <div class="wrap rad">
+  <div><p class="ey" data-rv>02 &middot; Screener &amp; Custom Builder</p><h2 data-rv>Five hundred names. One sweep.</h2>
+   <p class="lede" data-rv style="--d:.1s">Finds the stocks that meet your conditions across Nifty 500, Nifty F&amp;O and the IPO universe, then shows the chart, relative strength and quarterly financials without leaving the list.</p>
+   <ul class="specs" data-rv><li><b>Builder</b><span>Save your own presets beside the built-in technical, fundamental and IPO base scans</span></li><li><b>Charting</b><span>4-hour to weekly candles, HPS Alpha and moving averages, volume markers, drawing tools</span></li><li><b>Workflow</b><span>Flag and track setups, flip charts with the arrow keys, export CSV or PNG</span></li></ul>
+   <div class="go" data-rv style="margin-top:24px"><a class="lnk" href="#" data-act="open:screener">Open the Screener <span class="ar">&rarr;</span></a></div></div>
+  <div class="box" data-fx="radar" data-rv></div>
+ </div>
+ <div class="wrap" style="margin-top:72px"><button class="shot" data-rv data-z="02_screener" data-l="02 · Screener · Nifty 500 · Nifty F&O · IPO Universe"><span class="bar"><span>02 · Screener · Nifty 500 · Nifty F&O · IPO Universe</span><span>Enlarge</span></span><span class="vp"><img data-src="02_screener" alt="Screener with scan list, live chart, relative strength and quarterly financials" width="2880" height="1800" decoding="async"></span></button></div>
+</section>
 
-/* product screenshot frames */
-.aq-shot{background:var(--ink2);border:1px solid var(--rule);border-radius:6px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.45)}
-.aq-shot .bar{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--rule);font:500 11.5px ui-monospace,monospace;color:var(--mute);letter-spacing:.04em}
-.aq-shot .imgw{overflow:hidden;background:#090C11}
-.aq-shot img{display:block;width:100%;height:auto;transition:transform .9s var(--ease)}
-.aq-shot:hover img{transform:scale(1.01)}
-.aq-scale{transform:scale(.95);opacity:.35;transition:transform 1.1s var(--ease),opacity 1.1s var(--ease)}
-.aq-scale.in{transform:none;opacity:1}
-.aq-live{display:inline-flex;align-items:center;gap:7px}
-.aq-live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--sig)}
+<section class="sec" id="p3">
+ <div class="wrap"><div class="split rev prod" style="margin-top:0"><button class="shot" data-rv data-z="03_overall_sectors" data-l="03 · Overall Sectors · 22 NSE sectoral indices"><span class="bar"><span>03 · Overall Sectors · 22 NSE sectoral indices</span><span>Enlarge</span></span><span class="vp"><img data-src="03_overall_sectors" alt="Overall Sectors screen ranking NSE sectoral indices across time horizons beside an index chart" width="2880" height="1800" decoding="async"></span></button>
+   <div><p class="tag" data-rv>03 &middot; Overall Sectors</p><h3 data-rv>Twenty-two sectors, ranked top-down.</h3><p class="pp" data-rv>Compares every NSE sectoral index across one day to one year, then drills into any sector&rsquo;s constituents to find its leaders.</p>
+    <ul class="specs" data-rv><li><b>Sector RS</b><span>Relative strength versus Nifty 50, or raw returns, over 1M to 1Y</span></li><li><b>Drilldown</b><span>Constituents with F&amp;O tags and stock strength versus sector</span></li></ul>
+    <div class="go" data-rv><a class="lnk" href="#" data-act="open:screener">Open Overall Sectors <span class="ar">&rarr;</span></a></div></div></div></div>
+</section>
 
-/* editorial layouts (each module distinct) */
-.aq-head-split{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:end}
-.aq-split-lr{display:grid;grid-template-columns:.85fr 1.15fr;gap:64px;align-items:center}
-.aq-split-rl{display:grid;grid-template-columns:1.15fr .85fr;gap:64px;align-items:center}
-.aq-specs{list-style:none;margin:28px 0 0;padding:0}
-.aq-specs li{padding:12px 0;border-top:1px solid var(--rule);font-size:13.5px;color:var(--mute);display:grid;grid-template-columns:120px 1fr;gap:16px}
-.aq-specs li b{color:var(--paper);font-weight:500;font-family:ui-monospace,monospace;font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;padding-top:2px}
+<section class="sec" id="p4" style="padding-top:0">
+ <div class="wrap"><p class="ey" data-rv>04 &ndash; 06 &middot; The HPS family</p><h2 data-rv>Signals are scanned, not guessed.</h2>
+  <p class="lede" data-rv style="--d:.1s">HPS stands for High Probability Setup: fixed definitions run across four timeframes and flag what qualifies. Sweep the chart: markers show each session that closed back above its 20-day average.</p></div>
+ <div class="fx" data-fx="scan"><div class="hint">MOVE ACROSS TO SCAN &middot; NIFTY 50 DAILY</div></div>
+ <div class="wrap">
+  <div class="split prod"><div><p class="tag" data-rv>04 &middot; HPS Stocks</p><h3 data-rv>Breakouts and breakdowns, on four timeframes.</h3><p class="pp" data-rv>The multi-timeframe scanner behind the family: structured bullish breakouts and bearish breakdowns across Nifty 500 and Nifty F&amp;O.</p>
+    <ul class="specs" data-rv><li><b>Timeframes</b><span>4-hour, daily, weekly and monthly</span></li><li><b>Signals</b><span>Bullish breakout and bearish breakdown, with spread and ADX(14)</span></li><li><b>Workflow</b><span>Filter cash or F&amp;O, open charts in place, export CSV</span></li></ul>
+    <div class="go" data-rv><a class="lnk" href="#" data-act="open:hps">Open HPS Stocks <span class="ar">&rarr;</span></a></div></div>
+   <button class="shot" data-rv data-z="03_hps_stocks" data-l="04 · HPS Stocks · 4H · 1D · 1W · 1M"><span class="bar"><span>04 · HPS Stocks · 4H · 1D · 1W · 1M</span><span>Enlarge</span></span><span class="vp"><img data-src="03_hps_stocks" alt="HPS Stocks multi-timeframe breakout screen" width="2880" height="1800" decoding="async"></span></button></div>
+  <div class="duo">
+   <article class="prod" id="p5"><button class="shot" data-rv data-z="04_hps_selected" data-l="05 · HPS Selected · Daily · chart cards"><span class="bar"><span>05 · HPS Selected · Daily · chart cards</span><span>Enlarge</span></span><span class="vp cr"><img data-src="04_hps_selected" alt="HPS Selected screen showing ranked breakout candidates as chart cards with pivot levels" width="2880" height="1800" decoding="async"></span></button>
+    <p class="tag" data-rv style="margin-top:28px">05 &middot; HPS Selected</p><h3 data-rv>The ten strongest trends, ranked.</h3><p class="pp" data-rv>Narrows the full HPS universe to the top ten candidates on each timeframe, ordered by ADX(14) trend strength.</p><p class="ds" data-rv>Each candidate is a chart card with its pivot level, ADX and spread. Review the live top ten beside the saved top three from the past seven days.</p><div class="go" data-rv><a class="lnk" href="#" data-act="open:hps_selected">Open HPS Selected <span class="ar">&rarr;</span></a></div></article>
+   <article class="prod" id="p6"><button class="shot" data-rv data-z="05_hps_mean_reversion" data-l="06 · HPS Mean Reversion · Levels 1–3"><span class="bar"><span>06 · HPS Mean Reversion · Levels 1–3</span><span>Enlarge</span></span><span class="vp cr"><img data-src="05_hps_mean_reversion" alt="HPS Mean Reversion screen showing chart cards with the support level drawn and distance to level" width="2880" height="1800" decoding="async"></span></button>
+    <p class="tag" data-rv style="margin-top:28px">06 &middot; HPS Mean Reversion</p><h3 data-rv>Pullbacks, measured against support.</h3><p class="pp" data-rv>Tracks stocks returning to structural support bands on daily, weekly and monthly horizons, graded Level-1 to Level-3.</p><p class="ds" data-rv>Each card draws the level on the chart and states the distance to it and whether price is testing or holding at support.</p><div class="go" data-rv><a class="lnk" href="#" data-act="open:hps_mean_reversion">Open HPS Mean Reversion <span class="ar">&rarr;</span></a></div></article>
+  </div>
+  <div class="split rev prod" id="p7"><button class="shot" data-rv data-z="06_weekly_position" data-l="07 · Weekly Position · NIFTY 50 · 1H"><span class="bar"><span>07 · Weekly Position · NIFTY 50 · 1H</span><span>Enlarge</span></span><span class="vp"><img data-src="06_weekly_position" alt="Weekly Position screen with hourly candles, trigger levels and recent cycles" width="2880" height="1800" decoding="async"></span></button>
+   <div><p class="tag" data-rv>07 &middot; Weekly Position</p><h3 data-rv>One candle frames the week.</h3><p class="pp" data-rv>A rule-based Nifty 50 positional framework anchored on Tuesday&rsquo;s first hour, with entry and exit levels plotted and alerts sent to Telegram.</p><p class="ds" data-rv>Every past cycle is listed with its range, entry and outcome, including the weeks that did not work.</p><div class="go" data-rv><a class="lnk" href="#" data-act="open:weekly_position">Open Weekly Position <span class="ar">&rarr;</span></a></div></div></div>
+  <div class="split prod" id="p8"><div><p class="tag" data-rv>08 &middot; Strategy Backtest</p><h3 data-rv>Test the rule before you trust it.</h3><p class="pp" data-rv>Replays a strategy bar by bar on historical NSE F&amp;O daily candles so its behaviour, costs and drawdowns can be examined trade by trade.</p>
+    <ul class="specs" data-rv><li><b>Rules</b><span>HPS Alpha crossover entry, highest-ADX priority, optional volume filter</span></li><li><b>Costs</b><span>STT, stamp duty, exchange charges, GST and slippage per side</span></li><li><b>Audit</b><span>Every assumption on screen; full trade log exports to CSV</span></li></ul>
+    <div class="go" data-rv><a class="lnk" href="#" data-act="open:backtest">Open Strategy Backtest <span class="ar">&rarr;</span></a></div><p class="note" data-rv>Figures in the screenshot are the output of one historical simulation. Past simulated results do not indicate future performance.</p></div>
+   <button class="shot" data-rv data-z="07_strategy_backtest" data-l="08 · Strategy Backtest · NSE F&O · Daily"><span class="bar"><span>08 · Strategy Backtest · NSE F&O · Daily</span><span>Enlarge</span></span><span class="vp"><img data-src="07_strategy_backtest" alt="Strategy Backtest configuration and simulation summary" width="2880" height="1800" decoding="async"></span></button></div>
+ </div>
+</section>
 
-/* screener annotations */
-.aq-anno{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:40px}
-.aq-anno div{border-top:1px solid var(--rule);padding-top:16px;position:relative}
-.aq-anno div::before{content:"";position:absolute;top:-1px;left:0;height:1px;width:100%;background:var(--paper);transform:scaleX(0);transform-origin:left;transition:transform 1s var(--ease)}
-.aq-anno.in div::before{transform:scaleX(1)}
-.aq-anno div:nth-child(2)::before{transition-delay:.15s}.aq-anno div:nth-child(3)::before{transition-delay:.3s}
-.aq-anno .n{font:500 11px ui-monospace,monospace;color:var(--dim)}
-.aq-anno h4{margin:8px 0 6px;font-size:15px;font-weight:600}
-.aq-anno p{margin:0;color:var(--mute);font-size:13.5px}
+<section class="sec band" id="p9" data-fx="constel">
+ <div class="wrap"><div class="c"><p class="ey" data-rv>09 &middot; Watchlist</p>
+  <h2 data-rv>Every name, measured against its sector and its index.</h2>
+  <p class="lede" data-rv style="--d:.1s">Keep the stocks you follow in one workspace. Each is grouped by sector automatically and scored for relative strength against its sector, Nifty 50 and Nifty 500.</p>
+  <div data-rv style="margin-top:28px;--d:.2s"><a class="btn" href="#" data-act="open:watchlist">Open Watchlist <span class="ar">&rarr;</span></a></div></div></div>
+</section>
+<section class="sec" id="p9b" style="padding-top:0;padding-bottom:0"><div class="wrap"><button class="shot" data-rv data-z="08_watchlist" data-l="09 · Watchlist"><span class="bar"><span>09 · Watchlist</span><span>Enlarge</span></span><span class="vp"><img data-src="08_watchlist" alt="Watchlist workspace" width="2880" height="1800" decoding="async"></span></button></div></section>
 
-/* weekly diagram */
-.aq-wsteps{list-style:none;margin:28px 0 0;padding:0;counter-reset:s}
-.aq-wsteps li{display:grid;grid-template-columns:34px 1fr;padding:14px 0;border-top:1px solid var(--rule);font-size:14px;color:var(--mute)}
-.aq-wsteps li b{color:var(--paper);font-weight:600}
-.aq-wsteps li::before{counter-increment:s;content:"0" counter(s);font:500 11px ui-monospace,monospace;color:var(--dim);padding-top:3px}
-.aq-diag rect,.aq-diag line,.aq-diag path,.aq-diag circle,.aq-diag text{transition:opacity .6s var(--ease)}
-.aq-diag .s{opacity:0}
-.aq-diag.in .s1{opacity:1;transition-delay:.1s}.aq-diag.in .s2{opacity:1;transition-delay:.45s}.aq-diag.in .s3{opacity:1;transition-delay:.8s}.aq-diag.in .s4{opacity:1;transition-delay:1.15s}
+<section class="sec" id="p10">
+ <div class="wrap"><div class="split prod" style="margin-top:0"><div><p class="tag" data-rv>10 &middot; Alerts &amp; Research Desk</p><h3 data-rv>Every alert tracked. Every session measured.</h3><p class="pp" data-rv>Set target-price alerts straight from a chart and manage them all from one place, with delivery by Telegram and email.</p>
+    <ul class="specs" data-rv><li><b>Alerts</b><span>Crossing-up and crossing-down targets, listed in the top-bar hub</span></li><li><b>Workspace</b><span>Global stock and index search, live ticker, dark and light themes</span></li><li><b>Desk</b><span>Daily focus timer, trading-day streaks and session milestones</span></li></ul>
+    <div class="go" data-rv><a class="lnk" href="#" data-act="login">Open the terminal <span class="ar">&rarr;</span></a></div></div>
+   <button class="shot" data-rv data-z="10_alerts_desk" data-l="10 · Price Alerts hub · Research milestone"><span class="bar"><span>10 · Price Alerts hub · Research milestone</span><span>Enlarge</span></span><span class="vp"><img data-src="10_alerts_desk" alt="Screener with the price alerts panel open and a research milestone notice" width="2880" height="1800" decoding="async"></span></button></div></div>
+</section>
 
-/* method + closing + footer */
-.aq-method{display:grid;grid-template-columns:repeat(3,1fr);gap:48px;margin-top:48px}
-.aq-method p{margin:10px 0 0;color:var(--mute);font-size:14px}
-.aq-method h4{margin:0;font-size:24px}
-.aq-close{padding:150px 0;border-top:1px solid var(--rule)}
-.aq-close h2{font-size:clamp(44px,6vw,84px);line-height:1;margin:0 0 36px;max-width:900px}
-.aq-foot{border-top:1px solid var(--rule);padding:48px 0 40px;font-size:12.5px;color:var(--dim)}
-.aq-foot .row{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
-.aq-foot a{color:var(--mute);margin-right:22px;cursor:pointer}
-.aq-foot a:hover{color:var(--paper)}
-.aq-foot .disc{margin-top:28px;max-width:820px;line-height:1.6}
-.aq-mcta{display:none}
+<!-- STRATEGIES -->
+<section class="sec" id="strategies">
+ <div class="wrap"><p class="ey" data-rv>Systematic Strategies</p><h2 class="serif" data-rv>A written rule at every step.</h2>
+  <p class="lede" data-rv>Systematic work is a sequence. Each stage hands a smaller, better-defined question to the next, and the terminal is organised the same way.</p>
+  <ol class="pipe" data-rv>
+   <li style="--i:0"><span class="n">01</span><h3>Research</h3><p>Read participation and sector leadership to decide where to look.</p><div class="m">Market Breadth &middot; Screener<br>Overall Sectors</div></li>
+   <li style="--i:1"><span class="n">02</span><h3>Signals</h3><p>Fixed definitions flag breakouts, breakdowns and returns to support.</p><div class="m">HPS Stocks &middot; HPS Selected<br>HPS Mean Reversion</div></li>
+   <li style="--i:2"><span class="n">03</span><h3>Analysis</h3><p>Check each candidate on the chart and against its sector and index.</p><div class="m">Charts in the Screener<br>Watchlist</div></li>
+   <li style="--i:3"><span class="n">04</span><h3>Backtesting</h3><p>Replay the rule on history, with costs, before relying on it.</p><div class="m">Strategy Backtest<br>Weekly Position cycles</div></li>
+  </ol>
+  <p class="note" data-rv style="margin-top:56px;max-width:720px">Rules describe how screens and alerts are generated. They are not recommendations to buy or sell, and no rule removes market risk. Historical simulations do not predict future results.</p></div>
+</section>
 
-/* tablet */
-@media (max-width:1024px){
-  .aq .wrap{padding:0 28px}
-  .aq-hero .wrap,.aq-head-split,.aq-split-lr,.aq-split-rl{grid-template-columns:1fr;gap:40px}
-  .aq-split-rl .aq-media{order:2}
-  .aq-index ol{grid-template-columns:repeat(4,1fr)}
-  .aq-method{grid-template-columns:1fr;gap:32px}
-}
-/* mobile */
-@media (max-width:640px){
-  .aq .wrap{padding:0 20px}
-  .aq-links .hide-m{display:none}
-  .aq-hero{min-height:auto;padding:108px 0 52px}
-  .aq-hero .ctas .aq-btn{flex:1;justify-content:center}
-  .aq-index{padding:0 0 56px}
-  .aq-index ol{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:22px;scrollbar-width:none}
-  .aq-index li{flex:0 0 auto;scroll-snap-align:start}
-  .aq-sec{padding:72px 0}
-  .aq-bleed{margin:0 -20px}.aq-bleed .aq-shot{border-radius:0;border-left:0;border-right:0}
-  .aq-anno{grid-template-columns:1fr;gap:20px}
-  .aq-specs li{grid-template-columns:1fr;gap:4px}
-  .aq-close{padding:92px 0 120px}
-  .aq-mcta{display:flex;position:fixed;left:12px;right:12px;bottom:12px;z-index:60;gap:8px;padding:8px;background:rgba(16,19,23,.96);border:1px solid var(--rule);border-radius:6px;
-    transform:translateY(120%);transition:transform .42s var(--ease)}
-  .aq-mcta.on{transform:none}
-  .aq-mcta .aq-btn{flex:1;justify-content:center;height:42px}
-}
-@media (prefers-reduced-motion:reduce){
-  .aq *,.aq *::before,.aq *::after{transition:none!important;animation:none!important}
-  .aq-rv,.aq-fade,.aq-scale{opacity:1!important;transform:none!important}
-  .aq-hero h1 .w>span{transform:none!important}
-  .aq-mark path,.aq-line path.l{stroke-dashoffset:0!important}
-  .aq-line path.a,.aq-diag .s{opacity:1!important}
-}
+<!-- TERMINAL · 19 Frost -->
+<section class="sec" id="terminal">
+ <div class="wrap"><p class="ey" data-rv>The Terminal</p><h2 class="serif" data-rv>Clear the noise. The research is underneath.</h2>
+  <p class="lede" data-rv>AlphaQuant is a working terminal in your browser, built for the Indian equity market.</p>
+  <dl class="facts" data-rv><div><dt>Universe</dt><dd>Nifty 500, Nifty F&amp;O and recent IPOs, across 22 NSE sectors</dd></div><div><dt>Timeframes</dt><dd>4-hour, daily, weekly and monthly structure</dd></div><div><dt>Alerts &amp; export</dt><dd>Telegram alerts, CSV exports and saved PNG charts</dd></div><div><dt>Access</dt><dd>Individual accounts, each approved by an administrator</dd></div></dl>
+  <div data-rv style="margin-top:44px;display:flex;gap:12px;flex-wrap:wrap"><a class="btn s" href="#" data-act="login">Access Terminal <span class="ar">&rarr;</span></a><a class="btn" href="#" data-act="register">Create Account</a></div></div>
+</section>
+
+<!-- ABOUT -->
+<section class="sec" id="about">
+ <div class="wrap"><p class="ey" data-rv>About</p><h2 class="serif" data-rv>A research platform. Not a broker, and not an adviser.</h2>
+  <div class="mk" data-rv><div><p class="ey">The mark</p><h3 style="margin-top:14px;font-size:26px">A bullish pennant, breaking out.</h3><p>The AlphaQuant mark is a chart pattern. A sharp advance forms the pole, a tightening pause forms the pennant, and price then moves through the top of the range.</p><p>It stands for what the terminal is built to find: structure first, then the break.</p></div>
+   <div class="box" data-fx="pennant"><div class="cap">SCHEMATIC OF THE PATTERN BEHIND THE MARK</div><ol class="lg3"><li><b>01 POLE</b><span>A sharp advance</span></li><li><b>02 PENNANT</b><span>A tightening range</span></li><li><b>03 BREAKOUT</b><span>A move through the top</span></li></ol></div></div>
+  <div class="duo" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+   <div data-rv style="border-top:1px solid var(--ln2);padding-top:22px"><h3>Rules first</h3><p style="color:var(--mu);font-size:15px;margin-top:10px">Every scan follows a written, repeatable definition. Nothing is discretionary and nothing is hidden.</p></div>
+   <div data-rv style="border-top:1px solid var(--ln2);padding-top:22px;--d:.08s"><h3>Evidence you can check</h3><p style="color:var(--mu);font-size:15px;margin-top:10px">Prices, breadth and simulations are shown with their timestamps, sources and assumptions.</p></div>
+   <div data-rv style="border-top:1px solid var(--ln2);padding-top:22px;--d:.16s"><h3>You decide</h3><p style="color:var(--mu);font-size:15px;margin-top:10px">AlphaQuant surfaces candidates and monitors structure. It does not place trades or give investment advice.</p></div>
+  </div></div>
+</section>
+
+<!-- CTA · particles again -->
+<section class="cta">
+ <div class="wrap"><h2 class="serif" data-rv>Bring Structure to Your Market Research.</h2>
+  <div class="ct" data-rv><a class="btn s" href="#p1">Explore AlphaQuant <span class="ar">&rarr;</span></a><a class="btn" href="#" data-act="register">Create Account</a></div>
+  <p class="fine" data-rv>New accounts are submitted as an access request and reviewed by an administrator before first sign-in.</p></div>
+</section>
+
+<footer class="foot"><div class="wrap">
+ <div class="cols"><div><a class="logo" href="#top" style="color:var(--fg)">MARK<span>Alpha<i>Quant</i></span></a><p class="tg">Scan. Chart. Decide.</p></div>
+  <div><h4>Explore</h4><ul><li><a href="#research">Research</a></li><li><a href="#strategies">Strategies</a></li><li><a href="#p1">Products</a></li><li><a href="#terminal">The Terminal</a></li><li><a href="#about">About</a></li></ul></div>
+  <div><h4>Products</h4><ul><li><a href="#p1">Market Breadth</a></li><li><a href="#p2">Screener &amp; Builder</a></li><li><a href="#p3">Overall Sectors</a></li><li><a href="#p4">HPS Stocks</a></li><li><a href="#p5">HPS Selected</a></li><li><a href="#p6">HPS Mean Reversion</a></li><li><a href="#p7">Weekly Position</a></li><li><a href="#p8">Strategy Backtest</a></li><li><a href="#p9">Watchlist</a></li><li><a href="#p10">Alerts &amp; Research Desk</a></li></ul></div>
+  <div><h4>Account &amp; legal</h4><ul><li><a href="#" data-act="login">Login</a></li><li><a href="#" data-act="register">Create Account</a></li><li><a href="#" data-act="legal:terms">Terms &amp; Risk Disclosure</a></li><li><a href="#" data-act="legal:privacy">Privacy Policy</a></li></ul></div></div>
+ <div class="disc"><p><strong style="color:var(--mu)">Regulatory disclosure.</strong> AlphaQuant Terminal is a quantitative market data analytics and technical screening platform intended strictly for educational and informational purposes. AlphaQuant is not a SEBI-registered Investment Adviser (IA) or Research Analyst (RA). Nothing displayed on this platform constitutes investment advice, a buy/sell recommendation, or a solicitation to trade in NSE/BSE securities.</p>
+  <p>Investments in securities are subject to market risks; read all related documents carefully and consult a SEBI-registered financial adviser before making trading decisions. AlphaQuant does not execute trades or manage funds. Market data may be delayed. Charts and index figures on this page are stored snapshots; stock positions in the radar and constellation graphics are illustrative. Historical simulations do not guarantee future results.</p></div>
+ <div class="lgl"><span>&copy; <span id="yr"></span> AlphaQuant Technologies</span><span>NSE &middot; BSE market research</span></div>
+</div></footer>
+<div id="lb" role="dialog" aria-modal="true"><div class="tb"><span id="lbl"></span><button id="lbx">Close &nbsp;Esc</button></div><div class="sc" id="lbs"><img id="lbi" alt=""></div></div>
 `;
 
-function useAqReveal() {
-  React.useEffect(() => {
-    const els = document.querySelectorAll('.aq [data-rv]');
-    if (!('IntersectionObserver' in window)) { els.forEach(e => e.classList.add('in')); return; }
-    const io = new IntersectionObserver(entries => {
-      entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
-    }, { threshold: 0.14, rootMargin: '0px 0px -6% 0px' });
-    els.forEach(e => io.observe(e));
-    return () => io.disconnect();
-  }, []);
-}
+function aqLandingInit(root, ACT) {
+  const AC = new AbortController(), SIG = AC.signal, DEAD = { v: false }, IOS = [];
+  const addEventListener = (t, f, o) => window.addEventListener(t, f, Object.assign({ signal: SIG }, o && typeof o === 'object' ? o : {}));
+  const DOCON = (t, f) => document.addEventListener(t, f, { signal: SIG });
+  const IOB = (cb, o) => { const i = new IntersectionObserver(cb, o); IOS.push(i); return i; };
+  const showStatic = () => { root.querySelectorAll('[data-rv]').forEach(e => e.classList.add('in')); root.querySelectorAll('img[data-src]').forEach(i => { i.src = '/assets/landing/' + i.dataset.src + '.webp?v=4'; }); };
+  const get = u => fetch(u).then(r => r.ok ? r.json() : Promise.reject(new Error(u)));
+  Promise.all([get('/assets/landing/charts.json'), get('/assets/landing/breadth_snapshot.json')]).then(([CH, SN]) => {
+    if (DEAD.v) return;
+    const DATA = { charts: CH, snap: SN };
 
-const aqFmt = (n, d = 2) => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
-const aqPct = n => n == null ? '—' : `${n >= 0 ? '+' : ''}${Number(n).toFixed(2)}%`;
 
-function AqShot({ src, alt, label, meta, scale }) {
-  return (
-    <div data-rv className={`${scale ? 'aq-scale' : 'aq-rv d1'} aq-bleed aq-media`}>
-      <div className="aq-shot">
-        <div className="bar">
-          <span>{label}</span>
-          <span className="aq-live">{meta}</span>
-        </div>
-        <div className="imgw">
-          <img src={src} alt={alt} loading="lazy" decoding="async" />
-        </div>
-      </div>
-    </div>
-  );
+const K=DATA.charts['NIFTY 50'],C=K.map(k=>k[4]),SNAP=DATA.snap,AS=new Proxy({},{get:(_,k)=>'/assets/landing/'+String(k)+'.webp?v=4'}),n=C.length;
+const cmin=Math.min(...K.map(k=>k[3])),cmax=Math.max(...K.map(k=>k[2])),nrm=v=>(v-cmin)/(cmax-cmin),N=C.map(nrm);
+const sma=(v,p)=>v.map((_,i)=>i<p-1?null:v.slice(i-p+1,i+1).reduce((a,b)=>a+b,0)/p),M20=sma(C,20);
+const TAU=Math.PI*2,R=Math.random,lerp=(a,b,t)=>a+(b-a)*t,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s)};
+const sample=f=>{const p=clamp(f,0,1)*(n-1),i=Math.floor(p),t=p-i;return lerp(N[i],N[Math.min(n-1,i+1)],t)};
+const RED=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt=(v,d=2)=>Number(v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d}),pct=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2)+'%';
+const $=s=>root.querySelector(s),$$=s=>[...root.querySelectorAll(s)];
+const MARK='<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><line x1="7" y1="26" x2="7" y2="8" stroke="#3B82F6" stroke-width="2.4" stroke-linecap="round"/><polygon points="7,8.5 19,15.5 7,22.5" fill="#3B82F6" fill-opacity=".22" stroke="#60A5FA" stroke-width="1.3" stroke-linejoin="round"/><line x1="19" y1="15.5" x2="27" y2="7.5" stroke="#10B981" stroke-width="2.4" stroke-linecap="round"/><circle cx="27" cy="7.5" r="1.5" fill="#34D399"/></svg>';
+$$('.logo').forEach(l=>l.innerHTML=l.innerHTML.replace('MARK',MARK));$('#yr').textContent=new Date().getFullYear();
+$$('img[data-src]').forEach(i=>{i.loading='eager';i.src=AS[i.dataset.src]});
+const toast=t=>{const e=$('#toast');if(!e)return;e.textContent='In the live app: '+t+'.';e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)};
+{const lg=$('#nav .logo');lg.addEventListener('pointerenter',()=>window.__mk=true);lg.addEventListener('pointerleave',()=>window.__mk=false);lg.addEventListener('focus',()=>window.__mk=true);lg.addEventListener('blur',()=>window.__mk=false)}
+$$('[data-act]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();ACT(a.dataset.act)}));
+$$('a[href^="#"]:not([data-act])').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const id=a.getAttribute('href').slice(1),el=id&&id!=='top'?root.querySelector('#'+id):null;window.scrollTo({top:el?el.getBoundingClientRect().top+window.scrollY:0,behavior:RED?'auto':'smooth'})}));
+addEventListener('scroll',()=>$('#nav').classList.toggle('on',scrollY>16),{passive:true});
+// strip
+{const b=SNAP.breadth_summary,pick=['NIFTY 50','BANK NIFTY','NIFTY IT','NIFTY AUTO','NIFTY PHARMA'].map(s=>SNAP.indices.find(i=>i.symbol===s));
+ $('#strip').innerHTML=`<div class="c"><div class="k">NSE close snapshot</div><div class="v" style="font-size:12.5px;color:var(--mu)">${SNAP.candle_time.replace(/^Live:\s*/,'')}</div></div>`+pick.map(i=>`<div class="c"><div class="k">${i.symbol}</div><div class="v">${fmt(i.ltp)}<span class="${i.change_pct>=0?'up':'dn'}">${pct(i.change_pct)}</span></div></div>`).join('')+`<div class="c"><div class="k">${b.index_name} breadth</div><div class="v" style="font-size:12.5px"><span class="up" style="margin-left:0">${b.advances} up</span><span class="dn">${b.declines} down</span></div><div class="adb"><i style="width:${b.advances_pct}%;background:var(--up)"></i><i style="width:${b.unchanged_pct}%;background:var(--dim)"></i><i style="width:${b.declines_pct}%;background:var(--dn)"></i></div></div>`}
+// reveal
+const io=IOB(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');if(e.target.dataset.decrypt!==undefined)decrypt(e.target);io.unobserve(e.target)}}),{threshold:.12,rootMargin:'0px 0px -6% 0px'});$$('[data-rv]').forEach(e=>io.observe(e));
+function decrypt(el){if(RED)return;const txt=el.textContent,G='0123456789.+%₹−';let f=0;const id=setInterval(()=>{f++;el.textContent=txt.split('').map((ch,i)=>ch===' '?' ':i<f?ch:G[(Math.random()*15)|0]).join('');if(f>txt.length)clearInterval(id)},30)}
+decrypt($('#heroey'));
+// lightbox
+const lb=$('#lb');$$('[data-z]').forEach(b=>b.addEventListener('click',()=>{$('#lbi').src='/assets/landing/'+b.dataset.z+'.png?v=3';$('#lbl').textContent=b.dataset.l;lb.classList.add('on');document.body.style.overflow='hidden';$('#lbx').focus()}));
+const lbc=()=>{lb.classList.remove('on');document.body.style.overflow=''};$('#lbx').onclick=lbc;$('#lbs').onclick=lbc;addEventListener('keydown',e=>e.key==='Escape'&&lbc());
+
+/* ---------- canvas engine: runs only while the section is on screen ---------- */
+function cv(root,draw,opt){opt=opt||{};const c=document.createElement('canvas');c.className='cv';root.prepend(c);const x=c.getContext('2d');
+ const s={W:0,H:0,P:{x:-9999,y:-9999,in:false,mv:0},on:false};let raf,last=0,t=0;
+ const rs=()=>{const D=Math.min(opt.dpr||2,devicePixelRatio||1),w=root.clientWidth,h=root.clientHeight;if(w===s.W&&h===s.H)return;s.W=w;s.H=h;c.width=w*D;c.height=h*D;x.setTransform(D,0,0,D,0,0);s.resize&&s.resize()};
+ const pm=e=>{const r=root.getBoundingClientRect();s.P.x=e.clientX-r.left;s.P.y=e.clientY-r.top;s.P.in=true;s.P.mv=performance.now();s.move&&s.move()};
+ root.addEventListener('pointermove',pm);root.addEventListener('pointerdown',pm);root.addEventListener('pointerleave',()=>s.P.in=false);
+ const loop=now=>{if(!s.on||DEAD.v)return;const dt=Math.min(.05,(now-last)/1000||0);last=now;t+=RED?.003:dt;draw(x,s.W,s.H,t,s.P,dt);raf=requestAnimationFrame(loop)};
+ IOB(es=>{const v=es[0].isIntersecting;if(v&&!s.on){s.on=true;rs();last=performance.now();raf=requestAnimationFrame(loop)}else if(!v){s.on=false;cancelAnimationFrame(raf)}},{rootMargin:'120px'}).observe(root);
+ addEventListener('resize',()=>s.on&&rs());return s}
+function geo(l,r,t,b,from){from=from||0;const m=n-from,st=(r-l)/m;return{st,cw:Math.max(1.5,Math.min(st*.62,9)),x:i=>l+(i-from)*st+st/2,y:v=>b-nrm(v)*(b-t),from}}
+function candles(x,g,up,dn,a){for(let i=g.from;i<n;i++){const k=K[i],u=k[4]>=k[1];x.globalAlpha=a(i);x.fillStyle=x.strokeStyle=u?up:dn;x.beginPath();x.moveTo(g.x(i),g.y(k[2]));x.lineTo(g.x(i),g.y(k[3]));x.lineWidth=1;x.stroke();const y0=g.y(Math.max(k[1],k[4])),y1=g.y(Math.min(k[1],k[4]));x.fillRect(g.x(i)-g.cw/2,y0,g.cw,Math.max(1,y1-y0))}x.globalAlpha=1}
+const FX={
+ /* 01 */ particles(root){const low=root.dataset.low;let ps=[];const rdv=$('#rdv'),rdc=$('#rdc'),rdd=$('#rdd');
+  const s=cv(root,(x,W,H,t,P)=>{x.clearRect(0,0,W,H);for(const p of ps){p.vx+=(p.tx-p.x)*.012;p.vy+=(p.ty-p.y)*.012;const qx=p.x-P.x,qy=p.y-P.y,d=qx*qx+qy*qy;if(d<22500){const f=(1-d/22500)*2.6,dd=Math.sqrt(d)||1;p.vx+=qx/dd*f;p.vy+=qy/dd*f}
+    p.vx*=.86;p.vy*=.86;p.x+=p.vx;p.y+=p.vy+Math.sin(t*1.3+p.o)*.08;x.globalAlpha=p.a;x.fillStyle=p.c;x.fillRect(p.x,p.y,p.s,p.s)}x.globalAlpha=1;
+   if(!low){const i=P.in?clamp(Math.round(P.x/W*(n-1)),1,n-1):n-1,k=K[i],ch=(k[4]/K[i-1][4]-1)*100;rdv.textContent=fmt(k[4]);rdc.textContent=pct(ch);rdc.className=ch>=0?'up':'dn';rdd.textContent='NIFTY 50 · '+new Date(k[0]*1000).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}).toUpperCase();
+    if(P.in){const xx=i/(n-1)*W;x.strokeStyle='rgba(238,242,249,.25)';x.setLineDash([2,4]);x.beginPath();x.moveTo(xx,H*.5);x.lineTo(xx,H);x.stroke();x.setLineDash([])}}});
+  s.resize=()=>{const W=s.W,H=s.H,cnt=Math.round(clamp(W*H/(low?700:380),1200,4800)),top=H*(low?.52:W<700?.6:.56),bot=H*(low?.92:W<700?.68:.86);ps=[];
+   for(let i=0;i<cnt;i++){const f=R(),v=sample(f),ly=bot-v*(bot-top),line=i%10<6,sl=sample(f+.01)-sample(f-.01);ps.push({x:R()*W,y:R()*H,vx:0,vy:0,tx:f*W,ty:line?ly+(R()-.5)*5:lerp(ly,H,Math.pow(R(),1.8)),s:line?1.8:1.2,a:(line?.95:.07+R()*.2)*(low?.55:1),c:line?(sl>=0?'#EEF2F9':'#8E9AB0'):'#60A5FA',o:R()*TAU})}}},
+ /* 02 */ rain(root){const G='0123456789.+%₹−',CH=18,CW=13;let cols=[],mask=[];
+  const s=cv(root,(x,W,H,t)=>{x.clearRect(0,0,W,H);x.font='500 12px ui-monospace,"SF Mono",Menlo,monospace';x.textBaseline='top';
+   cols.forEach((c,ci)=>{c.y+=c.v;if(c.y*CH>H+320){c.y=-R()*20;c.v=.12+R()*.3}const m=mask[ci];
+    for(let r=m[0];r<=m[1];r++){const body=r>=m[2]&&r<=m[3];x.globalAlpha=body?.85:.32;x.fillStyle=m[4]?'#7DD3FC':'#6E82A8';x.fillText(G[(hash(ci,r)*15+Math.floor(t*(body?1.2:3)+ci*.3))%15|0],ci*CW,r*CH)}
+    for(let k=0;k<16;k++){const r=Math.floor(c.y)-k;if(r<0||r*CH>H||(r>=m[0]&&r<=m[1]))continue;x.globalAlpha=(1-k/16)*(k?.3:.9);x.fillStyle=k?'#5C7BB8':'#DCE6FA';x.fillText(G[(hash(ci,r)*15+Math.floor(t*6))%15|0],ci*CW,r*CH)}});x.globalAlpha=1;
+   const g=x.createLinearGradient(0,H*.42,0,H);g.addColorStop(0,'rgba(6,10,19,0)');g.addColorStop(.7,'rgba(6,10,19,.94)');x.fillStyle=g;x.fillRect(0,H*.42,W,H*.58)},{dpr:1.5});
+  s.resize=()=>{const nc=Math.ceil(s.W/CW),top=s.H*.1,bot=s.H*.56;cols=[];mask=[];for(let i=0;i<nc;i++){cols.push({y:-R()*60,v:.12+R()*.3});const k=K[Math.min(n-1,Math.floor(i/nc*n))],yy=v=>Math.round((bot-nrm(v)*(bot-top))/CH);mask.push([yy(k[2]),yy(k[3]),yy(Math.max(k[1],k[4])),yy(Math.min(k[1],k[4])),k[4]>=k[1]])}}},
+ /* 08 */ scan(root){const sig=[];for(let i=21;i<n;i++)if(C[i-1]<=M20[i-1]&&C[i]>M20[i])sig.push(i);
+  cv(root,(x,W,H,t,P)=>{x.clearRect(0,0,W,H);const g=geo(W*.02,W*.98,H*.12,H*.8,W<700?90:0),lx=P.in?P.x:((t*.16)%1.25-.1)*W,lit=i=>{const d=lx-g.x(i);return d>=0&&d<340?1-d/340:0};
+   candles(x,g,'#7DD3FC','#516081',i=>.16+lit(i)*.84);
+   x.strokeStyle='rgba(125,211,252,.5)';x.lineWidth=1.2;x.beginPath();let pen=0;for(let i=g.from;i<n;i++){if(M20[i]==null||g.x(i)>lx)continue;pen?x.lineTo(g.x(i),g.y(M20[i])):x.moveTo(g.x(i),g.y(M20[i]));pen=1}x.stroke();
+   const gr=x.createLinearGradient(lx-340,0,lx,0);gr.addColorStop(0,'rgba(125,211,252,0)');gr.addColorStop(1,'rgba(125,211,252,.13)');x.fillStyle=gr;x.fillRect(lx-340,0,340,H);
+   x.save();x.shadowColor='#7DD3FC';x.shadowBlur=26;x.strokeStyle='#E0F4FF';x.lineWidth=1.5;x.beginPath();x.moveTo(lx,0);x.lineTo(lx,H);x.stroke();x.restore();
+   x.font='500 10.5px ui-monospace,"SF Mono",Menlo,monospace';x.textAlign='center';sig.forEach(i=>{if(i<g.from)return;const a=lit(i);if(a<=0)return;const xx=g.x(i),yy=g.y(K[i][3])+18;x.globalAlpha=a;const u=.9,mx=xx-12,my=yy-2;x.lineCap='round';x.strokeStyle='#3B82F6';x.lineWidth=2;x.beginPath();x.moveTo(mx,my+22*u);x.lineTo(mx,my-6*u);x.stroke();x.fillStyle='rgba(59,130,246,.3)';x.strokeStyle='#60A5FA';x.lineWidth=1.2;x.beginPath();x.moveTo(mx,my-5*u);x.lineTo(mx+18*u,my+6*u);x.lineTo(mx,my+17*u);x.closePath();x.fill();x.stroke();x.strokeStyle='#34D399';x.lineWidth=2;x.beginPath();x.moveTo(mx+18*u,my+6*u);x.lineTo(mx+18*u+(4+10*a)*u*1.2,my+6*u-(4+10*a)*u*1.2);x.stroke();x.fillStyle='#34D399';x.beginPath();x.arc(mx+18*u+(4+10*a)*u*1.2,my+6*u-(4+10*a)*u*1.2,2,0,TAU);x.fill();x.lineWidth=1;x.fillText('CLOSE > 20D',xx,yy+36+(sig.indexOf(i)%2)*15)});x.globalAlpha=1})},
+ /* 13 */ radar(root){const T=['INDUSINDBK','PERSISTENT','NUVOCO','TATAELXSI','VIJAYA','APOLLOHOSP','COFORGE','WELSPUNLIV','TATATECH','SYNGENE','TRENT','KPRMILL'],bl=[];for(let i=0;i<110;i++)bl.push({a:R()*TAU,r:.12+R()*.86,g:0,l:i<T.length?T[i]:null,s:1+R()*2});
+  cv(root,(x,W,H,t,P)=>{x.clearRect(0,0,W,H);const cx=W/2,cy=H/2,RR=Math.min(W,H)*.47,ang=(t*.9)%TAU;x.strokeStyle='rgba(125,211,252,.16)';x.lineWidth=1;
+   for(let k=1;k<=4;k++){x.beginPath();x.arc(cx,cy,RR*k/4,0,TAU);x.stroke()}for(let k=0;k<12;k++){const a=TAU/12*k;x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(a)*RR,cy+Math.sin(a)*RR);x.stroke()}
+   for(let k=0;k<50;k++){const a0=ang-k*.022;x.fillStyle=`rgba(125,211,252,${(1-k/50)*.16})`;x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,RR,a0-.024,a0);x.closePath();x.fill()}
+   x.strokeStyle='#E0F4FF';x.lineWidth=1.5;x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(ang)*RR,cy+Math.sin(ang)*RR);x.stroke();x.font='500 10.5px ui-monospace,"SF Mono",Menlo,monospace';
+   bl.forEach(b=>{if((ang-b.a+TAU)%TAU<.08)b.g=1;b.g*=.985;const px=cx+Math.cos(b.a)*b.r*RR,py=cy+Math.sin(b.a)*b.r*RR;if(Math.hypot(px-P.x,py-P.y)<44)b.g=1;
+    x.globalAlpha=.1+b.g*.9;x.fillStyle='#7DD3FC';x.beginPath();x.arc(px,py,b.s+b.g*2,0,TAU);x.fill();if(b.g>.5){x.globalAlpha=(b.g-.5)*.6;x.strokeStyle='#7DD3FC';x.beginPath();x.arc(px,py,b.s+(1-b.g)*40,0,TAU);x.stroke()}
+    if(b.l&&b.g>.25){x.globalAlpha=b.g;x.fillStyle='#EEF2F9';x.textAlign=px>cx+RR*.5?'right':'left';x.fillText(b.l,px+(px>cx+RR*.5?-9:9),py+3)}});x.globalAlpha=1})},
+ /* 12 */ constel(root){const T=['RELIANCE','TCS','HDFCBANK','INFY','BEL','SYNGENE','TRENT','ICICIBANK','LT','SBIN','ITC','MARUTI','TITAN','NTPC'],ns=[];for(let i=0;i<70;i++)ns.push({a:R()*TAU,r:.18+Math.pow(R(),.7)*.82,s:.4+R()*1.4,l:i<T.length?T[i]:null});
+  cv(root,(x,W,H,t,P)=>{x.clearRect(0,0,W,H);const cx=W/2,cy=H/2,RR=Math.max(W,H)*.62,cnt=W<700?40:70,pts=ns.slice(0,cnt).map(p=>{const a=p.a+t*.02*(1.4-p.r);return[cx+Math.cos(a)*p.r*RR,cy+Math.sin(a)*p.r*RR*.62,p]});x.lineWidth=1;
+   for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const d=Math.hypot(pts[i][0]-pts[j][0],pts[i][1]-pts[j][1]);if(d<125){x.strokeStyle=`rgba(125,211,252,${(1-d/125)*.24})`;x.beginPath();x.moveTo(pts[i][0],pts[i][1]);x.lineTo(pts[j][0],pts[j][1]);x.stroke()}}
+   pts.forEach(([px,py,p],i)=>{const d=P.in?Math.hypot(px-P.x,py-P.y):999;if(d<240){x.strokeStyle=`rgba(240,242,250,${(1-d/240)*.75})`;x.beginPath();x.moveTo(P.x,P.y);x.lineTo(px,py);x.stroke()}
+    x.fillStyle='#F0F2FA';x.globalAlpha=.35+(.5+.5*Math.sin(t*2*p.s+i))*.65;x.beginPath();x.arc(px,py,p.s+(d<240?1.2:0),0,TAU);x.fill();if(p.l&&(d<240||W>820)){x.globalAlpha=d<240?1:.4;x.font='500 10px ui-monospace,"SF Mono",Menlo,monospace';x.fillText(p.l,px+8,py+3)}});x.globalAlpha=1})},
+ explore(root){const cap=$('#expcap'),val=$('#expval'),ft=$('#expft'),ex=root.closest('.exp'),its=[...ex.querySelectorAll('.it')];let m=0,t0=0,tn=0,hold=false;
+  const B=DATA.charts['BEL'].map(k=>k[4]),rs=C.map((c,i)=>B[i]/c/(B[0]/C[0])*100),S=SNAP.indices.filter(i=>i.symbol!=='NIFTY 50'&&i.symbol!=='INDIA VIX').slice().sort((a,b)=>b.change_pct-a.change_pct);
+  const rsi=(()=>{const o=[];let g=0,l=0;for(let i=1;i<n;i++){const d=C[i]-C[i-1],u=Math.max(d,0),w=Math.max(-d,0);if(i<=14){g+=u;l+=w;if(i===14){g/=14;l/=14}}else{g=(g*13+u)/14;l=(l*13+w)/14}o[i]=i>=14?100-100/(1+(l?g/l:100)):null}return o})();
+  const RC=[[40,54,38,52],[52,53,46,48],[48,52,45,50],[50,51,42,44],[44,49,43,47],[47,53,46,51],[51,61,50,60],[60,64,57,58],[58,67,57,66],[66,72,64,70],[70,73,66,68],[68,76,67,74]];
+  const META=[['RELATIVE STRENGTH \u00b7 BEL \u00f7 NIFTY 50',()=>rs[n-1].toFixed(1),'Rebased to 100 at the start of the period'],['SECTOR INDICES \u00b7 SESSION CHANGE, RANKED',()=>S.length+' indices',SNAP.candle_time.replace(/^Live:\s*/,'')+' snapshot'],['NIFTY 50 DAILY \u00b7 20-DAY AVERAGE \u00b7 RSI (14)',()=>'RSI '+rsi[n-1].toFixed(1),'Last 90 sessions'],['WEEKLY POSITION \u00b7 THE RULE',()=>'4 steps','Schematic. Illustrates the rule, not a market outcome']];
+  const set=(i,user)=>{m=i;t0=tn;its.forEach((e,k)=>{e.classList.toggle('on',k===i);e.setAttribute('aria-pressed',k===i)});cap.textContent=META[i][0];val.textContent=META[i][1]();ft.textContent=META[i][2];if(user){hold=true;ex.classList.add('hold')}};
+  its.forEach((e,i)=>{e.addEventListener('click',ev=>{if(ev.target.closest('a'))return;set(i,true)});e.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();set(i,true)}})});
+  const ez=q=>1-Math.pow(1-clamp(q,0,1),3);
+  cv(root,(x,W,H,t)=>{tn=t;if(!t0&&!cap.textContent)set(0);if(!hold&&!RED&&t-t0>7)set((m+1)%4);const p=t-t0,L=28,Rr=W-28,T=26,Bm=H-26;x.clearRect(0,0,W,H);x.font='500 10.5px ui-monospace,"SF Mono",Menlo,monospace';x.textBaseline='middle';
+   if(m===0){const mn=Math.min(...rs),mx=Math.max(...rs),yy=v=>Bm-(v-mn)/(mx-mn)*(Bm-T),k=Math.max(2,Math.round(ez(p/1.6)*(n-1)));x.strokeStyle='#2B3850';x.setLineDash([3,5]);x.beginPath();x.moveTo(L,yy(100));x.lineTo(Rr,yy(100));x.stroke();x.setLineDash([]);x.fillStyle='#5E6B83';x.textAlign='left';x.fillText('100',L,yy(100)-10);
+    const g=x.createLinearGradient(0,T,0,Bm);g.addColorStop(0,'rgba(125,211,252,.18)');g.addColorStop(1,'rgba(125,211,252,0)');x.beginPath();for(let i=0;i<=k;i++){const xx=L+i/(n-1)*(Rr-L);i?x.lineTo(xx,yy(rs[i])):x.moveTo(xx,yy(rs[i]))}const ex2=L+k/(n-1)*(Rr-L);x.strokeStyle='#7DD3FC';x.lineWidth=1.6;x.stroke();x.lineTo(ex2,Bm);x.lineTo(L,Bm);x.closePath();x.fillStyle=g;x.fill();
+    x.fillStyle='#EEF2F9';x.beginPath();x.arc(ex2,yy(rs[k]),3.5,0,TAU);x.fill();x.textAlign=ex2>W*.8?'right':'left';x.fillText(rs[k].toFixed(1),ex2+(ex2>W*.8?-10:10),yy(rs[k])-10)}
+   else if(m===1){const mid=(T+Bm)/2,bw=(Rr-L)/S.length,mx=Math.max(...S.map(i=>Math.abs(i.change_pct)));x.strokeStyle='#2B3850';x.beginPath();x.moveTo(L,mid);x.lineTo(Rr,mid);x.stroke();
+    S.forEach((i,k)=>{const q=ez((p-k*.035)/.7),h=Math.abs(i.change_pct)/mx*(mid-T-14)*q,up=i.change_pct>=0;x.fillStyle=up?'#34D399':'#FB7185';x.globalAlpha=.55+.45*Math.abs(i.change_pct)/mx;x.fillRect(L+k*bw+bw*.18,up?mid-h:mid,bw*.64,Math.max(1,h))});x.globalAlpha=1;
+    const a=S[0],z=S[S.length-1],nm=q=>q.symbol.replace('NIFTY ','');x.fillStyle='#34D399';x.textAlign='left';x.fillText(nm(a)+' '+pct(a.change_pct),L,T-8);x.fillStyle='#FB7185';x.textAlign='right';x.fillText(nm(z)+' '+pct(z.change_pct),Rr,Bm+10)}
+   else if(m===2){const from=n-90,sp=Bm-70,g=geo(L,Rr,T,sp,from),lim=L+ez(p/1.5)*(Rr-L);x.save();x.beginPath();x.rect(0,0,lim,H);x.clip();candles(x,g,'#34D399','#FB7185',()=>1);x.strokeStyle='#7DD3FC';x.lineWidth=1.5;x.beginPath();for(let i=from;i<n;i++)i===from?x.moveTo(g.x(i),g.y(M20[i])):x.lineTo(g.x(i),g.y(M20[i]));x.stroke();
+    const ry=v=>Bm-v/100*52;x.strokeStyle='#2B3850';x.setLineDash([3,5]);[30,70].forEach(v=>{x.beginPath();x.moveTo(L,ry(v));x.lineTo(Rr,ry(v));x.stroke()});x.setLineDash([]);x.strokeStyle='#EEF2F9';x.lineWidth=1.2;x.beginPath();for(let i=from;i<n;i++)i===from?x.moveTo(g.x(i),ry(rsi[i])):x.lineTo(g.x(i),ry(rsi[i]));x.stroke();x.restore();x.fillStyle='#5E6B83';x.textAlign='left';x.fillText('RSI 14',L,ry(100)+2)}
+   else{const st=(Rr-L-96)/RC.length,xx=i=>L+i*st+st/2,yy=v=>Bm-(v-32)/46*(Bm-T),cw=Math.min(16,st*.5),a=k=>ez((p-k*.9)/.6);
+    x.globalAlpha=a(0);x.fillStyle='rgba(96,165,250,.08)';x.fillRect(L,yy(54),Rr-L-96,yy(38)-yy(54));x.strokeStyle='#60A5FA';x.setLineDash([4,4]);[54,38].forEach(v=>{x.beginPath();x.moveTo(L,yy(v));x.lineTo(Rr-96,yy(v));x.stroke()});x.setLineDash([]);x.fillStyle='#60A5FA';x.textAlign='left';x.fillText('REFERENCE RANGE',Rr-88,yy(54));x.globalAlpha=1;
+    RC.forEach((c,i)=>{const col=i===0?'#60A5FA':i===6?'#EEF2F9':'#5E6B83';x.globalAlpha=i===6?.3+.7*a(1):i>6?.3+.7*a(2):1;x.strokeStyle=x.fillStyle=col;x.beginPath();x.moveTo(xx(i),yy(c[1]));x.lineTo(xx(i),yy(c[2]));x.stroke();const y0=yy(Math.max(c[0],c[3])),y1=yy(Math.min(c[0],c[3]));if(c[3]>=c[0]||i===0||i===6)x.fillRect(xx(i)-cw/2,y0,cw,y1-y0);else x.strokeRect(xx(i)-cw/2,y0,cw,y1-y0)});
+    x.globalAlpha=a(1);x.fillStyle='#EEF2F9';x.textAlign='center';x.fillText('TRIGGER',xx(6),yy(50)+14);
+    x.globalAlpha=a(2);x.strokeStyle='#34D399';x.lineWidth=1.5;x.beginPath();x.moveTo(xx(6),yy(61));x.lineTo(Rr-96,yy(61));x.stroke();x.beginPath();x.arc(xx(7),yy(61),4,0,TAU);x.fillStyle='#0A101C';x.fill();x.stroke();x.fillStyle='#34D399';x.textAlign='left';x.fillText('ENTRY ALERT',Rr-88,yy(61));
+    x.globalAlpha=a(3);x.strokeStyle='#FB7185';x.beginPath();x.moveTo(L,yy(38));x.lineTo(Rr-96,yy(38));x.stroke();x.fillStyle='#FB7185';x.fillText('EXIT LEVEL',Rr-88,yy(38)+12);x.globalAlpha=1;x.lineWidth=1}})},
+ pennant(root){const cd=[],lis=[...root.querySelectorAll('.lg3 li')];let c=52,act=-1;
+  for(let i=0;i<6;i++){const o=c;c=52-(i+1)*34/6;cd.push({x:4.5+i*1.8,o,c,w:1,v:.62+i*.07,at:i*.25})}
+  const Z=[[14,18],[18,42.4],[22,23.7],[26,38.1],[29.5,27.9],[32.5,34.5],[35,30.9],[37,32.3]];let j=0;
+  for(let l=0;l<Z.length-1;l++){const m=l<4?2:1;for(let q=0;q<m;q++){const a0=q/m,a1=(q+1)/m;cd.push({x:lerp(Z[l][0],Z[l+1][0],(a0+a1)/2)+.6,o:lerp(Z[l][1],Z[l+1][1],a0),c:lerp(Z[l][1],Z[l+1][1],a1),w:.7,v:.5-j*.03,at:1.6+j*.24});j++}}
+  c=32.3;for(let i=0;i<5;i++){const o=c;c=32.3-(i+1)*18.3/5;cd.push({x:40+i*3.9,o,c,w:1,v:1-i*.06,at:4.7+i*.26})}
+  const ez=q=>1-Math.pow(1-clamp(q,0,1),3);
+  cv(root,(x,W,H,t)=>{x.clearRect(0,0,W,H);const HH=H-64,S=Math.min(W*.78,HH*1.12),ox=(W-S*54/64)/2-S*4/64,oy=(HH-S*52/64)/2-S*10/64+10,X=u=>ox+u/64*S,Y=v=>oy+v/64*S,p=RED?9:t%10.5,lt=ez((p-6.4)/1.2),cw=Math.max(2,S/64*1.05);
+   const ph=p<1.6?0:p<4.6?1:p<6.4?2:3;if(ph!==act){act=ph;lis.forEach((e,i)=>e.classList.toggle('on',ph===3||i===ph))}
+   const ln=(a,b,c2,d,q,col,w,dash)=>{if(q<=0)return;x.strokeStyle=col;x.lineWidth=w;x.lineCap='round';x.setLineDash(dash||[]);x.beginPath();x.moveTo(X(a),Y(b));x.lineTo(X(lerp(a,c2,q)),Y(lerp(b,d,q)));x.stroke();x.setLineDash([])};
+   // faint grid
+   x.strokeStyle='rgba(43,56,80,.35)';x.lineWidth=1;for(let v=14;v<=56;v+=10.5){x.beginPath();x.moveTo(X(2),Y(v));x.lineTo(X(60),Y(v));x.stroke()}
+   // volume + candles
+   cd.forEach(k=>{const q=ez((p-k.at)/.32);if(q<=0)return;const up=k.c<k.o,col=up?'#34D399':'#FB7185',cl=lerp(k.o,k.c,q),a=q*(1-lt*.7);
+    x.globalAlpha=a*.5;x.fillStyle='#2B3850';x.fillRect(X(k.x)-cw/2,Y(60)-k.v*S/64*5*q,cw,k.v*S/64*5*q);
+    x.globalAlpha=a;x.fillStyle=x.strokeStyle=col;x.lineWidth=1;x.beginPath();x.moveTo(X(k.x),Y(Math.min(k.o,cl)-k.w));x.lineTo(X(k.x),Y(Math.max(k.o,cl)+k.w));x.stroke();x.fillRect(X(k.x)-cw/2,Y(Math.min(k.o,cl)),cw,Math.max(1.5,Math.abs(Y(cl)-Y(k.o))))});x.globalAlpha=1;
+   // converging trendlines + breakout level
+   const tl=ez((p-2)/2.3);ln(14,18,38,32,tl,'rgba(125,211,252,.6)',1.2,[5,5]);ln(14,46,38,32,tl,'rgba(125,211,252,.6)',1.2,[5,5]);ln(38,32,60,32,ez((p-4.3)/.6)*(1-lt),'rgba(142,154,176,.4)',1,[2,5]);
+   // pulse at the break
+   const rg=(p-4.75)/1.1;if(rg>0&&rg<1){x.strokeStyle=`rgba(52,211,153,${(1-rg)*.8})`;x.lineWidth=1.5;x.beginPath();x.arc(X(38),Y(32),S/64*(2+rg*10),0,TAU);x.stroke()}
+   // the mark traces itself over the pattern
+   if(lt>0){x.save();x.globalAlpha=lt;const g=x.createLinearGradient(X(14),0,X(38),0);g.addColorStop(0,'rgba(59,130,246,.24)');g.addColorStop(1,'rgba(59,130,246,.04)');x.fillStyle=g;x.beginPath();x.moveTo(X(14),Y(18));x.lineTo(X(38),Y(32));x.lineTo(X(14),Y(46));x.closePath();x.fill();
+    x.shadowColor='#60A5FA';x.shadowBlur=14;ln(14,52,14,18,ez((p-6.4)/.7),'#3B82F6',3);ln(14,18,38,32,ez((p-6.8)/.6),'#60A5FA',2);ln(14,46,38,32,ez((p-6.8)/.6),'#38BDF8',2);
+    x.shadowColor='#34D399';const bq=ez((p-7.3)/.7);ln(38,32,56,14,bq,'#10B981',3);if(bq>0){x.fillStyle='#34D399';x.beginPath();x.arc(X(lerp(38,56,bq)),Y(lerp(32,14,bq)),S/64*(1.5+.35*Math.sin(t*4)),0,TAU);x.fill()}
+    x.shadowBlur=0;x.fillStyle='#EEF2F9';x.beginPath();x.arc(X(38),Y(32),2.5,0,TAU);x.fill();x.restore()}})},
+ /* 19 */ frost(root){const img=new Image();img.src=AS['01_market_breadth'];const fr=document.createElement('canvas'),fx=fr.getContext('2d');let noise;
+  const s=cv(root,(x,W,H,t,P)=>{if(!img.complete||!noise)return;x.drawImage(img,0,0,W,H);fx.globalCompositeOperation='source-over';fx.globalAlpha=.014;fx.drawImage(noise,0,0);fx.globalAlpha=1;
+   const idle=!(P.in||performance.now()-P.mv<1800),mx=idle?W*(.5+Math.cos(t*.7)*.34):P.x,my=idle?H*(.5+Math.sin(t*1.1)*.3):P.y,r=Math.min(260,W*.3)*(idle?.7:1);
+   fx.globalCompositeOperation='destination-out';const rg=fx.createRadialGradient(mx/2,my/2,0,mx/2,my/2,r/2);rg.addColorStop(0,'rgba(0,0,0,.6)');rg.addColorStop(1,'rgba(0,0,0,0)');fx.fillStyle=rg;fx.fillRect(mx/2-r/2,my/2-r/2,r,r);x.drawImage(fr,0,0,W,H)});
+  s.move=()=>root.classList.add('used');
+  s.resize=()=>{const w=Math.ceil(s.W/2),h=Math.ceil(s.H/2);fr.width=w;fr.height=h;noise=document.createElement('canvas');noise.width=w;noise.height=h;const nx=noise.getContext('2d'),id=nx.createImageData(w,h);for(let i=0;i<w*h;i++){const v=30+R()*34;id.data[i*4]=v;id.data[i*4+1]=v+8;id.data[i*4+2]=v+20;id.data[i*4+3]=255}nx.putImageData(id,0,0);fx.globalAlpha=.96;fx.drawImage(noise,0,0);fx.globalAlpha=1}}
+};
+/* ---------- one continuous particle swarm, fixed behind the page ----------
+   The same particles stay on screen for the whole scroll. They drift as an ambient field and
+   condense into a shape at each stage: price line, data stream, radar ring, stars, frame, price line. */
+(function swarm(){const c=document.createElement('canvas');c.id='flow';c.setAttribute('aria-hidden','true');root.prepend(c);const x=c.getContext('2d');let W,H,ps=[],t=0,last=performance.now(),ly=scrollY,run=true;const P={x:-9999,y:-9999};
+ const ST=[['#top','line',.56,.86],['.rain','stream'],['[data-fx=radar]','ring'],['#p9','stars'],['.frost','frame'],['.cta','mark']].map(a=>({el:$(a[0]),k:a[1],a:a[2],b:a[3]})).filter(q=>q.el);
+ const rdv=$('#rdv'),rdc=$('#rdc'),rdd=$('#rdd');
+ // logo geometry (64-unit box): pole, two pennant edges, price zigzag, breakout line, dot
+ const MK=(p,i,cx,cy,S)=>{const f=p.f,g=p.g,j=(hash(i,2.1)-.5)*2.2,U=(u,v)=>[cx+(u-32)/64*S,cy+(v-32)/64*S];let q,c='#3B82F6',a=.9,z=1.2;
+  if(f<.2)q=U(14+j*.6,52-g*34);else if(f<.35){q=U(14+g*24,18+g*14+j*.5);c='#60A5FA';a=.85}else if(f<.5){q=U(14+g*24,46-g*14+j*.5);c='#38BDF8';a=.85}
+  else if(f<.66){const Zz=[[17,43],[23,23],[29,38],[34,29],[38,32]],w0=g*4,a0=Math.min(3,Math.floor(w0)),w=w0-a0;q=U(lerp(Zz[a0][0],Zz[a0+1][0],w),lerp(Zz[a0][1],Zz[a0+1][1],w)+j*.4);c='#DCE6FA';a=.6}
+  else if(f<.92){const w=(g+t*.16)%1;q=U(38+w*18+j*.5,32-w*18+j*.5);c='#34D399';a=.35+.6*w;z=1.8}else{const an=g*TAU,rd=hash(i,5.5)*3.2;q=U(56+Math.cos(an)*rd,14+Math.sin(an)*rd);c='#34D399';a=.95;z=1.8}
+  return[q[0],q[1],c,a,z]};
+ // easter egg: type "breakout", or press and hold the logo
+ let eggT=-1;const egg=()=>{if(RED||eggT>=0)return;eggT=t;c.style.zIndex=90};window.__egg=egg;
+ {let buf='';addEventListener('keydown',e=>{if(e.key.length!==1||/input|textarea/i.test((e.target.tagName||'')))return;buf=(buf+e.key.toLowerCase()).slice(-8);if(buf==='breakout')egg()});
+  const lg=$('#nav .logo');let tm;const off=()=>clearTimeout(tm);lg.addEventListener('pointerdown',()=>{off();tm=setTimeout(egg,650)});['pointerup','pointerleave','pointercancel'].forEach(n=>lg.addEventListener(n,off));lg.addEventListener('contextmenu',e=>e.preventDefault())}
+ const rs=()=>{const D=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;c.width=W*D;c.height=H*D;x.setTransform(D,0,0,D,0,0);const cnt=Math.round(clamp(W*H/420,1300,3600));
+  if(ps.length!==cnt){ps=[];for(let i=0;i<cnt;i++)ps.push({f:R(),g:R(),x:R()*W,y:R()*H,vx:0,vy:0,o:R()*TAU,ax:R(),ay:R(),dep:.25+R()*.75,a:0,ln:i%10<6})}};
+ addEventListener('resize',rs);addEventListener('pointermove',e=>{P.x=e.clientX;P.y=e.clientY});DOCON('pointerleave',()=>{P.x=-9999});DOCON('visibilitychange',()=>{run=!document.hidden;if(run){last=performance.now();requestAnimationFrame(loop)}});
+ function loop(now){if(!run||DEAD.v)return;const dt=Math.min(.05,(now-last)/1000);last=now;t+=RED?.003:dt;const d=scrollY-ly;ly=scrollY;
+  let act=null,best=.34,r=null;for(const q of ST){const b=q.el.getBoundingClientRect(),vis=(Math.min(H,b.bottom)-Math.max(0,b.top))/Math.min(H,b.height);if(vis>best){best=vis;act=q;r=b}}
+  const HOV=window.__mk===true;if(HOV)r={left:0,top:0,width:W,height:H,right:W,bottom:H};
+  x.clearRect(0,0,W,H);const k=act&&act.k,low=W<700;
+  const e=eggT>=0?t-eggT:-1;if(e>4.6){eggT=-1;c.style.zIndex=''}
+  const eS=Math.min(W,H)*(low?.62:.5),ecx=W*(low?.46:.42),ecy=H*.56,eAx=ecx+6/64*eS,eAy=ecy,eOn=e>=0&&e<=4.6;
+  if(eOn){x.globalAlpha=Math.min(1,e/.45)*clamp((4.5-e)/.9,0,1)*.9;x.fillStyle='#060A13';x.fillRect(0,0,W,H);x.globalAlpha=1}
+  if(act&&act.el.id==='top'){const i=P.x>0&&P.y<r.bottom?clamp(Math.round(P.x/W*(n-1)),1,n-1):n-1,kk=K[i],ch=(kk[4]/K[i-1][4]-1)*100;rdv.textContent=fmt(kk[4]);rdc.textContent=pct(ch);rdc.className=ch>=0?'up':'dn';rdd.textContent='NIFTY 50 \u00b7 '+new Date(kk[0]*1000).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}).toUpperCase()}
+  for(let i=0;i<ps.length;i++){const p=ps[i];p.ay-=d*p.dep/H;let wrap=false;if(p.ay<0){p.ay+=1;wrap=true}else if(p.ay>1){p.ay-=1;wrap=true}
+   let tx=p.ax*W+Math.cos(t*.2+p.o)*8,ty=p.ay*H+Math.sin(t*.3+p.o)*8,ta=.16+.22*p.g,col='#6E82A8',sz=1.2,mem=false;
+   const intro=HOV||(act&&act.el.id==='top'&&t<5.5&&!RED);
+   if(k==='mark'||intro){mem=true;const S=Math.min(r.width*(low?.7:.26),Math.min(H,r.height)*(low?.36:.62)),m=MK(p,i,r.left+r.width*(low?.5:.84),r.top+Math.min(H,r.height)*(low?.74:.5),S);tx=m[0];ty=m[1];col=m[2];ta=m[3];sz=m[4]}
+   else if(k==='line'){mem=true;const a=act.el.id==='top'&&low?.6:act.a,b=act.el.id==='top'&&low?.68:act.b,lyy=r.top+r.height*(b-sample(p.f)*(b-a));tx=r.left+p.f*r.width;
+     if(p.ln){ty=lyy+(p.g-.5)*5;ta=.95;sz=1.8;col=sample(p.f+.01)>=sample(p.f-.01)?'#EEF2F9':'#8E9AB0'}else{ty=lerp(lyy,r.bottom,Math.pow(p.g,1.8));ta=.07+p.g*.2;col='#60A5FA'}if(act.el.classList.contains('fx')){ta*=.35}}
+   else if(k==='stream'&&i%3===0){mem=true;tx=r.left+Math.floor(p.f*(r.width/13))*13+4;ty=r.top+((p.g*r.height+t*(50+p.dep*60))%(r.height*.62));ta=.5;col='#DCE6FA'}
+   else if(k==='ring'&&i%2===0){mem=true;const cx=r.left+r.width/2,cy=r.top+r.height/2,rr=Math.min(r.width,r.height)*(i%6===0?.53:.47)+(p.g-.5)*7,an=p.f*TAU+t*.06*(i%6===0?-1:1);tx=cx+Math.cos(an)*rr;ty=cy+Math.sin(an)*rr;ta=i%6===0?.35:.85;col='#7DD3FC';sz=1.6}
+   else if(k==='stars'){mem=true;tx=r.left+hash(i,1.3)*r.width;ty=r.top+hash(i,7.7)*r.height;ta=.2+.6*(.5+.5*Math.sin(t*1.6*p.dep+p.o))*p.g;col='#EEF2F9';sz=1+p.g*1.4}
+   else if(k==='frame'&&i%2===0){mem=true;const w=r.width+28,h=r.height+28,u=p.f*2*(w+h),j=(p.g-.5)*7;if(u<w){tx=r.left-14+u;ty=r.top-14+j}else if(u<w+h){tx=r.right+14+j;ty=r.top-14+u-w}else if(u<2*w+h){tx=r.right+14-(u-w-h);ty=r.bottom+14+j}else{tx=r.left-14+j;ty=r.bottom+14-(u-2*w-h)}ta=.75;col='#7DD3FC';sz=1.6}
+   let kk=.02;
+   if(eOn&&e<3.7){kk=.07;if(e<1.55){const m=MK(p,i,ecx+(e>1.15?(hash(i,e*40|0)-.5)*5:0),ecy,eS*(e>1.15?.94:1));tx=m[0];ty=m[1];col=m[2];ta=1;sz=m[4]+.4}
+     else{const q=e-1.55,dist=q*q*(W+H)*.5*(.2+p.g*.9)+q*120,sp=(hash(i,9.1)-.5)*eS*(.1+q*.55);tx=eAx+(dist-sp)*.7071;ty=eAy-(dist+sp)*.7071;col=i%3?'#34D399':'#EEF2F9';ta=clamp(1.6-q*.5,0,1);sz=2}}
+   if(!mem&&wrap&&!eOn){p.x=tx;p.y=ty}
+   p.vx+=(tx-p.x)*kk;p.vy+=(ty-p.y)*kk;const qx=p.x-P.x,qy=p.y-P.y,dd=qx*qx+qy*qy;if(dd<22500){const f=(1-dd/22500)*2.6,q=Math.sqrt(dd)||1;p.vx+=qx/q*f;p.vy+=qy/q*f}
+   p.vx*=.84;p.vy*=.84;p.x+=p.vx;p.y+=p.vy;p.a+=(ta-p.a)*.06;x.globalAlpha=p.a;x.fillStyle=col;x.fillRect(p.x,p.y,sz,sz)}
+  x.globalAlpha=1;
+  if(eOn&&e>1.55){const q=e-1.55,a=clamp(q/.25,0,1)*clamp((4.3-e)/.8,0,1),L=Math.min(1,q/.7)*Math.hypot(W,H);x.save();x.globalAlpha=a;x.shadowColor='#34D399';x.shadowBlur=24;x.strokeStyle='#34D399';x.lineWidth=3;x.lineCap='round';x.beginPath();x.moveTo(eAx,eAy);x.lineTo(eAx+L*.7071,eAy-L*.7071);x.stroke();x.shadowBlur=0;
+   x.fillStyle='#EEF2F9';x.font=`400 ${Math.min(W*.13,120)}px "Instrument Serif",Georgia,serif`;x.textAlign='left';x.textBaseline='alphabetic';x.globalAlpha=a*clamp((q-.25)/.4,0,1);x.fillText('Breakout.',W*(low?.08:.1),H*(low?.9:.86));x.restore()}
+  requestAnimationFrame(loop)}
+ rs();requestAnimationFrame(loop)})();
+(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>!DEAD.v&&$$('[data-fx]').forEach(el=>{try{FX[el.dataset.fx](el)}catch(e){console.error(el.dataset.fx,e)}}));
+
+  }).catch(err => { if (!DEAD.v) { console.warn('AlphaQuant landing: animations disabled', err); showStatic(); } });
+  return () => { DEAD.v = true; AC.abort(); IOS.forEach(i => i.disconnect()); document.body.style.overflow = ''; window.__mk = false; };
 }
 
 function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
-  const [go, setGo] = React.useState(false);
-  const [navOn, setNavOn] = React.useState(false);
-  const [breadth, setBreadth] = React.useState(null);
-  const [charts, setCharts] = React.useState(null);
-
-  useAqReveal();
-
+  const ref = React.useRef(null);
+  const acts = React.useRef({});
+  acts.current = { onOpenLogin, onOpenRegister, onOpenLegal };
   React.useEffect(() => {
     if (!document.getElementById('aq-landing-css')) {
       const s = document.createElement('style'); s.id = 'aq-landing-css'; s.textContent = AQ_LANDING_CSS; document.head.appendChild(s);
       const f = document.createElement('link'); f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap'; document.head.appendChild(f);
     }
-    const t = setTimeout(() => setGo(true), 80);
-    const onScroll = () => setNavOn(window.scrollY > 24);
-    onScroll(); window.addEventListener('scroll', onScroll, { passive: true });
-    fetch('/api/v1/screener/breadth').then(r => r.ok ? r.json() : null).then(d => d && setBreadth(d)).catch(() => {});
-    fetch('/assets/landing/charts.json').then(r => r.ok ? r.json() : null).then(d => d && setCharts(d)).catch(() => {});
-    return () => { clearTimeout(t); window.removeEventListener('scroll', onScroll); };
+    const destroy = aqLandingInit(ref.current, code => {
+      const a = acts.current;
+      if (code === 'login') return a.onOpenLogin();
+      if (code === 'register') return a.onOpenRegister();
+      if (code.indexOf('legal:') === 0) return a.onOpenLegal && a.onOpenLegal(code.slice(6));
+      if (code.indexOf('open:') === 0) { try { sessionStorage.setItem('aq_post_login_nav', code.slice(5)); } catch (e) {} return a.onOpenLogin(); }
+    });
+    return destroy;
   }, []);
-
-  const scrollTo = id => {
-    const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  };
-
-  const n50 = breadth?.indices?.find(i => i.symbol === 'NIFTY 50');
-  const bs = breadth?.breadth_summary;
-  const niftyLine = React.useMemo(() => {
-    const c = charts?.['NIFTY 50']; if (!c) return null;
-    const pts = c.map(x => x[4]); const W = 560, H = 200, mn = Math.min(...pts), mx = Math.max(...pts);
-    const xy = pts.map((p, i) => [(i / (pts.length - 1)) * W, H - ((p - mn) / (mx - mn)) * (H - 16) - 8]);
-    const d = xy.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
-    return { d, a: `${d}L${W},${H}L0,${H}Z`, first: c[0][0], last: c[c.length - 1][0], chg: ((pts[pts.length - 1] / pts[0]) - 1) * 100 };
-  }, [charts]);
-
-  const dateStr = ts => new Date(ts * 1000).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-  const words = [['Precision', 'in', 'Research.'], ['Discipline', 'in', 'Analysis.']];
-
-  const modules = [
-    ['breadth', 'Market Breadth'],
-    ['screener', 'Screener & Builder'],
-    ['sectors-rs', 'Overall Sectors'],
-    ['hps-stocks', 'HPS Stocks'],
-    ['hps-selected', 'HPS Selected'],
-    ['hps-mr', 'HPS Mean Reversion'],
-    ['weekly', 'Weekly Position'],
-    ['backtest', 'Strategy Backtest'],
-    ['watchlist', 'Watchlist'],
-    ['alerts-desk', 'Alerts & Desk'],
-  ];
-
-  return (
-    <div className="aq">
-      <nav className={`aq-nav ${navOn ? 'on' : ''}`} aria-label="Primary">
-        <div className="wrap">
-          <a href="#top" className="aq-brand" onClick={e => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
-            <img src="/assets/alphaquant_favicon.svg" alt="" /> AlphaQuant
-          </a>
-          <div className="aq-links">
-            <a href="#platform" className="ul hide-m" onClick={e => { e.preventDefault(); scrollTo('platform'); }}>Platform</a>
-            <a href="#method" className="ul hide-m" onClick={e => { e.preventDefault(); scrollTo('method'); }}>Method</a>
-            <a href="#" className="ul" onClick={e => { e.preventDefault(); onOpenLogin(); }}>Login</a>
-            <button className="aq-btn solid sm" onClick={onOpenRegister}>Request Access</button>
-          </div>
-        </div>
-      </nav>
-
-      <header id="top" className={`aq-hero ${go ? 'go' : ''}`}>
-        <div className="wrap">
-          <div>
-            <svg className="aq-mark" viewBox="0 0 44 44" fill="none" aria-hidden="true">
-              <path d="M6 36 L18 12 L26 26 L32 18 L38 36" stroke="#E8E6E1" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
-            </svg>
-            <h1 className="serif">
-              {words.map((line, li) => (
-                <span key={li} style={{ display: 'block' }}>
-                  {line.map((w, wi) => (
-                    <span key={wi} className="w">
-                      <span style={{ transitionDelay: `${0.35 + (li * 3 + wi) * 0.06}s` }}>{wi === 1 ? <em>{w}</em> : w}</span>{wi < line.length - 1 ? '\u00a0' : ''}
-                    </span>
-                  ))}
-                </span>
-              ))}
-            </h1>
-            <p className="sub aq-fade" style={{ transitionDelay: '.9s' }}>Data Over Gut · High Probability Setups (HPS) · NSE Market Research</p>
-            <div className="ctas aq-fade" style={{ transitionDelay: '1.05s' }}>
-              <button className="aq-btn solid" onClick={onOpenRegister}>Request Access <span className="arr">→</span></button>
-              <button className="aq-btn line" onClick={() => scrollTo('platform')}>Explore Platform</button>
-            </div>
-          </div>
-
-          <div className="aq-chartpanel aq-fade" style={{ transitionDelay: '.6s' }}>
-            <div className="head">
-              <div>
-                <div className="eyebrow">Nifty 50</div>
-                <div className="px mono">{n50 ? aqFmt(n50.ltp) : <span style={{ color: '#5A606A' }}>—</span>}
-                  {n50 && <span className={`mono ${n50.change_pct >= 0 ? 'up' : 'dn'}`} style={{ fontSize: 14, marginLeft: 10 }}>{aqPct(n50.change_pct)}</span>}
-                </div>
-              </div>
-              <span className="eyebrow aq-live">{breadth?.candle_time || 'NSE Feed'}</span>
-            </div>
-            <svg className="aq-line" viewBox="0 0 560 200" preserveAspectRatio="none" style={{ width: '100%', height: 200, display: 'block' }} aria-label="Nifty 50 daily close">
-              {niftyLine && <>
-                <defs><linearGradient id="aqg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#E8E6E1" stopOpacity=".07" /><stop offset="1" stopColor="#E8E6E1" stopOpacity="0" /></linearGradient></defs>
-                <path className="a" d={niftyLine.a} fill="url(#aqg)" />
-                <path className="l" d={niftyLine.d} fill="none" stroke="#E8E6E1" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
-              </>}
-            </svg>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10, fontSize: 11, color: '#5A606A' }} className="mono">
-              <span>{niftyLine ? dateStr(niftyLine.first) : ''}</span>
-              <span>{niftyLine ? `Daily close · ${aqPct(niftyLine.chg)}` : ''}</span>
-              <span>{niftyLine ? dateStr(niftyLine.last) : ''}</span>
-            </div>
-            {bs && <div style={{ marginTop: 22 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }} className="mono">
-                <span className="up">{bs.advances} advancing</span><span style={{ color: '#5A606A' }}>{bs.index_name}</span><span className="dn">{bs.declines} declining</span>
-              </div>
-              <div className="aq-adbar"><i style={{ width: `${bs.advances_pct}%`, background: '#3ECF7D' }} /><i style={{ width: `${bs.unchanged_pct}%`, background: '#5A606A' }} /><i style={{ width: `${bs.declines_pct}%`, background: '#E5675B' }} /></div>
-            </div>}
-          </div>
-        </div>
-      </header>
-
-      <section className="aq-index" aria-label="Platform Modules">
-        <div className="wrap">
-          <ol>
-            {modules.map(([id, t], i) => (
-              <li key={id}><a href={`#${id}`} onClick={e => { e.preventDefault(); scrollTo(id); }}><span className="n">{String(i + 1).padStart(2, '0')}</span>{t}</a></li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <div id="platform" />
-
-      {/* 01 MARKET BREADTH */}
-      <section id="breadth" className="aq-sec">
-        <div className="wrap">
-          <div className="aq-head-split">
-            <div>
-              <div data-rv className="aq-rv"><span className="eyebrow">01 · Market Breadth</span></div>
-              <h2 data-rv className="aq-rv d1 serif">The whole market,<br />before the first trade.</h2>
-            </div>
-            <p data-rv className="aq-rv d2 lede">Live Today-in-Brief summary, Nifty 500 and F&amp;O advance/decline ratios, 24-sector performance heat map, and one-click constituent drilldowns.</p>
-          </div>
-          <div style={{ marginTop: 48 }}>
-            <AqShot
-              src="/assets/landing/01_market_breadth.png?v=3"
-              alt="AlphaQuant Market Breadth Analyser showing Today in Brief, 24-Sector Performance Heat Map and constituent stocks"
-              label="Market Breadth Analyser"
-              meta="24 Sectors · Live Feed"
-              scale
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* 02 SCREENER & CUSTOM BUILDER */}
-      <section id="screener" className="aq-sec">
-        <div className="wrap">
-          <div className="aq-head-split">
-            <div>
-              <div data-rv className="aq-rv"><span className="eyebrow">02 · Screener &amp; Custom Builder</span></div>
-              <h2 data-rv className="aq-rv d1 serif">Build your own scan.<br />Inspect the chart in place.</h2>
-            </div>
-            <p data-rv className="aq-rv d2 lede">Create and save personal Near HPS Alpha presets alongside built-in technical, fundamental and IPO Base scans—paired with a unified Scan, Watchlist and Tracked rail beside 5-year Daily and 10-year Weekly charts.</p>
-          </div>
-          <div style={{ marginTop: 48 }}>
-            <AqShot
-              src="/assets/landing/02_screener.png?v=3"
-              alt="AlphaQuant Screener Tools with Custom Screener Builder, Near HPS Alpha, Unified Scan Watchlist Tracked rail, Relative Strength vs Sector and Quarterly Financials"
-              label="Screener · Custom Presets · Scan / Watchlist / Tracked"
-              meta="5Y Daily · 10Y Weekly"
-            />
-          </div>
-          <div data-rv className="aq-anno">
-            <div><span className="n">01</span><h4>Custom Screener Builder</h4><p>Save custom presets under Presets with Near HPS Alpha bands (±1%–15%), approach side, universe selection and live match counts.</p></div>
-            <div><span className="n">02</span><h4>Unified Scan · Watchlist · Tracked</h4><p>Flag setups in Red, Blue or Green, add watchlist stocks inline, and flip charts rapidly with Up / Down keys.</p></div>
-            <div><span className="n">03</span><h4>Pure Full Chart &amp; Cards</h4><p>Open distraction-free Full Chart with HPS Alpha enabled by default, switch to 2-column Chart Cards, export CSVs or save PNGs.</p></div>
-          </div>
-        </div>
-      </section>
-
-      {/* 03 OVERALL SECTORS RS */}
-      <section id="sectors-rs" className="aq-sec">
-        <div className="wrap aq-split-lr">
-          <div>
-            <div data-rv className="aq-rv"><span className="eyebrow">03 · Overall Sectors</span></div>
-            <h2 data-rv className="aq-rv d1 serif">Twenty-two NSE sectors,<br />ranked top-down.</h2>
-            <p data-rv className="aq-rv d2 lede">Compare all 22 official NSE sectoral indices across 1D, 1M, 3M, 6M and 1Y horizons—then drill straight into any sector's constituent stocks to isolate the strongest leaders.</p>
-            <ul data-rv className="aq-specs aq-rv d3">
-              <li><b>Sector RS</b><span>Toggle between Relative Strength vs Nifty 50 and Raw Returns across 1M, 3M, 6M and 1Y</span></li>
-              <li><b>Constituents</b><span>One-click drilldown into sector holdings with F&amp;O tags and Stock RS vs Sector</span></li>
-              <li><b>Charting</b><span>Switch between Index Chart and Stock Chart in place, and add directly to Watchlist</span></li>
-            </ul>
-          </div>
-          <AqShot
-            src="/assets/landing/03_overall_sectors.png?v=3"
-            alt="AlphaQuant Overall Sectors showing 22 NSE Sectoral Indices Relative Strength vs Nifty 50 and live index chart"
-            label="Overall Sectors · 22 NSE Sectoral Indices"
-            meta="RS vs Nifty 50 · 1M–1Y"
-          />
-        </div>
-      </section>
-
-      {/* 04 HPS STOCKS */}
-      <section id="hps-stocks" className="aq-sec">
-        <div className="wrap aq-split-lr">
-          <div>
-            <div data-rv className="aq-rv"><span className="eyebrow">04 · HPS — High Probability Setup</span></div>
-            <h2 data-rv className="aq-rv d1 serif">High Probability Setup.<br />Trend Breakouts.</h2>
-            <p data-rv className="aq-rv d2 lede">HPS stands for High Probability Setup—a multi-timeframe breakout scanner tracking structured bullish breakouts and bearish breakdowns across Nifty 500 and Nifty F&amp;O.</p>
-            <ul data-rv className="aq-specs aq-rv d3">
-              <li><b>Timeframes</b><span>4-Hour, Daily, Weekly and Monthly structural horizons</span></li>
-              <li><b>Signals</b><span>Bullish Breakout and Bearish Breakdown with Spread (%) and ADX(14)</span></li>
-              <li><b>Workflow</b><span>Filter by Cash or F&amp;O, inspect charts on click, or export to CSV</span></li>
-            </ul>
-          </div>
-          <AqShot
-            src="/assets/landing/03_hps_stocks.png?v=3"
-            alt="AlphaQuant HPS Stocks Multi-Timeframe Breakout Tracker"
-            label="HPS Stocks · Multi-Timeframe"
-            meta="4H · 1D · 1W · 1M"
-          />
-        </div>
-      </section>
-
-      {/* 05 HPS SELECTED */}
-      <section id="hps-selected" className="aq-sec">
-        <div className="wrap aq-split-rl">
-          <AqShot
-            src="/assets/landing/04_hps_selected.png?v=3"
-            alt="AlphaQuant HPS Selected Top 10 breakout candidates ranked by ADX(14)"
-            label="HPS Selected · Top 10 by ADX(14)"
-            meta="Live Top 10 · Saved Top 3 (7D)"
-          />
-          <div>
-            <div data-rv className="aq-rv"><span className="eyebrow">05 · HPS Selected</span></div>
-            <h2 data-rv className="aq-rv d1 serif">Curated from HPS,<br />ranked by trend power.</h2>
-            <p data-rv className="aq-rv d2 lede">Narrows the full HPS universe down to the Top 10 candidates per timeframe ranked by maximum ADX(14) trend strength.</p>
-            <ul data-rv className="aq-specs aq-rv d3">
-              <li><b>Ranking</b><span>Sorted #1 to #10 by ADX(14) with Extreme and Strong Trend grades</span></li>
-              <li><b>History</b><span>Review Live Top 10 alongside Saved Top 3 (7D) historical picks</span></li>
-              <li><b>Segments</b><span>Switch cleanly between Nifty 500 and Nifty F&amp;O universes</span></li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* 06 HPS MEAN REVERSION */}
-      <section id="hps-mr" className="aq-sec">
-        <div className="wrap">
-          <div className="aq-head-split">
-            <div>
-              <div data-rv className="aq-rv"><span className="eyebrow">06 · HPS Mean Reversion</span></div>
-              <h2 data-rv className="aq-rv d1 serif">Structured setups<br />for trend reversals.</h2>
-            </div>
-            <p data-rv className="aq-rv d2 lede">Tracks stocks returning to structural support bands across Daily, Weekly and Monthly horizons, graded into Level-1, Level-2 and Level-3 zones.</p>
-          </div>
-          <div style={{ marginTop: 48 }}>
-            <AqShot
-              src="/assets/landing/05_hps_mean_reversion.png?v=3"
-              alt="AlphaQuant HPS Mean Reversion module showing Daily, Weekly, Monthly horizons and Level-1 to Level-3 support zones"
-              label="HPS Mean Reversion · Value Spectrum"
-              meta="Level-1 · Level-2 · Level-3"
-              scale
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* 07 WEEKLY POSITION */}
-      <section id="weekly" className="aq-sec">
-        <div className="wrap aq-split-lr">
-          <div>
-            <div data-rv className="aq-rv"><span className="eyebrow">07 · Weekly Position</span></div>
-            <h2 data-rv className="aq-rv d1 serif">One candle sets<br />the week.</h2>
-            <p data-rv className="aq-rv d2 lede">A rule-based Nifty 50 positional framework anchored on Tuesday's first hour, with automated Telegram alerts.</p>
-            <ol className="aq-wsteps aq-rv d3" data-rv>
-              <li><span><b>Reference.</b> Tuesday's 09:15–10:15 candle marks the range. When Tuesday is an NSE holiday, Monday's first hour is used automatically.</span></li>
-              <li><span><b>Trigger.</b> The first subsequent hourly close outside the range establishes direction.</span></li>
-              <li><span><b>Entry Alert.</b> A break of the trigger candle's high or low fires a Telegram alert.</span></li>
-              <li><span><b>Exit Alert.</b> A break of the opposite side of the reference range signals exit.</span></li>
-            </ol>
-          </div>
-          <AqShot
-            src="/assets/landing/06_weekly_position.png?v=3"
-            alt="AlphaQuant Weekly Position Nifty 50 1-Hour Price and Trigger Levels chart with Entry Alert, Exit Alert and Recent Cycles"
-            label="Weekly Position · NIFTY 50 1H"
-            meta="Tuesday 09:15 · Monday if Holiday"
-          />
-        </div>
-      </section>
-
-      {/* 08 STRATEGY BACKTEST */}
-      <section id="backtest" className="aq-sec">
-        <div className="wrap">
-          <div className="aq-head-split">
-            <div>
-              <div data-rv className="aq-rv"><span className="eyebrow">08 · Strategy Backtest</span></div>
-              <h2 data-rv className="aq-rv d1 serif">Test the rules.<br />Audit every trade.</h2>
-            </div>
-            <p data-rv className="aq-rv d2 lede">Bar-by-bar historical simulation across NSE F&amp;O daily candles using HPS Alpha crossover entry, highest-ADX priority, Indian statutory costs and month-wise trade logs.</p>
-          </div>
-          <div style={{ marginTop: 48 }}>
-            <AqShot
-              src="/assets/landing/07_strategy_backtest.png?v=3"
-              alt="AlphaQuant Strategy Backtest showing 5-year NSE F&O HPS Alpha Breakout simulation, CAGR, Drawdown and Profit Factor"
-              label="Strategy Backtest · NSE F&O Historical Simulation"
-              meta="HPS Alpha + Highest ADX"
-              scale
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* 09 WATCHLIST */}
-      <section id="watchlist" className="aq-sec">
-        <div className="wrap aq-split-rl">
-          <AqShot
-            src="/assets/landing/08_watchlist.png?v=3"
-            alt="AlphaQuant Personal Research Workspace Watchlist measuring holdings against Sector, Nifty 50 and Nifty 500"
-            label="Personal Watchlist · RS wrt Index"
-            meta="Sector · Nifty 50 · Nifty 500"
-          />
-          <div>
-            <div data-rv className="aq-rv"><span className="eyebrow">09 · Watchlist</span></div>
-            <h2 data-rv className="aq-rv d1 serif">Your names,<br />measured against Nifty.</h2>
-            <p data-rv className="aq-rv d2 lede">Build custom NSE and BSE watchlists organized automatically by sector, and measure every holding's Relative Strength against its sector benchmark, Nifty 50 and Nifty 500.</p>
-            <ul data-rv className="aq-specs aq-rv d3">
-              <li><b>Benchmarks</b><span>Relative Strength vs Sector, Nifty 50 and Nifty 500 across 1D to 1Y</span></li>
-              <li><b>Direct Add</b><span>Add any stock from Global Search (/), Screener rail, Sector charts or HPS tables</span></li>
-              <li><b>Organization</b><span>Automatic sector grouping with live LTP, volume and 52W levels</span></li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* 10 ALERTS & RESEARCH DESK */}
-      <section id="alerts-desk" className="aq-sec">
-        <div className="wrap aq-split-lr">
-          <div>
-            <div data-rv className="aq-rv"><span className="eyebrow">10 · Alerts &amp; Research Desk</span></div>
-            <h2 data-rv className="aq-rv d1 serif">Every alert tracked.<br />Every session measured.</h2>
-            <p data-rv className="aq-rv d2 lede">Arm target-price alerts straight from any chart, manage every watched stock from the top-bar bell, switch between Dark and Light institutional themes, and track daily research consistency.</p>
-            <ul data-rv className="aq-specs aq-rv d3">
-              <li><b>Price Alerts Hub</b><span>Central top-bar manager for all Crossing Up / Down targets via Telegram and Email</span></li>
-              <li><b>Workspace</b><span>Global / stock &amp; index search, 220-stock Nifty 50 + F&amp;O live ticker, Dark &amp; Light themes</span></li>
-              <li><b>Desk Discipline</b><span>60-minute daily focus ring, weekend-aware NSE trading streaks and session milestones</span></li>
-            </ul>
-          </div>
-          <AqShot
-            src="/assets/landing/10_alerts_desk.png?v=3"
-            alt="AlphaQuant Price Alerts Bell Hub and 1-Hour Research Focus Milestone over live Screener"
-            label="My Price Alerts · Research Desk"
-            meta="Telegram · Email · Streaks"
-          />
-        </div>
-      </section>
-
-      {/* METHOD */}
-      <section id="method" className="aq-sec">
-        <div className="wrap">
-          <div data-rv className="aq-rv"><span className="eyebrow">Method · Data Over Gut</span></div>
-          <h2 data-rv className="aq-rv d1 serif" style={{ maxWidth: 820 }}>Data over gut.<br />A research platform, not a broker.</h2>
-          <div className="aq-method">
-            <div data-rv className="aq-rv d1"><h4 className="serif">Data over gut</h4><p>Every scan follows measurable price structure, relative strength and volume—never opinion or guesswork.</p></div>
-            <div data-rv className="aq-rv d2"><h4 className="serif">Data you can verify</h4><p>Prices, breadth and historical simulations are presented with clear timestamps and assumptions.</p></div>
-            <div data-rv className="aq-rv d3"><h4 className="serif">You decide</h4><p>AlphaQuant surfaces candidates and monitors structure. It does not place trades or give investment advice.</p></div>
-          </div>
-        </div>
-      </section>
-
-      <section className="aq-close">
-        <div className="wrap">
-          <h2 data-rv className="aq-rv serif">Access is reviewed<br /><em style={{ color: '#8A8F98' }}>individually.</em></h2>
-          <div data-rv className="aq-rv d1" style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-            <button className="aq-btn solid" onClick={onOpenRegister}>Request Access <span className="arr">→</span></button>
-            <button className="aq-btn line" onClick={onOpenLogin}>Login</button>
-          </div>
-        </div>
-      </section>
-
-      <footer className="aq-foot">
-        <div className="wrap">
-          <div className="row">
-            <div className="aq-brand" style={{ color: '#E8E6E1' }}><img src="/assets/alphaquant_favicon.svg" alt="" /> AlphaQuant</div>
-            <div>
-              <a onClick={() => onOpenLegal && onOpenLegal('privacy')}>Privacy</a>
-              <a onClick={() => onOpenLegal && onOpenLegal('terms')}>Terms</a>
-              <a onClick={() => onOpenLegal && onOpenLegal('risk')}>Risk Disclaimer</a>
-            </div>
-          </div>
-          <p className="disc">AlphaQuant is a market research and screening platform. It does not execute trades, manage funds or provide investment advice. Market data may be delayed. Investments in securities are subject to market risks; read all related documents carefully before investing.</p>
-          <p style={{ marginTop: 18 }}>© {new Date().getFullYear()} AlphaQuant Technologies</p>
-        </div>
-      </footer>
-
-      <div className={`aq-mcta ${navOn ? 'on' : ''}`}>
-        <button className="aq-btn line" onClick={onOpenLogin}>Login</button>
-        <button className="aq-btn solid" onClick={onOpenRegister}>Request Access</button>
-      </div>
-    </div>
-  );
+  return <div ref={ref} className="aqv2" dangerouslySetInnerHTML={{ __html: AQ_LANDING_HTML }} />;
 }
 /* ==================== END AQ LANDING ==================== */
 
@@ -3308,6 +3305,12 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         localStorage.setItem('alphaquant_token', token);
         localStorage.setItem('alphaquant_user', JSON.stringify(userData));
         setShowIntroSplash(true);
+        // Landing page product links store the module the visitor asked for; open it after sign-in.
+        try {
+          const intent = sessionStorage.getItem('aq_post_login_nav');
+          sessionStorage.removeItem('aq_post_login_nav');
+          if (['breadth', 'screener', 'hps', 'hps_selected', 'hps_mean_reversion', 'weekly_position', 'backtest', 'watchlist'].includes(intent)) setActiveNav(intent);
+        } catch (e) {}
         setUser(userData);
         checkBrokerStatus();
         if (!localStorage.getItem("alphaquant_tour_seen_" + userData.username)) {
