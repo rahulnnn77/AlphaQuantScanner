@@ -11916,7 +11916,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           const siteL = localStorage.getItem('aq_hps_light');
           if (siteL != null) return siteL !== '0' ? 'light' : 'dark';
         } catch (e) {}
-        return localStorage.getItem('aq_chart_theme') || 'dark';
+        return localStorage.getItem('aq_chart_theme') || 'light';
       });
       const chartThemeRef = React.useRef(chartTheme);
       chartThemeRef.current = chartTheme;
