@@ -4364,7 +4364,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             {/* Main Content Viewport */}
             <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#0A0E17]">
               {/* Main Content Area */}
-              <main id="apple-main-viewport" className={`flex-1 overflow-y-auto transition-colors ${activeNav === 'screener' ? 'px-2.5 py-2 md:px-3 md:py-2' : 'p-4 md:p-5 space-y-6'}`}>
+              <main id="apple-main-viewport" className={`flex-1 overflow-y-auto transition-colors ${activeNav === 'watchlist' ? 'p-0' : activeNav === 'screener' ? 'px-2.5 py-2 md:px-3 md:py-2' : 'p-4 md:p-5 space-y-6'}`}>
                 <div className="flex md:hidden items-center justify-between gap-2 mb-2">
                   <div className="relative flex-1">
                     <input
@@ -4397,7 +4397,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                     <button type="button" onClick={() => updateHpsLight(true)} className={`px-2.5 py-0.5 rounded ${hpsLight ? 'bg-[#111827] text-white font-semibold' : 'text-slate-400'}`}>Light</button>
                   </div>
                 </div>
-                <div key={activeNav} className={`apple-page-view ${activeNav === 'screener' ? 'space-y-2' : 'space-y-6'}`}>
+                <div key={activeNav} className={activeNav === 'watchlist' ? 'aq-cd-host' : `apple-page-view ${activeNav === 'screener' ? 'space-y-2' : 'space-y-6'}`}>
                   {activeNav === 'breadth' && (
                     <MarketBreadthSection onSelectStock={setSelectedStock} />
                   )}
@@ -4420,7 +4420,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                     <BacktestingLabSection user={user} />
                   )}
                   {activeNav === 'watchlist' && (
-                    <WatchlistSection user={user} />
+                    <ChartDeskSection user={user} light={hpsLight} onTheme={updateHpsLight} />
                   )}
                   {activeNav === 'rules' && <RulesManager onBack={() => setActiveNav('breadth')} />}
                   {activeNav === 'access_management' && <UserAccessManagement onBack={() => setActiveNav('breadth')} />}
@@ -4432,7 +4432,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                 </div>
 
                 {/* Regulatory & Legal Compliance Footer */}
-                <footer className="pt-6 pb-4 mt-8 border-t border-white/[0.06] text-[11px] text-slate-500 leading-relaxed">
+                <footer className={`pt-6 pb-4 border-t border-white/[0.06] text-[11px] text-slate-500 leading-relaxed ${activeNav === 'watchlist' ? 'px-5 mt-0' : 'mt-8'}`}>
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <p className="max-w-4xl">
                       <span className="font-semibold text-slate-400">Regulatory Disclosure:</span> AlphaQuant Terminal is a quantitative market data analytics and technical screening platform intended strictly for educational and informational purposes. AlphaQuant is not a SEBI-registered Investment Adviser (IA) or Research Analyst (RA). Nothing displayed on this platform constitutes investment advice, a buy/sell recommendation, or a solicitation to trade in NSE/BSE securities. Market investments are subject to market risks; consult a SEBI-registered financial adviser before making trading decisions.
@@ -10144,6 +10144,876 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
     }
 
     // ----------------- STOCK DETAIL CHART MODAL ----------------- //
+    // ==================== CHART DESK · full-screen charting watchlist ====================
+    // Chart-first workspace for tracking watchlist stocks through the live session.
+    // Reuses RsChart (drawings, price alerts, HPS Alpha, EMAs) and the existing /watchlists API.
+    (function injectChartDeskCss() {
+      if (document.getElementById('aq-chartdesk-css')) return;
+      const s = document.createElement('style');
+      s.id = 'aq-chartdesk-css';
+      s.textContent = `
+        .cd-root{--cd-bg:#121211;--cd-hv:#1b1b19;--cd-sel:#262623;--cd-line:#2e2e2b;--cd-tx:#ecece7;--cd-tx2:#a3a39c;--cd-tx3:#85857e;--cd-up:#3ecf7d;--cd-dn:#ff6b5e;--cd-upbg:rgba(62,207,125,.14);--cd-dnbg:rgba(255,107,94,.15);--cd-ac:#ecece7;--cd-warn:#f5b53d;--cd-tool:#8ab4ff;--cd-toolbg:rgba(110,160,255,.16);--cd-pop:#1b1b19;--cd-shadow:0 24px 70px rgba(0,0,0,.6);
+          display:flex;flex-direction:column;height:100%;min-height:0;background:var(--cd-bg);color:var(--cd-tx);font-size:12px;line-height:1.3;position:relative;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+        .cd-root.cd-light{--cd-bg:#f4f4f2;--cd-hv:#ecece8;--cd-sel:#e3e3de;--cd-line:#d6d6d1;--cd-tx:#111111;--cd-tx2:#5c5c57;--cd-tx3:#6e6e68;--cd-up:#067a66;--cd-dn:#d92f3d;--cd-upbg:rgba(8,153,129,.12);--cd-dnbg:rgba(242,54,69,.10);--cd-ac:#111111;--cd-warn:#b86e00;--cd-tool:#1d4ed8;--cd-toolbg:rgba(41,98,255,.10);--cd-pop:#fbfbfa;--cd-shadow:0 24px 70px rgba(17,17,17,.22)}
+        .aq-cd-host{height:100%;min-height:520px}
+        .cd-root.cd-full{position:fixed;inset:0;z-index:60;height:auto}
+        .cd-root *{box-sizing:border-box}
+        .cd-list,.cd-info-b,.cd-res,.cd-table{overscroll-behavior:contain}
+        .cd-up{color:var(--cd-up)!important}.cd-dn{color:var(--cd-dn)!important}.cd-flat{color:var(--cd-tx2)!important}
+        .cd-b{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 7px;border-radius:4px;color:var(--cd-tx2);font-size:11.5px;white-space:nowrap}
+        .cd-b:hover{background:var(--cd-hv);color:var(--cd-tx)}
+        .cd-b.on{color:var(--cd-tx);font-weight:600}
+        .cd-b.sq{width:24px;padding:0;justify-content:center}
+        .cd-b svg{width:14px;height:14px;flex:none}
+        .cd-b:focus-visible,.cd-row:focus-visible{outline:1.5px solid var(--cd-ac);outline-offset:-1px}
+        .cd-b.add{height:20px;padding:0 7px;font-size:11px;font-weight:500;color:var(--cd-tx);box-shadow:inset 0 0 0 1px var(--cd-line)}
+        .cd-root .aq-modal{background:var(--cd-pop);color:var(--cd-tx2);border-color:var(--cd-line)}
+        .cd-root .aq-modal .mh{color:var(--cd-tx);border-color:var(--cd-line)}
+        .cd-root .aq-modal .mh button{color:var(--cd-tx2)!important}
+        .cd-root .aq-modal .mf{border-color:var(--cd-line);align-items:center}
+        .cd-root .aq-modal input[type=number],.cd-root .aq-modal input[type=text],.cd-root .aq-modal select{background:var(--cd-bg)!important;color:var(--cd-tx)!important;border-color:var(--cd-line)!important}
+        .cd-root .aq-modal .mbtn.sec{color:var(--cd-tx2);border-color:var(--cd-line)}
+        .cd-b.solid{background:var(--cd-tx);color:var(--cd-bg);font-weight:600;padding:0 9px}
+        .cd-vsep{width:1px;height:14px;background:var(--cd-line);flex:none;margin:0 3px}
+
+        .cd-top{display:flex;align-items:center;gap:8px;height:34px;flex:none;padding:0 6px 0 4px;border-bottom:1px solid var(--cd-line);min-width:0}
+        .cd-sym{display:flex;align-items:baseline;gap:8px;min-width:0;flex:0 1 auto;padding-left:4px}
+        .cd-sym b{font-size:13.5px;font-weight:700;color:var(--cd-tx);letter-spacing:.01em}
+        .cd-sym span{color:var(--cd-tx2);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+        .cd-px{display:flex;align-items:baseline;gap:7px;flex:none;margin-left:auto;padding-right:4px}
+        .cd-px .ltp{font-size:13.5px;font-weight:600;color:var(--cd-tx)}
+        .cd-px .chg{font-size:11.5px;font-weight:500}
+        .cd-tag{font-size:10.5px;padding:2px 6px;border-radius:3px;flex:none;white-space:nowrap;background:var(--cd-hv);color:var(--cd-tx2)}
+        .cd-live{width:6px;height:6px;border-radius:50%;background:var(--cd-up);flex:none;display:inline-block}
+        .cd-live.off{background:var(--cd-tx3)}
+
+        .cd-body{flex:1;min-height:0;display:flex;min-width:0}
+        .cd-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+        .cd-chart{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+        .cd-chart>div{flex:1;min-height:0}
+        .cd-root .aq-desk{background:var(--cd-bg)!important}
+        .cd-root .aq-desk>div:first-child{background:var(--cd-bg)!important;border-color:var(--cd-line)!important;height:32px}
+        .cd-root .aq-desk>div:first-child{height:34px!important;padding:0 8px!important}
+        .cd-root .aq-desk>div:first-child>div:first-child{gap:0!important;overflow:visible!important}
+        .cd-root .aq-desk>div:first-child button{background:transparent!important;border:0!important;box-shadow:none!important;color:var(--cd-tx2)!important;font-size:12.5px!important;line-height:1!important;text-decoration:none!important;font-weight:400!important;height:24px;padding:0 7px!important;border-radius:4px!important;display:inline-flex!important;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}
+        .cd-root .aq-desk>div:first-child button>*{margin:0!important}
+        .cd-root .aq-desk>div:first-child button:hover{color:var(--cd-tx)!important}
+        .cd-root .aq-desk>div:first-child>div:first-child>button.font-semibold{color:var(--cd-tx)!important;font-weight:700!important}
+        .cd-root .aq-desk>div:first-child>div:first-child>div:not(.aq-ind){background:var(--cd-line)!important;height:14px!important;margin:0 8px!important}
+        .cd-root .aq-ind{position:relative;display:flex;align-items:center}
+        .cd-root .aq-ind-menu{display:none;position:absolute;left:0;top:28px;z-index:40;min-width:168px;padding:4px 0;border-radius:6px;background:var(--cd-pop);box-shadow:var(--cd-shadow),0 0 0 1px var(--cd-line);flex-direction:column}
+        .cd-root .aq-ind-menu.open{display:flex}
+        .cd-root .aq-desk .aq-ind-menu button{width:100%;height:30px;padding:0 12px!important;border-radius:0!important;justify-content:space-between;color:var(--cd-tx2)!important;font-size:12px!important}
+        .cd-root .aq-desk .aq-ind-menu button:hover{background:var(--cd-hv)!important}
+        .cd-root .aq-desk .aq-ind-menu button>span[class*="rounded-full"]{display:none!important}
+        .cd-root .aq-desk .aq-ind-menu button::after{content:"";width:6px;height:6px;border-radius:50%;flex:none;background:transparent}
+        .cd-root .aq-desk .aq-ind-menu button.font-semibold{color:var(--cd-tx)!important;font-weight:500!important}
+        .cd-root .aq-desk .aq-ind-menu button.font-semibold::after{background:var(--cd-tx)}
+        .cd-root .aq-desk .aq-ind-menu button.aq-sub{padding-left:24px!important;height:26px;font-size:11.5px!important}
+        .cd-root .aq-desk>div:first-child svg{color:inherit}
+        .cd-root .aq-seg-chart{--bg:var(--cd-bg)!important;--rail:var(--cd-bg)!important;--railLine:var(--cd-line)!important;--icon:var(--cd-tx2)!important;--iconHover:var(--cd-tx)!important;--hoverBg:var(--cd-hv)!important;background:var(--cd-bg)!important}
+        .cd-root .aq-rail2{width:38px;flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0;background:var(--cd-bg);border-right:1px solid var(--cd-line);user-select:none;z-index:25}
+        .cd-root .aq-rail2 .gap{width:18px;height:1px;background:var(--cd-line);margin:4px 0;flex:none}
+        .cd-root .aq-rail2 .grow{flex:1;min-height:6px}
+        .cd-root .aq-t2{all:unset;box-sizing:border-box;cursor:pointer;width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--cd-tx);opacity:.75;position:relative;flex:none;transition:background .12s,opacity .12s,color .12s}
+        .cd-root .aq-t2 svg{width:17px;height:17px;display:block}
+        .cd-root .aq-t2:hover{background:var(--cd-hv);opacity:1}
+        .cd-root .aq-t2:focus-visible{outline:2px solid var(--cd-tool);outline-offset:1px}
+        .cd-root .aq-t2.on{background:var(--cd-toolbg);color:var(--cd-tool);opacity:1}
+        .cd-root .aq-t2.tgl.on{background:transparent}
+        .cd-root .aq-t2.tgl.on:hover{background:var(--cd-hv)}
+        .cd-root .aq-t2.arm{background:var(--cd-dn);color:#fff;opacity:1}
+        .cd-root .aq-t2 .tip{position:absolute;left:34px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:6px;background:var(--cd-tx);color:var(--cd-bg);font-size:11px;font-weight:500;padding:4px 7px;border-radius:4px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s .35s;z-index:60}
+        .cd-root .aq-t2 .tip kbd{font:500 10px/1 inherit;padding:1px 4px;border-radius:3px;background:rgba(128,128,128,.32)}
+        .cd-root .aq-t2:hover .tip,.cd-root .aq-t2.arm .tip{opacity:1}
+        .cd-root .aq-rail-show{all:unset;box-sizing:border-box;cursor:pointer;position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:26;width:14px;height:44px;border-radius:0 6px 6px 0;display:flex;align-items:center;justify-content:center;background:var(--cd-pop);color:var(--cd-tx2);box-shadow:0 0 0 1px var(--cd-line)}
+        .cd-root .aq-rail-show:hover{color:var(--cd-tx);width:18px}
+        .cd-root .aq-rail-show svg{width:11px;height:11px}
+        .cd-root .aq-ctx{position:absolute;z-index:45;width:172px;padding:4px;border-radius:7px;background:var(--cd-pop);box-shadow:0 8px 24px rgba(0,0,0,.2),0 0 0 1px var(--cd-line);font-size:11.5px;color:var(--cd-tx);animation:cdPal .1s ease-out}
+        .cd-root .aq-ctx .hd{padding:4px 6px 2px;font-weight:600;font-size:11px;color:var(--cd-tx2)}
+        .cd-root .aq-ctx .lab{display:none}
+        .cd-root .aq-ctx .sws{display:flex;gap:7px;padding:5px 6px 6px}
+        .cd-root .aq-ctx .sw{all:unset;cursor:pointer;width:13px;height:13px;border-radius:50%;background:var(--sw)}
+        .cd-root .aq-ctx .sw.on{box-shadow:0 0 0 1.5px var(--cd-pop),0 0 0 3px var(--sw)}
+        .cd-root .aq-ctx .sw:focus-visible,.cd-root .aq-ctx button:focus-visible{outline:2px solid var(--cd-tool);outline-offset:1px}
+        .cd-root .aq-ctx .seg{display:flex;gap:1px;margin:0 4px 3px;padding:1px;border-radius:5px;background:var(--cd-hv)}
+        .cd-root .aq-ctx .seg button{all:unset;cursor:pointer;flex:1;height:20px;border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--cd-tx2);font-size:11px}
+        .cd-root .aq-ctx .seg button.on{background:var(--cd-pop);color:var(--cd-tx);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.14)}
+        .cd-root:not(.cd-light) .aq-ctx .seg{background:#111110}
+        .cd-root:not(.cd-light) .aq-ctx .seg button.on{background:#34342f}
+        .cd-root .aq-ctx .seg button span{display:block;width:20px;background:currentColor;border-radius:2px}
+        .cd-root .aq-ctx .div{height:1px;background:var(--cd-line);margin:3px 0}
+        .cd-root .aq-ctx .row{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;width:100%;height:24px;padding:0 6px;border-radius:4px}
+        .cd-root .aq-ctx .row:hover{background:var(--cd-hv)}
+        .cd-root .aq-ctx .row i{width:12px;height:12px;flex:none;opacity:0;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3l2.3 2.3 4.7-5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3l2.3 2.3 4.7-5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat}
+        .cd-root .aq-ctx .row.on i{opacity:1}
+        .cd-root .aq-ctx .row.del{color:var(--cd-dn)}
+        .cd-root .aq-ctx .row kbd{font:500 10px/1 inherit;color:var(--cd-tx3)}
+        .cd-root .aq-hint{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:30;padding:7px 12px;border-radius:7px;background:var(--cd-tx);color:var(--cd-bg);font-size:12px;font-weight:500;white-space:nowrap;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+        .cd-root .aq-hint span{opacity:.6;margin-left:10px;font-weight:400}
+        .cd-root .aq-al-strip{background:var(--cd-bg)!important;border-top-color:var(--cd-line)!important;color:var(--cd-tx2)!important}
+        .cd-root .aq-al-strip .aq-al-chip{background:transparent!important;border-color:var(--cd-line)!important;color:var(--cd-tx)!important;font-family:inherit!important}
+        .cd-root .aq-desk>div:first-child [aria-label="Chart theme"],.cd-root .aq-desk>div:first-child>div button[title*="Full Screen"]{display:none!important}
+        .cd-root .aq-desk>div:first-child *{font-family:inherit!important}
+        .cd-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--cd-tx2);text-align:center;padding:24px}
+        .cd-empty b{font-size:14px;color:var(--cd-tx);font-weight:600}
+
+        .cd-stats{flex:none;border-top:1px solid var(--cd-line);display:grid;gap:1px;padding:0 0 1px;font-size:11px;overflow-x:auto;scrollbar-width:none}
+        .cd-stats::-webkit-scrollbar{display:none}
+        .cd-stats .h{height:20px;display:flex;align-items:center;justify-content:center;color:var(--cd-tx2);font-size:10.5px;white-space:nowrap}
+        .cd-stats .l{display:flex;align-items:center;padding:0 10px;color:var(--cd-tx2);font-size:10.5px;font-weight:600;white-space:nowrap}
+        .cd-stats .c{height:31px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;color:var(--cd-tx);background:var(--cd-hv);min-width:70px}
+        .cd-stats .c.u{background:var(--cd-upbg)}.cd-stats .c.d{background:var(--cd-dnbg)}
+        .cd-stats .c small{font-size:9.5px}
+        .cd-stats .msg{grid-column:1/-1;height:26px;display:flex;align-items:center;padding:0 10px;color:var(--cd-tx3)}
+
+        .cd-foot{flex:none;height:24px;display:flex;align-items:center;gap:14px;padding:0 10px;border-top:1px solid var(--cd-line);color:var(--cd-tx2);font-size:10.5px;white-space:nowrap;overflow:hidden}
+        .cd-foot span{flex:none}.cd-foot b{font-weight:500;color:var(--cd-tx)}
+        .cd-foot .sp{flex:1}
+
+        .cd-info{flex:none;width:300px;border-left:1px solid var(--cd-line);display:flex;flex-direction:column;min-height:0;background:var(--cd-bg)}
+        .cd-info-b{flex:1;min-height:0;overflow-y:auto;padding:0 12px 14px;scrollbar-width:thin;scrollbar-color:var(--cd-line) transparent}
+        .cd-sec{padding:10px 0;border-bottom:1px solid var(--cd-line)}
+        .cd-sec:last-child{border-bottom:0}
+        .cd-sec-h{font-size:10.5px;font-weight:600;color:var(--cd-tx2);margin-bottom:7px;display:flex;justify-content:space-between;align-items:center}
+        .cd-sec-h em{font-style:normal;font-weight:400;color:var(--cd-tx3)}
+        .cd-kv{display:flex;justify-content:space-between;align-items:center;gap:10px;height:21px;font-size:11.5px;color:var(--cd-tx2)}
+        .cd-kv>span:last-child{color:var(--cd-tx)}
+        .cd-range{margin:2px 0 9px}
+        .cd-range .lab{display:flex;justify-content:space-between;font-size:10.5px;color:var(--cd-tx3);margin-bottom:5px}
+        .cd-range .bar{height:3px;border-radius:2px;background:var(--cd-sel);position:relative}
+        .cd-range .bar i{position:absolute;top:-3px;width:2px;height:9px;background:var(--cd-tx);transform:translateX(-1px);transition:left .4s ease-out}
+        .cd-range .ends{display:flex;justify-content:space-between;font-size:10.5px;color:var(--cd-tx2);margin-top:5px}
+        .cd-rs{display:grid;grid-template-columns:44px repeat(7,minmax(0,1fr));gap:1px;font-size:10px}
+        .cd-rs span{height:21px;display:flex;align-items:center;justify-content:center;color:var(--cd-tx)}
+        .cd-rs .rh{color:var(--cd-tx3);height:17px}
+        .cd-rs .rl{justify-content:flex-start;color:var(--cd-tx2)}
+        .cd-rs .u{background:var(--cd-upbg)}.cd-rs .d{background:var(--cd-dnbg)}
+        .cd-al{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:11px;color:var(--cd-tx2)}
+        .cd-al b{font-weight:600;color:var(--cd-tx)}
+        .cd-ta{width:100%;min-height:84px;resize:vertical;border-radius:4px;border:1px solid var(--cd-line);background:transparent;color:var(--cd-tx);font:12px/1.5 inherit;padding:7px 9px;outline:none}
+        .cd-ta:focus{border-color:var(--cd-ac)}
+        .cd-ta::placeholder{color:var(--cd-tx3)}
+        .cd-hint{font-size:10.5px;color:var(--cd-tx3);line-height:1.5}
+
+        .cd-rail{flex:none;width:236px;border-left:1px solid var(--cd-line);display:flex;flex-direction:column;min-height:0;position:relative;background:var(--cd-bg)}
+        .cd-rail-h{flex:none;display:flex;align-items:center;height:30px;padding:0 3px 0 2px;border-bottom:1px solid var(--cd-line)}
+        .cd-listbtn{all:unset;cursor:pointer;display:flex;align-items:center;gap:5px;height:24px;padding:0 6px;border-radius:4px;font-size:11.5px;font-weight:600;color:var(--cd-tx);min-width:0;flex:0 1 auto}
+        .cd-listbtn:hover{background:var(--cd-hv)}
+        .cd-listbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .cd-listbtn small{font-weight:400;color:var(--cd-tx3);font-size:11px}
+        .cd-cols,.cd-row{display:grid;grid-template-columns:minmax(0,1fr) 70px 58px;align-items:center;padding:0 8px 0 9px}
+        .cd-cols{flex:none;height:22px;border-bottom:1px solid var(--cd-line);font-size:10.5px;color:var(--cd-tx3)}
+        .cd-cols button{all:unset;cursor:pointer;text-align:right;white-space:nowrap}
+        .cd-cols button:first-child{text-align:left}
+        .cd-cols button:hover,.cd-cols .on{color:var(--cd-tx)}
+        .cd-cols select{all:unset;cursor:pointer;text-align:right;font-size:10.5px;color:inherit}
+        .cd-cols select:hover{color:var(--cd-tx)}
+        .cd-cols option{background:var(--cd-pop);color:var(--cd-tx)}
+        .cd-list{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--cd-line) transparent}
+        .cd-grp{display:flex;align-items:center;justify-content:space-between;height:21px;padding:0 8px 0 9px;font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--cd-tx3);border-bottom:1px solid var(--cd-line);position:sticky;top:0;z-index:2;background:var(--cd-bg)}
+        .cd-grp span:last-child{letter-spacing:0}
+        .cd-row{height:25px;cursor:pointer;position:relative;outline:none;font-size:11.5px}
+        .cd-row:hover{background:var(--cd-hv)}
+        .cd-row.sel{background:var(--cd-sel);box-shadow:inset 2px 0 0 var(--cd-ac)}
+        .cd-row .s{display:flex;align-items:center;gap:5px;min-width:0;font-weight:500;color:var(--cd-tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .cd-row .r{text-align:right;color:var(--cd-tx)}
+        .cd-dot{width:5px;height:5px;border-radius:50%;background:var(--cd-warn);flex:none}
+        .cd-x{all:unset;cursor:pointer;position:absolute;right:3px;top:3px;width:19px;height:19px;border-radius:3px;display:none;align-items:center;justify-content:center;background:var(--cd-pop);color:var(--cd-tx2);box-shadow:0 0 0 1px var(--cd-line)}
+        .cd-row:hover .cd-x{display:flex}
+        .cd-x:hover{color:var(--cd-dn)}
+        .cd-x.add:hover{color:var(--cd-tx)}
+        .cd-flag{width:6px;height:6px;border-radius:50%;flex:none}
+        .cd-b .cnt{font-size:9.5px;font-weight:700;min-width:13px;height:13px;border-radius:7px;background:var(--cd-tx);color:var(--cd-bg);display:inline-flex;align-items:center;justify-content:center;margin-left:-2px}
+        .cd-rowmenu{position:fixed;z-index:80;width:168px}
+        .cd-rowmenu .fl{display:flex;align-items:center;gap:9px;padding:5px 10px 7px}
+        .cd-rowmenu .fl button{all:unset;cursor:pointer;width:14px;height:14px;border-radius:50%;background:var(--sw);box-sizing:border-box}
+        .cd-rowmenu .fl button.on{box-shadow:0 0 0 2px var(--cd-pop),0 0 0 3.5px var(--sw)}
+        .cd-rowmenu .fl button.none{background:transparent;border:1.5px solid var(--cd-tx3);position:relative}
+        .cd-rowmenu .fl button.none::after{content:"";position:absolute;left:-1px;right:-1px;top:5px;height:1.5px;background:var(--cd-tx3);transform:rotate(-45deg)}
+        .cd-rowmenu .fl button:focus-visible{outline:2px solid var(--cd-tool);outline-offset:2px}
+        .cd-x.have{color:var(--cd-up);cursor:default}
+        .cd-fl{flex:none;display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;border-bottom:1px solid var(--cd-line)}
+        .cd-fl button{all:unset;cursor:pointer;height:19px;padding:0 7px;border-radius:10px;font-size:10.5px;color:var(--cd-tx2);box-shadow:inset 0 0 0 1px var(--cd-line);white-space:nowrap}
+        .cd-fl button:hover{color:var(--cd-tx)}
+        .cd-fl button.on{background:var(--cd-tx);color:var(--cd-bg);box-shadow:none;font-weight:600}
+        .cd-fl button:focus-visible{outline:1.5px solid var(--cd-tool);outline-offset:1px}
+        .cd-fl-up{animation:cdFlUp .8s ease-out}.cd-fl-dn{animation:cdFlDn .8s ease-out}
+        @keyframes cdFlUp{0%{background:var(--cd-upbg)}100%{background:transparent}}
+        @keyframes cdFlDn{0%{background:var(--cd-dnbg)}100%{background:transparent}}
+        .cd-rail-f{flex:none;height:24px;display:flex;align-items:center;justify-content:space-between;padding:0 9px;border-top:1px solid var(--cd-line);font-size:10.5px;color:var(--cd-tx3)}
+        .cd-pop{position:absolute;z-index:30;background:var(--cd-pop);border:1px solid var(--cd-line);border-radius:6px;box-shadow:var(--cd-shadow);overflow:hidden;padding:3px 0}
+        .cd-pop .it{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;height:27px;padding:0 10px;font-size:11.5px;color:var(--cd-tx)}
+        .cd-pop .it:hover{background:var(--cd-hv)}
+        .cd-pop .it small{color:var(--cd-tx3);font-size:10.5px}
+        .cd-pop .div{height:1px;background:var(--cd-line);margin:3px 0}
+        .cd-pop .cap{padding:5px 10px 2px;font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--cd-tx3)}
+        .cd-pop input{all:unset;box-sizing:border-box;width:100%;height:30px;padding:0 10px;font-size:11.5px;color:var(--cd-tx)}
+        .cd-pop input::placeholder{color:var(--cd-tx3)}
+        .cd-res{max-height:300px;overflow-y:auto;border-top:1px solid var(--cd-line)}
+        .cd-veil{position:absolute;inset:0;z-index:50;background:rgba(17,17,17,.18);display:flex;justify-content:center;align-items:flex-start;padding-top:16vh}
+        .cd-pal{width:580px;max-width:calc(100% - 32px);border-radius:10px;background:var(--cd-pop);box-shadow:var(--cd-shadow),0 0 0 1px var(--cd-line);overflow:hidden;animation:cdPal .12s ease-out}
+        @keyframes cdPal{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+        .cd-pal input{all:unset;box-sizing:border-box;width:100%;height:52px;padding:0 18px;font-size:16px;font-weight:500;color:var(--cd-tx);border-bottom:1px solid var(--cd-line);text-transform:uppercase;caret-color:var(--cd-ac)}
+        .cd-pal input::placeholder{color:var(--cd-tx3);text-transform:none;font-weight:400}
+        .cd-pal-list{max-height:352px;overflow-y:auto}
+        .cd-pal-it{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:116px minmax(0,1fr) auto 64px 54px;align-items:center;gap:10px;width:100%;height:44px;padding:0 18px;font-size:13px;color:var(--cd-tx)}
+        .cd-pal-it.on{background:var(--cd-sel)}
+        .cd-pal-it b{font-weight:600}
+        .cd-pal-it .nm{color:var(--cd-tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .cd-pal-it .tg{font-size:10.5px;color:var(--cd-tx3)}
+        .cd-pal-it .r{text-align:right}
+        .cd-pal-f{display:flex;gap:16px;align-items:center;height:34px;padding:0 18px;border-top:1px solid var(--cd-line);font-size:11px;color:var(--cd-tx2)}
+        .cd-key{font:600 10px/1 inherit;padding:2px 5px;border-radius:3px;box-shadow:0 0 0 1px var(--cd-line);color:var(--cd-tx);margin-right:5px}
+        .cd-toast{position:absolute;left:50%;bottom:38px;transform:translateX(-50%);z-index:40;padding:6px 12px;border-radius:4px;background:var(--cd-tx);color:var(--cd-bg);font-size:11.5px;font-weight:500;box-shadow:var(--cd-shadow)}
+        .cd-table{flex:1;min-height:0;overflow-y:auto;padding:20px}
+        @media (max-width:900px){.cd-rail,.cd-info{position:absolute;right:0;top:0;bottom:0;z-index:25;box-shadow:var(--cd-shadow)}.cd-sym span,.cd-tag{display:none}}
+        @media (prefers-reduced-motion:reduce){.cd-fl-up,.cd-fl-dn{animation:none}.cd-range .bar i{transition:none}}
+      `;
+      document.head.appendChild(s);
+    })();
+
+    const CD_TFS = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y'];
+    // colour flags are shared with the Screener's tracked flags (same storage key, same three colours)
+    const CD_FLAGS = { red: '#EF4444', blue: '#3B82F6', green: '#10B981' };
+    const CD_FLAG_KEY = 'aq_tracked_flags_v1';
+    // Quick filters use the same rules as the Screener (which treats the 50 EMA as the HPS line)
+    const CD_FILTERS = [['a21', 'Above 21 EMA'], ['ath', 'Near ATH'], ['h52', 'Near 52W high'], ['nhps', 'Near HPS'], ['ohps', 'On HPS line']];
+    const cdPass = (k, s, q) => {
+      const ltp = s.ltp ?? q.ltp; if (!ltp) return false;
+      const e21 = q.e21 ?? s.sma20, hps = q.e50 ?? s.ema50, h52 = q.h52 ?? s.high_52w, ath = q.ath != null ? Math.max(q.ath, ltp) : null;
+      if (k === 'a21') return !!e21 && ltp >= e21;
+      if (k === 'ath') return !!ath && ltp >= ath * 0.95;
+      if (k === 'h52') return !!h52 && ltp >= h52 * 0.95;
+      if (k === 'nhps') return !!hps && Math.abs(ltp - hps) / hps <= 0.03;
+      if (k === 'ohps') return !!hps && Math.abs(ltp - hps) / hps <= 0.01;
+      return true;
+    };
+    const CD_FUND_CACHE = new Map();
+    const cdNum = (v, d = 2) => (v == null || isNaN(v)) ? '--' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const cdPct = (v, d = 2) => (v == null || isNaN(v)) ? '--' : `${v > 0 ? '+' : ''}${Number(v).toFixed(d)}%`;
+    const cdPts = (v) => (v == null || isNaN(v)) ? '--' : `${v > 0 ? '+' : ''}${Number(v).toFixed(2)}`;
+    const cdTone = (v) => (v == null || isNaN(v) || v === 0) ? 'cd-flat' : (v > 0 ? 'cd-up' : 'cd-dn');
+    const cdVol = (v) => { if (v == null || isNaN(v)) return '--'; if (v >= 1e7) return (v / 1e7).toFixed(2) + ' Cr'; if (v >= 1e5) return (v / 1e5).toFixed(2) + ' L'; if (v >= 1e3) return (v / 1e3).toFixed(1) + ' K'; return String(Math.round(v)); };
+    const cdVal = (s, metric, tf) => metric === 'sector' ? s.rel_vs_sector?.[tf] : metric === 'nifty' ? s.rel_vs_nifty50?.[tf] : s.perf?.[tf];
+    const cdIsTyping = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); };
+
+    const CdIcon = ({ d, children, sw = 1.7 }) => (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d ? <path d={d} /> : children}</svg>
+    );
+
+    // Price cell that flashes green / red when the value ticks
+    function CdTick({ v, children, className = '' }) {
+      const prev = React.useRef(v);
+      const [fl, setFl] = useState({ k: 0, dir: '' });
+      useEffect(() => {
+        if (v != null && prev.current != null && v !== prev.current) setFl(f => ({ k: f.k + 1, dir: v > prev.current ? 'cd-fl-up' : 'cd-fl-dn' }));
+        prev.current = v;
+      }, [v]);
+      return <span key={fl.k} className={`${className} ${fl.dir}`} style={{ borderRadius: 2, padding: '1px 2px', margin: '-1px -2px' }}>{children}</span>;
+    }
+
+    function CdRange({ label, lo, hi, v, note }) {
+      const ok = lo != null && hi != null && v != null && hi > lo;
+      const pos = ok ? Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100)) : 50;
+      return (
+        <div className="cd-range">
+          <div className="lab"><span>{label}</span>{note ? <span>{note}</span> : null}</div>
+          <div className="bar">{ok && <i style={{ left: `${pos}%` }} />}</div>
+          <div className="ends"><span>{cdNum(lo)}</span><span>{cdNum(hi)}</span></div>
+        </div>
+      );
+    }
+
+    function ChartDeskSection({ user, light, onTheme }) {
+      const prefKey = `aq_chartdesk_v1_${user?.username || 'default'}`;
+      const [prefs, setPrefs] = useState(() => {
+        const base = { view: 'chart', full: true, dock: true, info: false, rail: true, group: false, sort: 'custom', dir: 'desc', tf: '1D', metric: 'chg', listId: null, sel: {} };
+        try { if (window.innerWidth < 900) base.rail = false; return { ...base, ...(JSON.parse(localStorage.getItem(prefKey) || '{}')) }; } catch (e) { return base; }
+      });
+      const up = (patch) => setPrefs(p => {
+        const n = { ...p, ...(typeof patch === 'function' ? patch(p) : patch) };
+        try { localStorage.setItem(prefKey, JSON.stringify(n)); } catch (e) {}
+        return n;
+      });
+
+      const [payload, setPayload] = useState(null);
+      const [loading, setLoading] = useState(true);
+      const [failed, setFailed] = useState(false);
+      const focus = prefs.full !== false;
+      const setFocus = (v) => up(p => ({ full: typeof v === 'function' ? !!v(p.full !== false) : !!v }));
+      const [peek, setPeek] = useState(null);           // a searched symbol opened without adding it
+      const filterQ = '';
+      const [listMenu, setListMenu] = useState(false);
+      const [newName, setNewName] = useState('');
+      const [addOpen, setAddOpen] = useState(false);   // search palette open
+      const [addQ, setAddQ] = useState('');
+      const [palIdx, setPalIdx] = useState(0);
+      const [flags, setFlags] = useState(() => { try { return JSON.parse(localStorage.getItem(CD_FLAG_KEY) || '{}') || {}; } catch (e) { return {}; } });
+      const [rowMenu, setRowMenu] = useState(null);   // right-click menu for a row: { row, x, y }
+      const setFlag = (sym, color) => setFlags(f => {
+        const n = { ...f }; if (color) n[sym] = color; else delete n[sym];
+        try { localStorage.setItem(CD_FLAG_KEY, JSON.stringify(n)); } catch (e) {}
+        return n;
+      });
+      useEffect(() => {
+        if (!rowMenu) return;
+        const away = (e) => { if (!e.target.closest || !e.target.closest('.cd-rowmenu')) setRowMenu(null); };
+        const esc = (e) => { if (e.key === 'Escape') setRowMenu(null); };
+        document.addEventListener('mousedown', away); document.addEventListener('keydown', esc); window.addEventListener('scroll', away, true);
+        return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); window.removeEventListener('scroll', away, true); };
+      }, [rowMenu]);
+      const [addRes, setAddRes] = useState([]);
+      const [addBusy, setAddBusy] = useState(false);
+      const [alerts, setAlerts] = useState([]);
+      const [fund, setFund] = useState(null);
+      const [note, setNote] = useState('');
+      const [toast, setToast] = useState('');
+      const rowRefs = React.useRef({});
+      const view = prefs.view;
+
+      const say = (m) => { setToast(m); setTimeout(() => setToast(t => (t === m ? '' : t)), 2400); };
+
+      // ---- data: same /watchlists payload the table view uses, refreshed every 5s ----
+      const load = React.useCallback(async () => {
+        try {
+          const res = await api.get('/watchlists');
+          setPayload(res.data); setFailed(false);
+        } catch (e) { setFailed(true); } finally { setLoading(false); }
+      }, []);
+      useEffect(() => {
+        if (view !== 'chart') return;
+        load();
+        const t = setInterval(() => { if (!document.hidden) load(); }, 5000);
+        return () => clearInterval(t);
+      }, [view, load]);
+
+      const lists = payload?.watchlists || [];
+      const tf = prefs.tf;
+
+      // ---- built-in lists: Nifty 50 and Nifty F&O, priced from the same live snapshot the Screener uses ----
+      const lid = String(prefs.listId ?? '');
+      const isBuiltin = lid === 'n50' || lid === 'fo' || lid === 'sectors' || lid.startsWith('sec:');
+      const [uni, setUni] = useState({ n50: [], live: {}, ok: false });
+      const activeFilters = CD_FILTERS.map(f => f[0]).filter(k => prefs.filters && prefs.filters[k]);
+      const needLive = true;   // the live snapshot also feeds the RS rating
+      const rsBySym = useMemo(() => new Map((typeof RS_DATA !== 'undefined' ? RS_DATA : []).map(x => [x.symbol, x])), []);
+      const foSyms = useMemo(() => (typeof RS_DATA !== 'undefined' ? RS_DATA : []).filter(x => x.universe === 'both' || x.is_fo).map(x => x.symbol), []);
+      useEffect(() => {
+        if (!needLive || view !== 'chart') return;
+        let alive = true;
+        const pullIdx = () => { if (document.hidden) return; api.get('/screener/index-stocks?index=NIFTY%2050').then(r => { const st = Array.isArray(r.data?.stocks) ? r.data.stocks.filter(x => x && x.symbol) : []; if (alive && st.length) setUni(u => ({ ...u, n50: st })); }).catch(() => {}); };
+        if (lid === 'n50') pullIdx();
+        const ti = prefs.listId === 'n50' ? setInterval(pullIdx, 30000) : null;
+        // exactly the Screener's symbol set, so both pages share one cached server snapshot
+        const syms = [...new Set([...(typeof RS_DATA !== 'undefined' ? RS_DATA : []).map(x => x.symbol), ...(typeof SECTOR_INDICES_DATA !== 'undefined' ? SECTOR_INDICES_DATA : []).map(x => x.symbol)])];
+        const pull = () => { if (document.hidden) return; api.post('/watchlists/screener-live', { symbols: syms }).then(r => { if (alive && r.data?.data) setUni(u => ({ ...u, live: r.data.data, ok: true, open: r.data.market_open })); }).catch(() => {}); };
+        pull();
+        const t = setInterval(pull, 10000);
+        return () => { alive = false; clearInterval(t); if (ti) clearInterval(ti); };
+      }, [needLive, isBuiltin, prefs.listId, view]);
+      const builtinList = useMemo(() => {
+        if (!isBuiltin) return null;
+        const n = uni.live['NIFTY'] || {};
+        const nPerf = { '1D': n.change_pct, '1M': n.p1m, '3M': n.p3m, '6M': n.p6m, '1Y': n.p12m };
+        const all = (typeof RS_DATA !== 'undefined' ? RS_DATA : []);
+        const rel = (perf) => { const o = {}; Object.keys(perf).forEach(k => { o[k] = (perf[k] != null && nPerf[k] != null) ? +(perf[k] - nPerf[k]).toFixed(2) : null; }); return o; };
+        const row = (x) => {
+          const q = uni.live[x.symbol] || {}, meta = rsBySym.get(x.symbol) || {};
+          const perf = { '1D': q.change_pct ?? x.change_pct, '1M': q.p1m, '3M': q.p3m, '6M': q.p6m, '1Y': q.p12m };
+          return { id: x.symbol, symbol: x.symbol, name: x.name || meta.name || x.symbol, sector: meta.sector || 'Other', exchange: 'NSE', ltp: q.ltp ?? x.ltp ?? null, change: null, change_pct: q.change_pct ?? x.change_pct ?? null, perf, rel_vs_nifty50: rel(perf), nifty50_perf: nPerf, high_52w: q.h52, low_52w: q.l52, sma20: q.e21, ema50: q.e50, sma200: q.e200, rsi: q.rsi };
+        };
+        let stocks, name;
+        if (lid === 'sectors') {
+          // one row per sector: its benchmark where the live feed has it, otherwise the average of its stocks
+          name = 'NSE sectors';
+          const bySec = {}; all.forEach(x => (bySec[x.sector] = bySec[x.sector] || []).push(x));
+          const bm = (typeof SECTOR_BENCHMARK_MAP !== 'undefined' ? SECTOR_BENCHMARK_MAP : {});
+          stocks = Object.keys(bySec).map(sec => {
+            const b = bm[sec] || {}, q = (b.symbol && uni.live[b.symbol]) || {};
+            const avg = (k) => { const v = bySec[sec].map(x => (uni.live[x.symbol] || {})[k]).filter(y => y != null); return v.length ? +(v.reduce((p, c) => p + c, 0) / v.length).toFixed(2) : null; };
+            const pick2 = (k) => (q.ltp ? q[k] : null) ?? avg(k);
+            const perf = { '1D': pick2('change_pct'), '1M': pick2('p1m'), '3M': pick2('p3m'), '6M': pick2('p6m'), '1Y': pick2('p12m') };
+            return { id: 'sec:' + sec, symbol: b.symbol || sec, label: sec, name: b.name || sec, sector: sec, isSector: true, count: bySec[sec].length, exchange: 'NSE', ltp: q.ltp ?? null, change: null, change_pct: perf['1D'], perf, rel_vs_nifty50: rel(perf), nifty50_perf: nPerf, high_52w: q.h52, low_52w: q.l52, sma20: q.e21, ema50: q.e50, sma200: q.e200, rsi: q.rsi };
+          }).sort((a, b2) => (b2.perf['1D'] ?? -1e9) - (a.perf['1D'] ?? -1e9));
+        } else if (lid.startsWith('sec:')) {
+          name = lid.slice(4);
+          stocks = all.filter(x => x.sector === name).map(row);
+        } else {
+          name = lid === 'n50' ? 'Nifty 50' : 'Nifty F&O';
+          stocks = (lid === 'n50' ? uni.n50 : foSyms.map(sym => ({ symbol: sym }))).map(row);
+        }
+        const groups = {}; stocks.forEach(x => (groups[x.sector] = groups[x.sector] || []).push(x));
+        const pbt = {}; CD_TFS.forEach(t => { const v = stocks.map(x => x.perf[t]).filter(y => y != null); pbt[t] = { advances: v.filter(y => y > 0).length, declines: v.filter(y => y < 0).length }; });
+        return { id: prefs.listId, builtin: true, name, isSectors: lid === 'sectors', parent: lid.startsWith('sec:') ? 'sectors' : null, stock_count: stocks.length, stocks, sectors: Object.keys(groups).sort().map(k => ({ sector: k, stocks: groups[k] })), performance_by_tf: pbt, nPerf };
+      }, [isBuiltin, prefs.listId, uni, foSyms, rsBySym]);
+
+      // True RS rating: percentile rank (1-99) of a blended 3M / 6M / 1Y return across the whole live universe
+      const rsMap = useMemo(() => {
+        const rows = [];
+        (typeof RS_DATA !== 'undefined' ? RS_DATA : []).forEach(x => {
+          const q = uni.live[x.symbol];
+          if (q && q.p3m != null && q.p6m != null && q.p12m != null) rows.push([x.symbol, 0.4 * q.p3m + 0.3 * q.p6m + 0.3 * q.p12m]);
+        });
+        const m = new Map();
+        if (rows.length < 20) return m;
+        rows.sort((a, b) => a[1] - b[1]);
+        rows.forEach(([sym], i) => m.set(sym, Math.max(1, Math.min(99, Math.round((i / (rows.length - 1)) * 98) + 1))));
+        return m;
+      }, [uni.live]);
+
+      const needsOnboarding = !isBuiltin && !loading && !failed && (Boolean(payload?.needs_onboarding) || lists.length === 0);
+      const list = builtinList || lists.find(w => w.id === prefs.listId) || lists[0] || null;
+      const ownList = list && list.builtin ? (lists.find(w => w.id === prefs.target) || lists[0] || null) : list;   // where "add" goes while browsing a built-in list
+      const bench = payload?.benchmarks;
+
+      // rows in display order (drives both the rail and ↑/↓ walking)
+      const { groups, flat } = useMemo(() => {
+        if (!list) return { groups: [], flat: [] };
+        const q = filterQ.trim().toUpperCase();
+        let rows = (list.stocks || []).filter(s => !q || s.symbol.includes(q) || (s.name || '').toUpperCase().includes(q));
+        if (activeFilters.length) rows = rows.filter(s => { const lq = uni.live[s.symbol] || {}; return activeFilters.every(k => cdPass(k, s, lq)); });
+        const key = { val: s => (prefs.metric === 'rs' ? rsMap.get(s.symbol) : cdVal(s, prefs.metric, tf)), ltp: s => (s.isSector ? s.count : s.ltp), sym: s => (s.label || s.symbol) }[prefs.sort];
+        if (key) {
+          const m = prefs.dir === 'asc' ? 1 : -1;
+          rows = [...rows].sort((a, b) => { const x = key(a), y = key(b); if (typeof x === 'string') return x.localeCompare(y) * m; return ((x ?? -1e9) - (y ?? -1e9)) * m; });
+        }
+        if (!prefs.group || list.isSectors) return { groups: [{ id: '_all', rows }], flat: rows };
+        const g = [];
+        (list.sectors || []).forEach(sec => { const r = rows.filter(s => s.sector === sec.sector); if (r.length) g.push({ id: sec.sector, sec, rows: r }); });
+        return { groups: g, flat: g.flatMap(x => x.rows) };
+      }, [list, filterQ, prefs.sort, prefs.dir, prefs.group, prefs.metric, tf, activeFilters.join(','), activeFilters.length ? uni.live : null, prefs.metric === 'rs' ? rsMap : null]);
+
+      const selSym = list ? prefs.sel?.[list.id] : null;
+      const selRow = list ? ((list.stocks || []).find(s => s.symbol === selSym) || flat[0] || (list.stocks || [])[0] || null) : null;
+      const cur = peek || selRow;
+      const inList = !peek && !!selRow;
+      const curSym = cur?.symbol || null;
+
+      const pick = (sym) => { if (!list) return; setPeek(null); up(p => ({ sel: { ...(p.sel || {}), [list.id]: sym } })); };
+
+      // keep the chart's stock prop stable per symbol so live ticks never rebuild the chart
+      const chartStock = useMemo(() => cur ? ({ symbol: cur.symbol, name: cur.name, sector: cur.sector, ltp: cur.ltp, isSectorIndex: !!cur.isSector }) : null, [curSym]);
+
+      // ---- keyboard: ↑/↓ walk, F focus, I info, B data dock, W watchlist rail ----
+      const kb = React.useRef({});
+      kb.current = { flat, curSym, focus, view, pick, setFocus, addOpen, quickAdd: () => { if (cur && !cur.isSector && ownList && !(ownList.stocks || []).some(x => x.symbol === cur.symbol)) addStock(cur); } };
+      useEffect(() => {
+        const onKey = (e) => {
+          const s = kb.current;
+          if (s.view !== 'chart') return;
+          if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setAddQ(''); setPalIdx(0); setAddOpen(true); return; }
+          if (e.metaKey || e.ctrlKey || e.altKey || cdIsTyping(e) || s.addOpen) return;
+          if (e.key === 'Escape' && s.focus) { s.setFocus(false); return; }
+          if (e.key === '+' || e.key === '=') { e.preventDefault(); s.quickAdd(); return; }
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!s.flat.length) return;
+            e.preventDefault();
+            const i = s.flat.findIndex(r => r.symbol === s.curSym);
+            const n = s.flat[Math.max(0, Math.min(s.flat.length - 1, (i < 0 ? 0 : i + (e.key === 'ArrowDown' ? 1 : -1))))];
+            if (n) s.pick(n.symbol);
+            return;
+          }
+          // just start typing: any letter or digit opens the search palette with that character
+          if (!s.addOpen && e.key.length === 1 && /[a-z0-9]/i.test(e.key)) { e.preventDefault(); setAddQ(e.key.toUpperCase()); setPalIdx(0); setAddOpen(true); }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, []);
+      useEffect(() => { const el = rowRefs.current[curSym]; if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }, [curSym]);
+
+      // warm the next symbol's candles so walking the list feels instant
+      useEffect(() => {
+        if (!curSym || !flat.length) return;
+        const i = flat.findIndex(r => r.symbol === curSym);
+        const nx = flat[i + 1];
+        if (!nx) return;
+        const t = setTimeout(() => { api.get(`/watchlists/history?symbol=${encodeURIComponent(nx.symbol)}&exchange=NSE&period=D`).catch(() => {}); }, 900);
+        return () => clearTimeout(t);
+      }, [curSym, flat.length]);
+
+      // ---- alerts (read-only here; they are created and removed on the chart itself) ----
+      useEffect(() => {
+        let alive = true;
+        const pull = () => api.get('/watchlists/alerts').then(r => { if (alive) setAlerts((r.data?.alerts || []).filter(a => (a.status || 'ACTIVE') === 'ACTIVE')); }).catch(() => {});
+        pull();
+        window.addEventListener('aq:alerts-changed', pull);
+        return () => { alive = false; window.removeEventListener('aq:alerts-changed', pull); };
+      }, []);
+      const alertSyms = useMemo(() => new Set(alerts.map(a => a.symbol)), [alerts]);
+      const curAlerts = alerts.filter(a => a.symbol === curSym);
+
+      // ---- quarterly results (reported figures only; hidden when the source has none) ----
+      useEffect(() => {
+        if (!curSym || !prefs.dock || (cur && cur.isSector)) return;
+        if (CD_FUND_CACHE.has(curSym)) { setFund(CD_FUND_CACHE.get(curSym)); return; }
+        setFund(null);
+        let alive = true;
+        const t = setTimeout(() => {
+          api.get(`/screener/company-terminal?symbol=${encodeURIComponent(curSym)}&timeframe=1d&exchange=NSE`)
+            .then(r => { const q = Array.isArray(r.data?.quarters) ? r.data.quarters.filter(x => x && (x.eps != null || x.sales_cr != null)) : []; const v = { sym: curSym, quarters: q }; CD_FUND_CACHE.set(curSym, v); if (alive) setFund(v); })
+            .catch(() => { if (alive) setFund({ sym: curSym, quarters: [], error: true }); });
+        }, 350);
+        return () => { alive = false; clearTimeout(t); };
+      }, [curSym, prefs.dock]);
+
+      // ---- per-symbol notes, kept in this browser ----
+      const noteKey = curSym ? `aq_cd_note_${user?.username || 'default'}_${curSym}` : null;
+      useEffect(() => { if (!noteKey) return; try { setNote(localStorage.getItem(noteKey) || ''); } catch (e) { setNote(''); } }, [noteKey]);
+      const saveNote = (v) => { setNote(v); try { if (v) localStorage.setItem(noteKey, v); else localStorage.removeItem(noteKey); } catch (e) {} };
+
+      // ---- add / remove / lists ----
+      useEffect(() => {
+        if (!addOpen) return;
+        let off = false;
+        setAddBusy(true);
+        const t = setTimeout(async () => {
+          try { const r = await api.get(`/watchlists/search?q=${encodeURIComponent(addQ)}&exchange=ALL`); if (!off) setAddRes(r.data?.results || []); }
+          catch (e) { if (!off) setAddRes([]); } finally { if (!off) setAddBusy(false); }
+        }, 180);
+        return () => { off = true; clearTimeout(t); };
+      }, [addOpen, addQ]);
+      const addStock = async (item) => {
+        if (!ownList) { say('Create a watchlist first, then add stocks to it.'); return; }
+        try {
+          const r = await api.post(`/watchlists/${ownList.id}/stocks`, { symbol: item.symbol, exchange: item.exchange || 'NSE', company_name: item.name, sector: item.sector || 'Equities' });
+          if (r.data?.data) setPayload(r.data.data);
+          setAddOpen(false);
+          if (!list.builtin) { setPeek(null); up(p => ({ sel: { ...(p.sel || {}), [list.id]: item.symbol } })); }
+          say(`Added ${item.symbol} to ${ownList.name}`);
+        } catch (e) { say(e.response?.data?.detail || `Could not add ${item.symbol}`); }
+      };
+      const removeStock = async (row) => {
+        if (!list || list.builtin) return;
+        try { const r = await api.delete(`/watchlists/${list.id}/stocks/${row.id}`); if (r.data?.data) setPayload(r.data.data); else load(); say(`Removed ${row.symbol}`); }
+        catch (e) { say(e.response?.data?.detail || 'Could not remove'); }
+      };
+      const createList = async (e) => {
+        e.preventDefault();
+        const nm = newName.trim(); if (!nm) return;
+        try { const r = await api.post('/watchlists', { name: nm }); if (r.data?.data) setPayload(r.data.data); if (r.data?.watchlist_id) up({ listId: r.data.watchlist_id }); setNewName(''); setListMenu(false); say(`Created "${nm}"`); }
+        catch (err) { say(err.response?.data?.detail || 'Could not create list'); }
+      };
+      useEffect(() => {
+        if (!listMenu) return;
+        const away = (e) => { if (!e.target.closest || (!e.target.closest('.cd-pop') && !e.target.closest('[data-cd-pop]'))) { setListMenu(false); } };
+        document.addEventListener('mousedown', away);
+        return () => document.removeEventListener('mousedown', away);
+      }, [listMenu]);
+      const palRows = useMemo(() => {
+        if (!addOpen) return [];
+        const q = addQ.trim().toUpperCase();
+        const mine = (list?.stocks || []).filter(x => !q || x.symbol.startsWith(q) || (x.name || '').toUpperCase().split(/\s+/).some(w => w.startsWith(q))).map(x => ({ ...x, mine: true }));
+        const seen = new Set(mine.map(x => x.symbol));
+        const own = new Map((list?.stocks || []).map(x => [x.symbol, x]));
+        const rest = q ? addRes.filter(x => !seen.has(x.symbol)).map(x => own.has(x.symbol) ? { ...own.get(x.symbol), mine: true } : x) : [];
+        return [...mine, ...rest].sort((a, b) => (b.symbol === q) - (a.symbol === q) || (b.symbol.startsWith(q) - a.symbol.startsWith(q))).slice(0, 8);
+      }, [addOpen, addQ, addRes, list]);
+      const palOpen = (r) => { if (!r) return; if (r.mine) pick(r.symbol); else setPeek(r); setAddOpen(false); };
+      const palKey = (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); setAddOpen(false); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); setPalIdx(i => Math.min(palRows.length - 1, i + 1)); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setPalIdx(i => Math.max(0, i - 1)); }
+        else if (e.key === 'Enter') { e.preventDefault(); palOpen(palRows[palIdx] || palRows[0]); }
+        else if (e.key === 'Tab') { e.preventDefault(); const r = palRows[palIdx] || palRows[0]; if (r && !r.mine) addStock(r); }
+      };
+      const sortBy = (k) => up(p => p.sort === k ? (p.dir === 'desc' ? { dir: 'asc' } : { sort: 'custom', dir: 'desc' }) : { sort: k, dir: k === 'sym' ? 'asc' : 'desc' });
+      const arrow = (k) => prefs.sort === k ? (prefs.dir === 'desc' ? ' ↓' : ' ↑') : '';
+
+      const rootCls = `cd-root ${light ? 'cd-light' : ''} ${focus ? 'cd-full' : ''}`;
+      const ThemeBtn = onTheme ? (
+        <button type="button" className="cd-b sq" onClick={() => onTheme(!light)} title={light ? 'Switch to dark' : 'Switch to light'} aria-label="Toggle theme">
+          <CdIcon>{light ? <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /> : <React.Fragment><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" /></React.Fragment>}</CdIcon>
+        </button>
+      ) : null;
+      const FullBtn = (
+        <button type="button" className="cd-b" onClick={() => setFocus(!focus)} title={focus ? 'Show the AlphaQuant menu (Esc)' : 'Use the whole screen'}>
+          <CdIcon d={focus ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />{focus ? 'Exit full screen' : 'Full screen'}
+        </button>
+      );
+
+      // ---- table view / first-run: the original watchlist page, unchanged ----
+      if (view === 'table' || needsOnboarding) {
+        return (
+          <div className={rootCls}>
+            <div className="cd-top">
+              <div className="cd-sym"><b>Watchlist</b><span>{needsOnboarding ? 'Create your first list to open the chart' : 'Table view'}</span></div>
+              <span style={{ flex: 1 }} />
+              {!needsOnboarding && <button type="button" className="cd-b solid" onClick={() => up({ view: 'chart' })}>Back to chart</button>}
+              {ThemeBtn}{FullBtn}
+            </div>
+            <div className="cd-table"><WatchlistSection user={user} /></div>
+          </div>
+        );
+      }
+
+      const perf = cur?.perf || {};
+      const off52 = cur?.high_52w && cur?.ltp ? ((cur.ltp / cur.high_52w) - 1) * 100 : null;
+      const lp = list?.performance_by_tf?.[tf];
+      const maRow = (label, ma) => { const d = (ma && cur?.ltp) ? ((cur.ltp / ma) - 1) * 100 : null; return <div className="cd-kv"><span>{label}</span><span>{cdNum(ma)} <span className={cdTone(d)} style={{ marginLeft: 6 }}>{cdPct(d, 1)}</span></span></div>; };
+      const trend = (() => {
+        if (!cur?.ltp) return null;
+        const a = [['20', cur.sma20], ['50', cur.ema50], ['200', cur.sma200]].filter(x => x[1]);
+        if (!a.length) return null;
+        const above = a.filter(x => cur.ltp >= x[1]).map(x => x[0]);
+        if (above.length === a.length) return { t: `Above ${a.map(x => x[0]).join(' · ')} DMA`, c: 'cd-up' };
+        if (!above.length) return { t: `Below ${a.map(x => x[0]).join(' · ')} DMA`, c: 'cd-dn' };
+        return { t: `Above ${above.join(' · ')} DMA only`, c: '' };
+      })();
+      const tint = (v) => (v == null || isNaN(v) || Math.abs(v) < 0.005) ? '' : (v > 0 ? 'u' : 'd');
+      const qs = fund && fund.sym === curSym ? fund.quarters : null;
+      const metricLabel = { chg: '%', nifty: 'vs N50', sector: 'vs Sec', rs: 'RS' }[prefs.metric] || '%';
+      const fmtVal = (v) => prefs.metric === 'rs' ? (v != null ? String(v) : '--') : prefs.metric === 'chg' ? cdPct(v) : cdPts(v);
+      const curRs = cur ? rsMap.get(cur.symbol) : null;
+
+      return (
+        <div className={rootCls}>
+          {/* ---------- one slim bar: symbol left, price right, view controls ---------- */}
+          <div className="cd-top">
+            {cur ? (
+              <div className="cd-sym">
+                <b>{cur.label || cur.symbol}</b>
+                <span>{cur.name}{cur.sector ? ` · ${cur.sector}` : ''}</span>
+              </div>
+            ) : <div className="cd-sym"><b>{list?.name || 'Watchlist'}</b></div>}
+            {peek && <span className="cd-tag" style={{ color: 'var(--cd-warn)' }}>Not in {list?.name}</span>}
+            {cur && cur.isSector && <button type="button" className="cd-b solid" onClick={() => { setPeek(null); up({ listId: cur.id }); }}>View {cur.count} stocks</button>}
+            {cur && !cur.isSector && ownList && (peek || list?.builtin) && !(ownList.stocks || []).some(x => x.symbol === cur.symbol) && <button type="button" className="cd-b add" title={`Add to ${ownList.name}`} aria-label={`Add ${cur.symbol} to ${ownList.name}`} onClick={() => addStock(cur)}>+ Add</button>}
+            {cur && (
+              <div className="cd-px">
+                <CdTick v={cur.ltp} className="ltp">₹{cdNum(cur.ltp)}</CdTick>
+                <span className={`chg ${cdTone(cur.change_pct)}`}>{cur.change != null ? `${cur.change > 0 ? '+' : ''}${cdNum(cur.change)} ` : ''}({cdPct(cur.change_pct)})</span>
+              </div>
+            )}
+            {off52 != null && <span className="cd-tag" title="Distance from the 52-week high"><span className={off52 > -5 ? 'cd-up' : ''}>{cdPct(off52, 1)}</span> from high</span>}
+            <span className="cd-vsep" style={!cur ? { marginLeft: 'auto' } : null} />
+            <button type="button" className="cd-b" onClick={() => up({ view: 'table' })} title="Sector comparison table and list management">Table</button>
+            <button type="button" className={`cd-b ${prefs.dock ? 'on' : ''}`} onClick={() => up({ dock: !prefs.dock })} title="Quarterly results strip">Results</button>
+            <button type="button" className={`cd-b ${prefs.info ? 'on' : ''}`} onClick={() => up({ info: !prefs.info })} title="Levels, relative strength, alerts, notes">Info</button>
+            <button type="button" className={`cd-b ${prefs.rail ? 'on' : ''}`} onClick={() => up({ rail: !prefs.rail })} title="Watchlist">List</button>
+            <span className="cd-vsep" />
+            {ThemeBtn}{FullBtn}
+          </div>
+
+          <div className="cd-body">
+            <div className="cd-main">
+              <div className="cd-chart">
+                {chartStock ? (
+                  <RsChart stock={chartStock} isFullscreen={false} onToggleFullscreen={() => setFocus(f => !f)} initialBars={260} intraday desk />
+                ) : (
+                  <div className="cd-empty">
+                    {loading ? <span>Loading your watchlist…</span> : failed ? <React.Fragment><b>Could not load your watchlist</b><span>Check the connection and try again.</span><button type="button" className="cd-b solid" onClick={load}>Retry</button></React.Fragment>
+                      : <React.Fragment><b>{list?.name} is empty</b><span>Add a stock to start charting it here.</span><button type="button" className="cd-b solid" onClick={() => { setAddQ(''); setPalIdx(0); setAddOpen(true); }}>+ Add stock</button></React.Fragment>}
+                  </div>
+                )}
+              </div>
+
+              {/* ---------- quarterly results strip ---------- */}
+              {prefs.dock && cur && !cur.isSector && (
+                <div className="cd-stats" style={{ gridTemplateColumns: `74px repeat(${qs && qs.length ? qs.length : 1}, minmax(70px, 1fr))` }}>
+                  {qs == null ? <div className="msg">Loading reported results…</div>
+                    : qs.length === 0 ? <div className="msg">No reported quarterly figures for {cur.symbol} from the data source.</div>
+                    : (
+                      <React.Fragment>
+                        <span className="l" style={{ fontWeight: 400 }}>YoY</span>{qs.map(q => <span key={q.label} className="h">{q.label}</span>)}
+                        <span className="l">EPS ₹</span>
+                        {qs.map(q => <span key={q.label} className={`c ${tint(q.eps_yoy)}`}><span>{q.eps != null ? cdNum(q.eps) : '--'}</span>{q.eps_yoy != null && <small className={cdTone(q.eps_yoy)}>{cdPct(q.eps_yoy, 0)}</small>}</span>)}
+                        <span className="l">Sales Cr</span>
+                        {qs.map(q => <span key={q.label} className={`c ${tint(q.sales_yoy)}`}><span>{q.sales_cr != null ? cdNum(q.sales_cr, 0) : '--'}</span>{q.sales_yoy != null && <small className={cdTone(q.sales_yoy)}>{cdPct(q.sales_yoy, 0)}</small>}</span>)}
+                      </React.Fragment>
+                    )}
+                </div>
+              )}
+
+              {/* ---------- status line ---------- */}
+              <div className="cd-foot">
+                {inList && ['1W', '1M', '3M', '6M', '1Y'].map(t => <span key={t}>{t} <b className={cdTone(perf[t])}>{cdPct(perf[t], 1)}</b></span>)}
+                {inList && <span>vs Nifty 50 <b className={cdTone(cur.rel_vs_nifty50?.[tf])}>{cdPts(cur.rel_vs_nifty50?.[tf])}</b></span>}
+                {inList && cur.rel_vs_sector && <span>vs {cur.sector_index_name || 'sector'} <b className={cdTone(cur.rel_vs_sector?.[tf])}>{cdPts(cur.rel_vs_sector?.[tf])}</b></span>}
+                {curRs != null && <span title="RS rating: percentile rank of the blended 3M, 6M and 1Y return across the Nifty 500 universe">RS <b className={curRs >= 80 ? 'cd-up' : curRs <= 30 ? 'cd-dn' : ''}>{curRs}</b></span>}
+                {cur?.rsi != null && <span>RSI <b>{cdNum(cur.rsi, 1)}</b></span>}
+                {trend && <span><b className={trend.c}>{trend.t}</b></span>}
+                <span className="sp" />
+                {cur?.volume != null && <span>Vol <b>{cdVol(cur.volume)}</b></span>}
+                <span title={payload?.last_updated || ''}><span className={`cd-live ${(list?.builtin ? uni.open : payload?.market_open) ? '' : 'off'}`} style={{ marginRight: 5 }} />{(list?.builtin ? uni.open : payload?.market_open) ? `Live · ${list?.builtin ? '10s' : '5s'}` : 'Market closed'}</span>
+              </div>
+            </div>
+
+            {/* ---------- info panel ---------- */}
+            {prefs.info && cur && (
+              <aside className="cd-info" aria-label={`${cur.symbol} details`}>
+                <div className="cd-info-b">
+                  <div className="cd-sec">
+                    <div className="cd-sec-h"><span>Range</span></div>
+                    {inList && cur.day_low != null && <CdRange label="Today" lo={cur.day_low} hi={cur.day_high} v={cur.ltp} note={cur.day_open != null ? `Open ${cdNum(cur.day_open)} · Prev ${cdNum(cur.prev_close)}` : null} />}
+                    <CdRange label="52 weeks" lo={cur.low_52w} hi={cur.high_52w} v={cur.ltp} note={off52 != null ? `${cdPct(off52, 1)} from high` : null} />
+                  </div>
+                  {inList && (
+                    <div className="cd-sec">
+                      <div className="cd-sec-h"><span>Trend</span>{cur.rsi != null && <em>RSI {cdNum(cur.rsi, 1)}</em>}</div>
+                      {maRow('20-day average', cur.sma20)}
+                      {maRow('50-day average', cur.ema50)}
+                      {maRow('200-day average', cur.sma200)}
+                    </div>
+                  )}
+                  {inList && (
+                    <div className="cd-sec">
+                      <div className="cd-sec-h"><span>Relative strength{curRs != null ? ` · RS ${curRs}` : ''}</span><em>{cur.sector_index_name || 'Sector'} · Nifty 50</em></div>
+                      <div className="cd-rs">
+                        <span />{CD_TFS.map(t => <span key={t} className="rh">{t}</span>)}
+                        <span className="rl">Stock %</span>{CD_TFS.map(t => <span key={t} className={cdTone(perf[t])}>{perf[t] != null ? Number(perf[t]).toFixed(1) : '--'}</span>)}
+                        <span className="rl">vs Sec</span>{CD_TFS.map(t => <span key={t} className={tint(cur.rel_vs_sector?.[t])}>{cur.rel_vs_sector?.[t] != null ? Number(cur.rel_vs_sector[t]).toFixed(1) : '--'}</span>)}
+                        <span className="rl">vs N50</span>{CD_TFS.map(t => <span key={t} className={tint(cur.rel_vs_nifty50?.[t])}>{cur.rel_vs_nifty50?.[t] != null ? Number(cur.rel_vs_nifty50[t]).toFixed(1) : '--'}</span>)}
+                      </div>
+                    </div>
+                  )}
+                  <div className="cd-sec">
+                    <div className="cd-sec-h"><span>Price alerts</span><em>{curAlerts.length || 'None'}</em></div>
+                    {curAlerts.map(a => {
+                      const dist = cur.ltp ? ((a.price / cur.ltp) - 1) * 100 : null;
+                      return <div key={a.id} className="cd-al"><span>{a.cond === 'crossing_up' ? 'Up through' : a.cond === 'crossing_down' ? 'Down through' : 'Crossing'} <b>₹{cdNum(a.price)}</b>{a.note ? ` · ${a.note}` : ''}</span><span style={{ flex: 'none' }}>{cdPct(dist, 1)}</span></div>;
+                    })}
+                    <div className="cd-hint">Hover the price scale and press + to add an alert.</div>
+                  </div>
+                  <div className="cd-sec">
+                    <div className="cd-sec-h"><span>Notes</span><em>This browser only</em></div>
+                    <textarea className="cd-ta" value={note} onChange={e => saveNote(e.target.value)} placeholder="Setup, entry, stop, what would change your mind." />
+                  </div>
+                </div>
+              </aside>
+            )}
+
+            {/* ---------- watchlist rail ---------- */}
+            {prefs.rail && (
+              <aside className="cd-rail" aria-label="Watchlist">
+                <div className="cd-rail-h">
+                  {list?.parent && <button type="button" className="cd-b sq" title="All sectors" aria-label="Back to all sectors" onClick={() => { setPeek(null); up({ listId: 'sectors' }); }}><CdIcon d="M14.5 6l-6 6 6 6" sw={2} /></button>}
+                  <button type="button" data-cd-pop="1" className="cd-listbtn" onClick={() => { setListMenu(!listMenu); setAddOpen(false); }} aria-expanded={listMenu}>
+                    <span>{list?.name || 'Watchlist'}</span><small>({list?.stock_count ?? 0})</small>
+                    <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" style={{ flex: 'none', opacity: .6 }}><path d="M2 3.5l3 3 3-3" /></svg>
+                  </button>
+                  <span style={{ flex: 1 }} />
+                  <button type="button" className={`cd-b ${prefs.showFilters ? 'on' : ''}`} style={{ padding: '0 5px' }} onClick={() => up({ showFilters: !prefs.showFilters })} title="Quick filters" aria-label="Quick filters" aria-expanded={!!prefs.showFilters}>
+                    <CdIcon d="M4 6h16M7 12h10M10 18h4" />{activeFilters.length > 0 && <span className="cnt">{activeFilters.length}</span>}
+                  </button>
+                  <button type="button" data-cd-pop="1" className={`cd-b sq ${addOpen ? 'on' : ''}`} onClick={() => { setAddQ(''); setPalIdx(0); setAddOpen(true); setListMenu(false); }} title="Search or add a stock (just start typing)" aria-label="Add a stock"><CdIcon d="M12 5v14M5 12h14" sw={2} /></button>
+                </div>
+
+                {listMenu && (
+                  <div className="cd-pop" style={{ left: 4, top: 30, width: 226 }}>
+                    {lists.map(w => (
+                      <button key={w.id} type="button" className="it" onClick={() => { setPeek(null); up({ listId: w.id }); setListMenu(false); }}>
+                        <span style={{ fontWeight: w.id === list?.id ? 600 : 400 }}>{w.name}</span>
+                        <small className={cdTone(w.avg_change_pct)}>{w.stock_count} · {cdPct(w.avg_change_pct)}</small>
+                      </button>
+                    ))}
+                    <div className="div" />
+                    <div className="cap">Indices</div>
+                    {[['n50', 'Nifty 50', uni.n50.length || 50], ['fo', 'Nifty F&O', foSyms.length], ['sectors', 'NSE sectors', new Set((typeof RS_DATA !== 'undefined' ? RS_DATA : []).map(x => x.sector)).size]].map(([id, nm, ct]) => (
+                      <button key={id} type="button" className="it" onClick={() => { setPeek(null); up({ listId: id }); setListMenu(false); }}>
+                        <span style={{ fontWeight: (id === list?.id || (id === 'sectors' && list?.parent)) ? 600 : 400 }}>{nm}</span><small>{ct}</small>
+                      </button>
+                    ))}
+                    <div className="div" />
+                    <form onSubmit={createList}><input value={newName} onChange={e => setNewName(e.target.value)} placeholder="+ New list, then Enter" maxLength={80} aria-label="New list name" /></form>
+                    <div className="div" />
+                    {lists.length > 1 && <div className="cap">Add stocks to</div>}
+                    {lists.length > 1 && lists.map(w => (
+                      <button key={`t${w.id}`} type="button" className="it" onClick={() => up({ target: w.id })}><span>{w.name}</span><small>{(lists.find(x => x.id === prefs.target) || lists[0]).id === w.id ? '✓' : ''}</small></button>
+                    ))}
+                    {lists.length > 1 && <div className="div" />}
+                    <div className="cap">Last column</div>
+                    {[['chg', 'Change %'], ['nifty', 'vs Nifty 50'], ['sector', 'vs Sector index'], ['rs', 'RS rating']].map(([k, l]) => (
+                      <button key={k} type="button" className="it" onClick={() => up({ metric: k })}><span>{l}</span><small>{prefs.metric === k ? '✓' : ''}</small></button>
+                    ))}
+                    <div className="div" />
+                    <button type="button" className="it" onClick={() => up({ group: !prefs.group })}><span>Group by sector</span><small>{prefs.group ? '✓' : ''}</small></button>
+                    <button type="button" className="it" onClick={() => { setListMenu(false); up({ view: 'table' }); }}><span>Manage lists</span><small>Table view</small></button>
+                  </div>
+                )}
+                {prefs.showFilters && <div className="cd-fl" role="group" aria-label="Quick filters">
+                  {CD_FILTERS.map(([k, l]) => <button key={k} type="button" className={prefs.filters && prefs.filters[k] ? 'on' : ''} aria-pressed={!!(prefs.filters && prefs.filters[k])} onClick={() => up(p => ({ filters: { ...(p.filters || {}), [k]: !(p.filters && p.filters[k]) } }))}>{l}</button>)}
+                  {activeFilters.length > 0 && <button type="button" style={{ boxShadow: 'none', padding: '0 4px' }} onClick={() => up({ filters: {} })}>Clear</button>}
+                </div>}
+                <div className="cd-cols">
+                  <button type="button" className={prefs.sort === 'sym' ? 'on' : ''} onClick={() => sortBy('sym')}>Symbol{arrow('sym')}</button>
+                  <button type="button" className={prefs.sort === 'ltp' ? 'on' : ''} onClick={() => sortBy('ltp')}>{list?.isSectors ? 'Stocks' : 'Last'}{arrow('ltp')}</button>
+                  <span style={{ display: 'flex', justifyContent: 'flex-end', gap: 3 }} className={prefs.sort === 'val' ? 'on' : ''}>
+                    <select value={tf} onChange={e => up({ tf: e.target.value })} aria-label="Return period" title="Return period">{CD_TFS.map(t => <option key={t} value={t}>{t}</option>)}</select>
+                    <button type="button" onClick={() => sortBy('val')} title="Sort">{metricLabel}{arrow('val')}</button>
+                  </span>
+                </div>
+
+                <div className="cd-list">
+                  {groups.map(g => (
+                    <React.Fragment key={g.id}>
+                      {g.sec && <div className="cd-grp"><span>{g.sec.sector}</span>{g.sec.sector_index_perf ? <span className={cdTone(g.sec.sector_index_perf?.[tf])} title={`${g.sec.index_name} · ${tf}`}>{cdPct(g.sec.sector_index_perf?.[tf])}</span> : <span>{g.rows.length}</span>}</div>}
+                      {g.rows.map(s => {
+                        const v = prefs.metric === 'rs' ? rsMap.get(s.symbol) : cdVal(s, prefs.metric, tf);
+                        return (
+                          <div key={s.id} ref={el => { rowRefs.current[s.symbol] = el; }} className={`cd-row ${inList && s.symbol === curSym ? 'sel' : ''}`} role="button" tabIndex={0} title={s.isSector ? `${s.label} · ${s.name}` : s.name} aria-pressed={inList && s.symbol === curSym} onClick={() => pick(s.symbol)} onKeyDown={e => { if (e.key === 'Enter') pick(s.symbol); }} onContextMenu={e => { e.preventDefault(); setRowMenu({ row: s, x: Math.min(e.clientX, window.innerWidth - 176), y: Math.min(e.clientY, window.innerHeight - 130) }); }}>
+                            <div className="s">{flags[s.symbol] && CD_FLAGS[flags[s.symbol]] && <i className="cd-flag" style={{ background: CD_FLAGS[flags[s.symbol]] }} title={`Flagged ${flags[s.symbol]}`} />}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{s.label || s.symbol}</span>{alertSyms.has(s.symbol) && <i className="cd-dot" title="Has a price alert" />}</div>
+                            <div className="r">{s.isSector ? <span style={{ color: 'var(--cd-tx2)' }}>{s.count}</span> : <CdTick v={s.ltp}>{cdNum(s.ltp)}</CdTick>}</div>
+                            <div className={`r ${prefs.metric === 'rs' ? (v >= 80 ? 'cd-up' : v <= 30 ? 'cd-dn' : '') : cdTone(v)}`}>{fmtVal(v)}</div>
+                            {s.isSector && <button type="button" className="cd-x add" title={`View ${s.count} ${s.label} stocks`} aria-label={`View ${s.label} stocks`} onClick={(e) => { e.stopPropagation(); setPeek(null); up({ listId: s.id }); }}><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 2.5L8 6l-3.5 3.5" /></svg></button>}
+                            {!s.isSector && list?.builtin && ownList && ((ownList.stocks || []).some(x => x.symbol === s.symbol)
+                              ? <span className="cd-x have" title={`Already in ${ownList.name}`}><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 6.3l2.3 2.3 4.7-5" /></svg></span>
+                              : <button type="button" className="cd-x add" title={`Add ${s.symbol} to ${ownList.name}`} aria-label={`Add ${s.symbol} to ${ownList.name}`} onClick={(e) => { e.stopPropagation(); addStock(s); }}><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 2v8M2 6h8" /></svg></button>)}
+                            {!list?.builtin && <button type="button" className="cd-x" title={`Remove ${s.symbol}`} aria-label={`Remove ${s.symbol}`} onClick={(e) => { e.stopPropagation(); removeStock(s); }}><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg></button>}
+                          </div>
+                        );
+                      })}
+                    </React.Fragment>
+                  ))}
+                  {list && !flat.length && <div className="cd-hint" style={{ padding: '10px 9px' }}>{activeFilters.length ? 'No stocks match these filters.' : list.builtin ? 'Loading the list…' : 'No stocks yet. Use + to add one.'}</div>}
+                </div>
+
+                <div className="cd-rail-f">
+                  <span>{activeFilters.length ? `${flat.length} of ${list?.stock_count ?? 0} match` : 'Type to search'}</span>
+                  <span><span className="cd-up">{lp?.advances ?? 0}▲</span> <span className="cd-dn">{lp?.declines ?? 0}▼</span></span>
+                </div>
+              </aside>
+            )}
+          </div>
+          {addOpen && (
+            <div className="cd-veil" onMouseDown={e => { if (e.target === e.currentTarget) setAddOpen(false); }}>
+              <div className="cd-pal" role="dialog" aria-label="Search stocks">
+                <input autoFocus value={addQ} onChange={e => { setAddQ(e.target.value); setPalIdx(0); }} onKeyDown={palKey} placeholder="Type a symbol or company" aria-label="Search stocks" spellCheck={false} />
+                <div className="cd-pal-list">
+                  {palRows.map((r, i) => (
+                    <button key={`${r.exchange || 'NSE'}:${r.symbol}`} type="button" className={`cd-pal-it ${i === palIdx ? 'on' : ''}`} onMouseEnter={() => setPalIdx(i)} onClick={() => palOpen(r)}>
+                      <b>{r.symbol}</b><span className="nm">{r.name}</span><span className="tg">{r.mine ? `In ${list?.name}` : ''}</span>
+                      <span className="r">{cdNum(r.ltp)}</span><span className={`r ${cdTone(r.change_pct)}`}>{cdPct(r.change_pct)}</span>
+                    </button>
+                  ))}
+                  {!palRows.length && <div className="cd-hint" style={{ padding: '14px 18px' }}>{addBusy ? 'Searching…' : 'No matches.'}</div>}
+                </div>
+                <div className="cd-pal-f"><span><span className="cd-key">Enter</span>open chart</span><span><span className="cd-key">Tab</span>add to {ownList?.name || 'a list'}</span><span><span className="cd-key">Esc</span>close</span></div>
+              </div>
+            </div>
+          )}
+          {rowMenu && (() => {
+            const r = rowMenu.row, inOwn = ownList && (ownList.stocks || []).some(x => x.symbol === r.symbol);
+            return (
+              <div className="cd-pop cd-rowmenu" role="menu" style={{ left: rowMenu.x, top: rowMenu.y }} onContextMenu={e => e.preventDefault()}>
+                <div className="cap" style={{ textTransform: 'none', letterSpacing: 0, fontSize: 11, fontWeight: 600, color: 'var(--cd-tx)' }}>{r.symbol} · colour</div>
+                <div className="fl">
+                  {Object.entries(CD_FLAGS).map(([k, c]) => <button key={k} type="button" className={flags[r.symbol] === k ? 'on' : ''} style={{ '--sw': c }} aria-label={`Flag ${k}`} title={k[0].toUpperCase() + k.slice(1)} onClick={() => { setFlag(r.symbol, flags[r.symbol] === k ? null : k); setRowMenu(null); }} />)}
+                  <button type="button" className="none" aria-label="No colour" title="No colour" onClick={() => { setFlag(r.symbol, null); setRowMenu(null); }} />
+                </div>
+                <div className="div" />
+                {r.isSector && <button type="button" className="it" onClick={() => { setPeek(null); up({ listId: r.id }); setRowMenu(null); }}><span>View {r.count} stocks</span></button>}
+                {!r.isSector && list?.builtin && ownList && !inOwn && <button type="button" className="it" onClick={() => { addStock(r); setRowMenu(null); }}><span>Add to {ownList.name}</span></button>}
+                {!list?.builtin && <button type="button" className="it" style={{ color: 'var(--cd-dn)' }} onClick={() => { removeStock(r); setRowMenu(null); }}><span>Remove from {list?.name}</span></button>}
+                <button type="button" className="it" onClick={() => { pick(r.symbol); setRowMenu(null); }}><span>Open chart</span></button>
+              </div>
+            );
+          })()}
+          {toast && <div className="cd-toast" role="status">{toast}</div>}
+        </div>
+      );
+    }
+
     function StockDetailDrawer({ stock, onClose }) {
       const isBull = Number(stock.change_pct || 0) >= 0;
       const [isFullscreen, setIsFullscreen] = useState(false);
@@ -11901,7 +12771,11 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       };
     }
 
-    function RsChart({ stock, isFullscreen, onToggleFullscreen, ipoAthPct = 5 }) {
+    function RsChart({ stock, isFullscreen, onToggleFullscreen, ipoAthPct = 5, initialBars = 0, intraday = false, desk = false }) {
+      const initialBarsRef = React.useRef(initialBars);
+      initialBarsRef.current = initialBars;
+      const intradayRef = React.useRef(intraday);
+      intradayRef.current = intraday;
       const ref = React.useRef(null);
       const wrapRef = React.useRef(null);
       const overlayCanvasRef = React.useRef(null);
@@ -11938,6 +12812,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       const plusHoverRef = React.useRef(false);
       const [alertModalOpen, setAlertModalOpen] = useState(false);
       const [alertForm, setAlertForm] = useState({ price: '', cond: 'crossing_up', tg: true, email: true, note: '' });
+      const [alertErr, setAlertErr] = useState('');
+      const openAlertRef = React.useRef(null);
       const drawEngRef = React.useRef(null);
       const primRef = React.useRef(null);
       const syncTimerRef = React.useRef(null);
@@ -11948,6 +12824,36 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       const [showEma50, setShowEma50] = useState(false);
       const [showEma200, setShowEma200] = useState(false);
       const [showHvMarks, setShowHvMarks] = useState(true);
+      const deskRef = React.useRef(desk);
+      deskRef.current = desk;
+      const [indOpen, setIndOpen] = useState(false);
+      const [selDraw, setSelDraw] = useState(null);
+      const [showMr, setShowMr] = useState(() => { try { return localStorage.getItem('aq_desk_ind_mr') === '1'; } catch (e) { return false; } });
+      const showMrRef = React.useRef(showMr);
+      showMrRef.current = showMr;
+      const mrSeriesRef = React.useRef([]);
+      const [mrLv, setMrLv] = useState(() => { try { const v = JSON.parse(localStorage.getItem('aq_desk_ind_mr_levels') || 'null'); return Array.isArray(v) && v.length === 3 ? v.map(Boolean) : [true, true, true]; } catch (e) { return [true, true, true]; } });
+      const mrLvRef = React.useRef(mrLv);
+      mrLvRef.current = mrLv;
+      useEffect(() => {
+        try { localStorage.setItem('aq_desk_ind_mr', showMr ? '1' : '0'); localStorage.setItem('aq_desk_ind_mr_levels', JSON.stringify(mrLv)); } catch (e) {}
+        (mrSeriesRef.current || []).forEach((sr, k) => { try { sr.applyOptions({ visible: showMr && mrLv[k] }); } catch (e) {} });
+      }, [showMr, mrLv]);
+      const [armDel, setArmDel] = useState(false);
+      const [ctxMenu, setCtxMenu] = useState(null);
+      const [railHidden, setRailHidden] = useState(() => { try { return localStorage.getItem('aq_desk_tools_hidden') === '1'; } catch (e) { return false; } });
+      const setRailHiddenP = (v) => { setRailHidden(v); try { localStorage.setItem('aq_desk_tools_hidden', v ? '1' : '0'); } catch (e) {} if (v && drawEngRef.current) drawEngRef.current.setTool('cursor'); };
+      useEffect(() => {
+        if (!indOpen) return;
+        const away = (e) => { if (!e.target.closest || !e.target.closest('.aq-ind')) setIndOpen(false); };
+        document.addEventListener('mousedown', away);
+        return () => document.removeEventListener('mousedown', away);
+      }, [indOpen]);
+      const applyDeskBg = (chart, isL) => {
+        if (!deskRef.current || !chart) return;
+        const k = isL ? { bg: '#f4f4f2', tx: '#5c5c57', grid: '#eaeae6', bd: '#d6d6d1' } : { bg: '#121211', tx: '#a3a39c', grid: '#1d1d1b', bd: '#2e2e2b' };
+        chart.applyOptions({ layout: { background: { type: 'solid', color: k.bg }, textColor: k.tx }, grid: { vertLines: { color: k.grid }, horzLines: { color: k.grid } }, rightPriceScale: { borderColor: k.bd }, timeScale: { borderColor: k.bd } });
+      };
       const [showIpoPivot, setShowIpoPivot] = useState(true);
       const stockRef = React.useRef(stock);
       const ipoPctRef = React.useRef(ipoAthPct);
@@ -12136,7 +13042,9 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           },
           timeScale: {
             borderColor: isLightInit ? '#cbd5e1' : '#39414d',
-            rightOffset: 4
+            rightOffset: 4,
+            timeVisible: intradayRef.current && (timeframe === '1D' || timeframe === '1W'),
+            secondsVisible: false
           },
           crosshair: { mode: 0 },
         });
@@ -12151,6 +13059,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           wickUpColor: isLightInit ? '#089981' : '#8b95a1',
           wickDownColor: isLightInit ? '#f23645' : '#8b95a1'
         });
+        applyDeskBg(chart, isLightInit);
         // Draw dashed Mean Reversion Level-1 / Level-2 / Level-3 line ONLY when opened from HPS Mean Reversion
         if (stock && stock.levelLine && stock.levelLine.price > 0) {
           candles.createPriceLine({
@@ -12176,6 +13085,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           candles: [], idx: new Map(), drawings: initDrawings, tool: 'cursor',
           draft: null, sel: null, hover: null, drag: null, hidden: false, magnet: true, undo: [],
           th() {
+            if (deskRef.current) return chartThemeRef.current === 'light' ? { bg: '#f4f4f2', line: '#2962ff', ink: '#131722' } : { bg: '#121211', line: '#2962ff', ink: '#e8eaed' };
             return chartThemeRef.current === 'light'
               ? { bg: '#ffffff', line: '#2962ff', ink: '#131722' }
               : { bg: '#161a20', line: '#2962ff', ink: '#e8eaed' };
@@ -12262,12 +13172,30 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
               const active = d === this.sel || d === this.draft, hov = d === this.hover;
               ctx.save();
               ctx.lineWidth = active || hov ? 2 : 1.5;
+              const dk = deskRef.current, ds = d.style || {};
+              if (dk && (d.type === 'trend' || d.type === 'hline')) {
+                ctx.lineCap = 'round';
+                ctx.lineWidth = (ds.width || 2) + (hov && !active ? 0.6 : 0);
+                ctx.setLineDash(ds.dash === 'dash' ? [7, 6] : []);
+              }
               if (d.type === 'trend') {
-                ctx.strokeStyle = th.line;
-                ctx.beginPath(); ctx.moveTo(g[0].x, g[0].y); ctx.lineTo(g[1].x, g[1].y); ctx.stroke();
+                ctx.strokeStyle = (dk && ds.color) || th.line;
+                let ex = g[1].x, ey = g[1].y;
+                if (dk && ds.extR && Math.abs(g[1].x - g[0].x) > 0.5) { const sl = (g[1].y - g[0].y) / (g[1].x - g[0].x); ex = g[1].x > g[0].x ? W : 0; ey = g[1].y + sl * (ex - g[1].x); }
+                ctx.beginPath(); ctx.moveTo(g[0].x, g[0].y); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+                if (dk && active) {
+                  // live readout: price change, percent and bars between the two ends
+                  const dp = d.pts[1].p - d.pts[0].p, bars = Math.abs(Math.round(this.logicalOf(d.pts[1].a) - this.logicalOf(d.pts[0].a)));
+                  const txt = `${dp >= 0 ? '+' : '−'}${fmtP(Math.abs(dp))}  (${dp >= 0 ? '+' : '−'}${Math.abs(dp / d.pts[0].p * 100).toFixed(2)}%)  ·  ${bars} bar${bars === 1 ? '' : 's'}`;
+                  ctx.font = '500 11.5px -apple-system,BlinkMacSystemFont,"Inter",sans-serif';
+                  const tw = ctx.measureText(txt).width + 16;
+                  const bx = Math.max(4, Math.min(W - tw - 4, g[1].x + 12)), by = Math.max(4, Math.min(H - 60, g[1].y - 30));
+                  ctx.fillStyle = th.ink; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, tw, 22, 5) : ctx.rect(bx, by, tw, 22); ctx.fill();
+                  ctx.fillStyle = th.bg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, bx + 8, by + 11.5);
+                }
               } else if (d.type === 'hline') {
-                ctx.strokeStyle = th.line;
-                ctx.beginPath(); ctx.moveTo(0, Math.round(g[0].y) + .5); ctx.lineTo(W, Math.round(g[0].y) + .5); ctx.stroke();
+                ctx.strokeStyle = (dk && ds.color) || th.line;
+                ctx.beginPath(); ctx.moveTo(0, Math.round(g[0].y) + .5); ctx.lineTo(W, Math.round(g[0].y) + .5); ctx.stroke(); ctx.setLineDash([]);
               } else if (d.type === 'channel') {
                 const st = Object.assign({ color: th.line, midColor: th.line, fillColor: th.line, fillOp: 0.12, width: 1.5, dash: 'solid', mid: true, fill: true, extL: false, extR: false }, d.style || {});
                 const p0 = g[0], p1 = g[1], p2 = g[2];
@@ -12346,8 +13274,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                 }
               }
               if (active || hov) this.handlesOf(d, g).forEach(h => {
-                ctx.setLineDash([]); ctx.fillStyle = th.bg; ctx.strokeStyle = (d.style && d.style.color) || th.line; ctx.lineWidth = 1.5;
-                ctx.beginPath(); ctx.arc(h.x, h.y, 4.5, 0, 7); ctx.fill(); ctx.stroke();
+                ctx.setLineDash([]); ctx.fillStyle = th.bg; ctx.strokeStyle = (d.style && d.style.color) || th.line; ctx.lineWidth = deskRef.current ? 2 : 1.5;
+                ctx.beginPath(); ctx.arc(h.x, h.y, deskRef.current ? 5.5 : 4.5, 0, 7); ctx.fill(); ctx.stroke();
               });
               ctx.restore();
             });
@@ -12358,7 +13286,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
               ctx.save();
               const isL = chartThemeRef.current === 'light';
               const col = isL ? '#d97706' : '#f59e0b';
-              ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.globalAlpha = 0.85; ctx.setLineDash([4, 4]);
+              const grab = this.alDrag && this.alDrag.al === al;
+              ctx.strokeStyle = col; ctx.lineWidth = grab ? 1.6 : 1; ctx.globalAlpha = grab ? 1 : 0.85; ctx.setLineDash(grab ? [] : [4, 4]);
               ctx.beginPath(); ctx.moveTo(0, Math.round(y) + .5); ctx.lineTo(W, Math.round(y) + .5); ctx.stroke();
               ctx.setLineDash([]); ctx.globalAlpha = 1;
               const txt = al.note ? `${al.note}  ·  ₹${fmtP(al.price)}` : `Alert  ·  ₹${fmtP(al.price)}`;
@@ -12406,7 +13335,16 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             return null;
           },
           repaint() { if (primRef.current && primRef.current.requestUpdate) primRef.current.requestUpdate(); },
-          syncSel() { setSelChan(this.sel && this.sel.type === 'channel' && !this.hidden ? { ...(this.sel.style || {}) } : null); },
+          syncSel() {
+            setSelChan(this.sel && this.sel.type === 'channel' && !this.hidden ? { ...(this.sel.style || {}) } : null);
+            setSelDraw(deskRef.current && this.sel && this.sel.type !== 'channel' && !this.hidden ? { type: this.sel.type, ...(this.sel.style || {}) } : null);
+          },
+          updateStyle(k, v) {
+            if (!this.sel) return;
+            this.snapshot();
+            this.sel.style = Object.assign({}, this.sel.style || {}, { [k]: v });
+            this.save(); this.repaint();
+          },
           snapshot() { this.undo.push(JSON.stringify(this.drawings)); if (this.undo.length > 80) this.undo.shift(); },
           save() {
             const clean = this.drawings.map(({ type, pts, text, style }) => ({ type, pts, text, style }));
@@ -12481,6 +13419,21 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         const wrapEl = wrapRef.current;
         const relPt = e => { const r = wrapEl.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
         const inPane = ({ x, y }) => x >= 0 && y >= 0 && x < chart.timeScale().width() && y < wrapEl.clientHeight - 28;
+        // Chart desk: grab an alert line and drag it to a new price
+        const alertAt = (y) => (priceAlertsRef.current || []).find(al => { const ay = eng.yOf(al.price); return ay != null && Math.abs(ay - y) <= 6; });
+        const moveAlert = (al, from) => {
+          const ltp = (eng.candles[eng.candles.length - 1] || {}).close;
+          const cond = al.cond === 'crossing' ? 'crossing' : (ltp && al.price >= ltp ? 'crossing_up' : 'crossing_down');
+          api.post('/watchlists/alerts', { symbol: stock.symbol, target_price: al.price, condition: cond, notify_telegram: al.tg !== false, notify_email: al.email !== false, note: al.note || '' })
+            .then(r => { const na = r.data && r.data.alert; if (!na) throw new Error('no alert'); return api.delete(`/watchlists/alerts/${al.id}`).catch(() => {}).then(() => na); })
+            .then(na => {
+              const next = (priceAlertsRef.current || []).map(x => (x === al ? na : x));
+              priceAlertsRef.current = next; setPriceAlerts(next);
+              try { localStorage.setItem(alKey, JSON.stringify(next)); } catch {}
+              eng.repaint(); window.dispatchEvent(new Event('aq:alerts-changed'));
+            })
+            .catch(() => { al.price = from; eng.repaint(); });
+        };
         const askInlineText = (type, pt, x, y) => {
           const inp = document.createElement('input');
           inp.className = 'aq-txtin';
@@ -12492,8 +13445,25 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') close(true); if (ev.key === 'Escape') close(false); });
           inp.addEventListener('blur', () => close(true));
         };
+        const onCtx = e => {
+          if (!deskRef.current || !wrapEl || (e.target.closest && e.target.closest('.aq-ctx'))) return;
+          const m = relPt(e); if (!inPane(m) || eng.tool !== 'cursor') return;
+          const h = eng.hit(m.x, m.y);
+          if (!h) {
+            const apx = candles.coordinateToPrice(m.y);
+            if (!(apx > 0)) { setCtxMenu(null); return; }
+            e.preventDefault(); e.stopPropagation();
+            eng.sel = null; eng.syncSel(); eng.repaint();
+            setCtxMenu({ x: Math.max(6, Math.min(m.x + 4, wrapEl.clientWidth - 182)), y: Math.max(6, Math.min(m.y + 4, wrapEl.clientHeight - 44)), price: Math.round(apx * 20) / 20 });
+            return;
+          }
+          e.preventDefault(); e.stopPropagation();
+          eng.sel = h.d; eng.syncSel(); eng.repaint();
+          setCtxMenu({ x: Math.max(6, Math.min(m.x + 4, wrapEl.clientWidth - 182)), y: Math.max(6, Math.min(m.y + 4, wrapEl.clientHeight - (h.d.type === 'channel' ? 250 : 170))) });
+        };
         const onDown = e => {
-          if (!wrapEl || e.button !== 0 || e.target.classList.contains('aq-txtin') || (e.target.closest && e.target.closest('.aq-flt, .aq-modal-bg, .aq-rail, .aq-plus-btn'))) return;
+          if (deskRef.current && !(e.target.closest && e.target.closest('.aq-ctx'))) setCtxMenu(null);
+          if (!wrapEl || e.button !== 0 || e.target.classList.contains('aq-txtin') || (e.target.closest && e.target.closest('.aq-flt, .aq-ctx, .aq-modal-bg, .aq-rail, .aq-plus-btn'))) return;
           const m = relPt(e); if (!inPane(m)) return;
           if (eng.tool !== 'cursor') {
             e.stopPropagation(); e.preventDefault();
@@ -12515,6 +13485,16 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             return;
           }
           const h = eng.hit(m.x, m.y);
+          if (!h && deskRef.current) {
+            const al = alertAt(m.y);
+            if (al) {
+              e.stopPropagation(); e.preventDefault();
+              eng.alDrag = { al, from: al.price, moved: false };
+              chart.applyOptions({ handleScroll: false, handleScale: false });
+              wrapEl.style.cursor = 'ns-resize';
+              return;
+            }
+          }
           if (h) {
             e.stopPropagation(); e.preventDefault();
             eng.sel = h.d; eng.snapshot();
@@ -12529,6 +13509,11 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           if (eng.draft) {
             const pt = eng.pointFrom(m.x, m.y);
             if (pt) { if (eng.draft.type === 'channel' && eng.draft._step === 2) eng.draft.pts[2] = pt; else eng.draft.pts[1] = pt; eng.repaint(); }
+            return;
+          }
+          if (eng.alDrag) {
+            const np = candles.coordinateToPrice(m.y);
+            if (np > 0) { eng.alDrag.al.price = Math.round(np * 20) / 20; eng.alDrag.moved = true; eng.repaint(); }
             return;
           }
           if (eng.drag) {
@@ -12549,7 +13534,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           }
           if (eng.tool === 'cursor' && inPane(m) && e.target.closest && e.target.closest('.aq-chart-wrap')) {
             const h = eng.hit(m.x, m.y), hv = h ? h.d : null;
-            wrapEl.style.cursor = h ? (h.handle != null ? 'grab' : 'pointer') : '';
+            wrapEl.style.cursor = h ? (h.handle != null ? 'grab' : 'pointer') : (deskRef.current && alertAt(m.y) ? 'ns-resize' : '');
             if (hv !== eng.hover) { eng.hover = hv; eng.repaint(); }
           }
         };
@@ -12560,6 +13545,12 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             if (Math.hypot(m.x - eng.draft._start.x, m.y - eng.draft._start.y) > 6) eng.finish(eng.draft);
             else if (eng.draft) delete eng.draft._start;
           }
+          if (eng.alDrag) {
+            const { al, from, moved } = eng.alDrag; eng.alDrag = null;
+            chart.applyOptions({ handleScroll: true, handleScale: true });
+            wrapEl.style.cursor = '';
+            if (moved && al.price !== from) moveAlert(al, from); else eng.repaint();
+          }
           if (eng.drag) {
             if (!eng.drag.moved) eng.undo.pop();
             eng.drag = null; eng.save();
@@ -12568,13 +13559,15 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         };
         const onKey = e => {
           if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-          if (e.key === 'Escape') { eng.setTool('cursor'); eng.sel = null; eng.syncSel(); eng.repaint(); }
+          if (e.key === 'Escape') { eng.setTool('cursor'); eng.sel = null; eng.syncSel(); eng.repaint(); setCtxMenu(null); }
           if ((e.key === 'Delete' || e.key === 'Backspace') && eng.sel) { eng.deleteAction(); }
           if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); eng.undoAction(); }
           if (e.altKey && e.code === 'KeyT') eng.setTool('trend');
           if (e.altKey && e.code === 'KeyH') eng.setTool('hline');
+          if (deskRef.current && e.altKey && e.code === 'KeyA') { e.preventDefault(); if (openAlertRef.current) openAlertRef.current(); }
         };
         if (wrapEl) wrapEl.addEventListener('mousedown', onDown, true);
+        if (wrapEl) wrapEl.addEventListener('contextmenu', onCtx, true);
         window.addEventListener('mousemove', onMove);
         window.addEventListener('mouseup', onUp);
         window.addEventListener('keydown', onKey);
@@ -12612,6 +13605,10 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         e21SeriesRef.current = e21;
         e50SeriesRef.current = e50;
         e200SeriesRef.current = e200;
+        // HPS Mean Reversion levels (same definitions as the scanner job)
+        const mrSeries = [['Level-1', '#7c3aed'], ['Level-2', '#d97706'], ['Level-3', '#0f766e']].map(([title, color], k) =>
+          chart.addLineSeries({ color, lineWidth: 1.5, lineStyle: LightweightCharts.LineStyle.Dashed, priceLineVisible: false, lastValueVisible: true, title, visible: showMrRef.current && mrLvRef.current[k] }));
+        mrSeriesRef.current = mrSeries;
 
         chart.timeScale().subscribeVisibleTimeRangeChange(redrawHvOverlay);
         chart.subscribeCrosshairMove(p => {
@@ -12646,7 +13643,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             if (!alive) return;
             const raw = (res.data?.candles || []).filter(c => c.close);
             const seen = new Set();
-            const data = raw.map(c => ({ ...c, time: Math.floor(c.timestamp > 1e12 ? c.timestamp / 1000 : c.timestamp) }))
+            const istShift = (intradayRef.current && (timeframe === '1D' || timeframe === '1W')) ? 19800 : 0; // show intraday bars in IST
+            const data = raw.map(c => ({ ...c, time: Math.floor(c.timestamp > 1e12 ? c.timestamp / 1000 : c.timestamp) + istShift }))
               .filter(c => !seen.has(c.time) && seen.add(c.time)).sort((a, b) => a.time - b.time);
             if (!data.length) { if (firstLoad) setStatus('empty'); return; }
 
@@ -12723,6 +13721,10 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             e21.setData(data.map((c, i) => ({ time: c.time, value: a21[i] })));
             e50.setData(data.map((c, i) => ({ time: c.time, value: a50[i] })));
             e200.setData(data.map((c, i) => ({ time: c.time, value: a200[i] })));
+            const smaOf = (per) => { let sum = 0; return cl.map((v, i) => { sum += v; if (i >= per) sum -= cl[i - per]; return i >= per - 1 ? sum / per : null; }); };
+            // scanner rules: 200 EMA needs >= 205 bars, 300 SMA >= 305, 500 SMA >= 505
+            const mrVals = [data.length >= 205 ? a200 : null, data.length >= 305 ? smaOf(300) : null, data.length >= 505 ? smaOf(500) : null];
+            [199, 299, 499].forEach((st, k) => mrSeries[k].setData(mrVals[k] ? data.slice(st).map((c, j) => ({ time: c.time, value: mrVals[k][j + st] })) : []));
 
             const lastIdx = data.length - 1;
             setLatestMas({
@@ -12731,11 +13733,14 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
               e200: a200[lastIdx],
               hps: hpsVals[lastIdx],
               v20: v20[lastIdx],
+              mr: mrVals.map(v => (v ? v[lastIdx] : null)),
               lastBar: data[lastIdx]
             });
 
             if (firstLoad) {
-              chart.timeScale().fitContent();
+              const ib = initialBarsRef.current;
+              if (ib > 0 && data.length > ib) chart.timeScale().setVisibleLogicalRange({ from: data.length - ib, to: data.length + 5 });
+              else chart.timeScale().fitContent();
               firstLoad = false;
             }
             setStatus('ok');
@@ -12753,6 +13758,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           clearInterval(chartIv);
           document.removeEventListener('visibilitychange', onVisChart);
           if (wrapEl) wrapEl.removeEventListener('mousedown', onDown, true);
+          if (wrapEl) wrapEl.removeEventListener('contextmenu', onCtx, true);
           window.removeEventListener('mousemove', onMove);
           window.removeEventListener('mouseup', onUp);
           window.removeEventListener('keydown', onKey);
@@ -12785,6 +13791,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           wickUpColor: isL ? '#089981' : '#8b95a1',
           wickDownColor: isL ? '#f23645' : '#8b95a1'
         });
+        applyDeskBg(chart, isL);
         if (drawEngRef.current) drawEngRef.current.repaint();
       }, [chartTheme]);
 
@@ -12880,11 +13887,28 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       const activeBar = ohlc || latestMas.lastBar;
       const activeBarChg = activeBar && activeBar.open ? (((activeBar.close - activeBar.open) / activeBar.open) * 100) : null;
 
+      const pickTool = (t) => () => drawEngRef.current && drawEngRef.current.setTool(drawTool === t && t !== 'cursor' ? 'cursor' : t);
+      const openAlert = (px) => {
+        const ltp = (latestMas.lastBar && latestMas.lastBar.close) || stock.ltp || px;
+        const p = px != null ? px : ltp;
+        if (!(p > 0)) return;
+        setAlertErr('');
+        setAlertForm({ price: (+p).toFixed(2), cond: p >= ltp ? 'crossing_up' : 'crossing_down', tg: true, email: true, note: '' });
+        setAlertModalOpen(true);
+      };
+      openAlertRef.current = openAlert;
+      const railBtn = (label, kbd, icon, on, onClick, cls = '') => (
+        <button type="button" className={`aq-t2 ${on ? 'on' : ''} ${cls}`} aria-label={label} aria-pressed={!!on} onClick={onClick}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg>
+          <span className="tip">{label}{kbd ? <kbd>{kbd}</kbd> : null}</span>
+        </button>
+      );
       return (
-        <div className="flex flex-col h-full min-h-0 bg-[#161a20]">
+        <div className={`flex flex-col h-full min-h-0 bg-[#161a20] ${desk ? 'aq-desk' : ''}`}>
           <div className="flex items-center justify-between px-3 h-9 border-b border-[#272d36] shrink-0 bg-[#1d2229]">
             <div className="flex items-center gap-1 text-[11px] overflow-x-auto">
               {[
+                ...(intraday ? [{ k: '1D', l: '5m' }, { k: '1W', l: '15m' }] : []),
                 { k: '4H', l: '4h' },
                 { k: 'D', l: 'Daily' },
                 { k: 'W', l: 'Weekly' },
@@ -12904,11 +13928,14 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
 
               <div className="h-3.5 w-[1px] bg-white/[0.08] mx-1"></div>
 
+              <div className={desk ? 'aq-ind' : 'contents'}>
+              {desk && <button type="button" className="aq-ind-btn" aria-expanded={indOpen} onClick={() => setIndOpen(o => !o)}>Indicators</button>}
+              <div className={desk ? `aq-ind-menu ${indOpen ? 'open' : ''}` : 'contents'}>
               {/* HPS Alpha & EMA Toggle Chips */}
               <button
                 onClick={() => setShowHpsAlpha(!showHpsAlpha)}
                 className={`px-2 py-0.5 rounded text-[10px] font-mono border transition-all flex items-center space-x-1 ${showHpsAlpha ? 'bg-cyan-500/20 border-cyan-500/60 text-cyan-300 font-semibold shadow-[0_0_8px_rgba(6,182,212,0.3)]' : 'border-[#272d36] text-slate-500 line-through'}`}
-                title="Toggle HPS Alpha Institutional 63 Trend"
+                title="Show or hide HPS Alpha"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
                 <span>HPS Alpha</span>
@@ -12941,6 +13968,25 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
               >
                 HVE/HVY
               </button>
+              {desk && (
+                <button
+                  onClick={() => setShowMr(!showMr)}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono border transition-all ${showMr ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300 font-semibold' : 'border-[#272d36] text-slate-500 line-through'}`}
+                  title="Show or hide the HPS Mean Reversion levels"
+                >
+                  HPS Mean Reversion
+                </button>
+              )}
+              {desk && showMr && ['Level-1', 'Level-2', 'Level-3'].map((lb, k) => (
+                <button
+                  key={lb}
+                  onClick={() => setMrLv(v => v.map((x, i) => (i === k ? !x : x)))}
+                  className={`aq-sub px-1.5 py-0.5 rounded text-[10px] font-mono border transition-all ${mrLv[k] ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300 font-semibold' : 'border-[#272d36] text-slate-500 line-through'}`}
+                  title={`Show or hide ${lb}`}
+                >
+                  {lb}
+                </button>
+              ))}
               {stock.isIpo && (
                 <button
                   onClick={() => { setShowIpoPivot(!showIpoPivot); setTimeout(redrawHvOverlay, 20); }}
@@ -12950,6 +13996,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                   IPO Pivot
                 </button>
               )}
+              </div>
+              </div>
             </div>
 
             <div className="flex items-center space-x-1.5 text-[11px] font-mono text-[#8b95a1] tabular-nums">
@@ -13019,6 +14067,33 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           </div>
           <div className={`aq-seg-chart flex flex-1 min-h-[300px] relative overflow-hidden ${chartTheme === 'light' ? 'aq-light bg-white' : 'bg-[#161a20]'}`}>
             {/* Left Vertical Drawing Toolbar */}
+            {desk ? (railHidden ? (
+            <button type="button" className="aq-rail-show" aria-label="Show drawing tools" title="Show drawing tools" onClick={() => setRailHiddenP(false)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6" /></svg></button>
+            ) : (
+            <div className="aq-rail2" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical">
+              {railBtn('Cursor', 'Esc', <path d="M12 3.5v17M3.5 12h17" />, drawTool === 'cursor', pickTool('cursor'))}
+              <i className="gap" />
+              {railBtn('Trend line', 'Alt T', <React.Fragment><path d="M7.2 16.800l9.6-9.6" /><circle cx="5.5" cy="18.5" r="2.2" /><circle cx="18.5" cy="5.5" r="2.2" /></React.Fragment>, drawTool === 'trend', pickTool('trend'))}
+              {railBtn('Horizontal line', 'Alt H', <React.Fragment><path d="M3 12h6.300M14.7 12H21" /><circle cx="12" cy="12" r="2.5" /></React.Fragment>, drawTool === 'hline', pickTool('hline'))}
+              {railBtn('Parallel channel', null, <React.Fragment><path d="M4 14.500L15.5 5M8.5 19L20 9.5" /><path d="M6.3 16.700L17.7 7.3" strokeDasharray="1.5 2.5" opacity=".7" /></React.Fragment>, drawTool === 'channel', pickTool('channel'))}
+              <i className="gap" />
+              {railBtn('Long position', null, <React.Fragment><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M4 14h16" /><path d="M12 11V6.500M9.8 8.700L12 6.500l2.2 2.2" /></React.Fragment>, drawTool === 'long', pickTool('long'))}
+              {railBtn('Short position', null, <React.Fragment><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M4 10h16" /><path d="M12 13v4.500M9.8 15.300L12 17.500l2.2-2.2" /></React.Fragment>, drawTool === 'short', pickTool('short'))}
+              {railBtn('Measure', null, <React.Fragment><path d="M15.5 3.500l5 5L8.5 20.500l-5-5z" /><path d="M7.5 12.500l1.8 1.800M10.5 9.500l1.8 1.800M13.5 6.500l1.8 1.8" /></React.Fragment>, drawTool === 'measure', pickTool('measure'))}
+              <i className="gap" />
+              {railBtn('Text', null, <path d="M5.5 6.500V5h13v1.500M12 5v14M9.5 19h5" />, drawTool === 'text', pickTool('text'))}
+              {railBtn('Price note', null, <path d="M5 4.500h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4 3.500v-3.500H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" />, drawTool === 'note', pickTool('note'))}
+              <i className="gap" />
+              {railBtn('Price alert', 'Alt A', <React.Fragment><path d="M6.5 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 2h-14z" /><path d="M10.300 20.500a1.800 1.800 0 0 0 3.400 0" /></React.Fragment>, alertModalOpen, () => openAlert())}
+              <i className="grow" />
+              {railBtn(drawMagnet ? 'Snap to candles: on' : 'Snap to candles: off', null, <React.Fragment><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z" /><path d="M6 8h4M14 8h4" /></React.Fragment>, drawMagnet, () => { const nxt = !drawMagnet; setDrawMagnet(nxt); if (drawEngRef.current) drawEngRef.current.magnet = nxt; }, 'tgl')}
+              {railBtn(drawHidden ? 'Show drawings' : 'Hide drawings', null, <React.Fragment><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" /><circle cx="12" cy="12" r="2.6" />{drawHidden && <path d="M4.5 19.500l15-15" />}</React.Fragment>, drawHidden, () => { const nxt = !drawHidden; setDrawHidden(nxt); if (drawEngRef.current) { drawEngRef.current.hidden = nxt; drawEngRef.current.sel = null; drawEngRef.current.syncSel(); drawEngRef.current.repaint(); } }, 'tgl')}
+              <i className="gap" />
+              {railBtn('Undo', 'Ctrl Z', <path d="M8.5 6.500L4.5 10.500l4 4M4.5 10.500H14a5 5 0 0 1 0 10h-3" />, false, () => drawEngRef.current && drawEngRef.current.undoAction())}
+              {railBtn(armDel ? 'Click again to remove every drawing' : 'Remove all drawings', null, <path d="M4.5 7h15M9.5 7V4.500h5V7M6.5 7l1 12.500h9l1-12.500M10.2 10.500v5.500M13.8 10.500v5.5" />, false, () => { const en = drawEngRef.current; if (!en || !en.drawings.length) return; if (armDel) { en.sel = null; en.deleteAction(); setArmDel(false); } else { setArmDel(true); setTimeout(() => setArmDel(false), 3500); } }, armDel ? 'arm' : '')}
+              {railBtn('Hide tools', null, <path d="M14.5 6l-6 6 6 6" />, false, () => setRailHiddenP(true))}
+            </div>
+            )) : (
             <div className="aq-rail">
               <button type="button" className={`aq-tb ${drawTool === 'cursor' ? 'on' : ''}`} onClick={() => drawEngRef.current && drawEngRef.current.setTool('cursor')} aria-label="Cursor">
                 <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.2"><path d="M14 6v16M6 14h16"/></svg>
@@ -13072,15 +14147,16 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                 <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.2"><path d="M8 11h9.5a4.5 4.5 0 0 1 0 9H12"/><path d="M11.5 7.5L8 11l3.5 3.5"/></svg>
                 <span className="tip">Undo (Cmd+Z)</span>
               </button>
-              <button type="button" className="aq-tb" onClick={() => drawEngRef.current && drawEngRef.current.deleteAction()} aria-label="Remove drawings">
+              <button type="button" className={`aq-tb ${armDel ? 'arm' : ''}`} onClick={() => { const en = drawEngRef.current; if (!en) return; if (!desk || en.sel || armDel) { en.deleteAction(); setArmDel(false); } else if (en.drawings.length) { setArmDel(true); setTimeout(() => setArmDel(false), 3500); } }} aria-label="Remove drawings">
                 <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.2"><path d="M7.5 9h13M11.5 9V7h5v2M9 9l1 12.5h8L19 9"/></svg>
-                <span className="tip">Remove drawing(s)</span>
+                <span className="tip">{armDel ? 'Click again to remove every drawing' : desk ? 'Delete selected, or all drawings' : 'Remove drawing(s)'}</span>
               </button>
             </div>
+            )}
 
             <div ref={wrapRef} className="aq-chart-wrap relative flex-1 min-w-0" onMouseLeave={() => { plusHoverRef.current = false; setHoverPlus(null); }}>
               {/* Floating Parallel Channel Settings Bar */}
-              {selChan && (
+              {selChan && !desk && (
                 <div className="aq-flt">
                   <input type="color" value={selChan.color || '#2962ff'} title="Line color" onChange={e => drawEngRef.current && drawEngRef.current.updateChanStyle('color', e.target.value)} />
                   <div className="fsep" />
@@ -13100,6 +14176,46 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                   <button type="button" onClick={() => setShowChanModal(true)}>Settings</button>
                   <button type="button" style={{ color: '#f23645' }} onClick={() => drawEngRef.current && drawEngRef.current.deleteAction()}>Delete</button>
                 </div>
+              )}
+
+              {desk && ctxMenu && ctxMenu.price != null && !selDraw && !selChan && (
+                <div className="aq-ctx" role="menu" style={{ left: ctxMenu.x, top: ctxMenu.y }} onContextMenu={e => e.preventDefault()}>
+                  <button type="button" className="row" role="menuitem" onClick={() => { const px = ctxMenu.price; setCtxMenu(null); openAlert(px); }}><span>Add alert at ₹{ctxMenu.price.toFixed(2)}</span></button>
+                </div>
+              )}
+              {desk && ctxMenu && (selDraw || selChan) && (() => {
+                const en = drawEngRef.current, isCh = !!selChan, st = isCh ? selChan : selDraw, ty = isCh ? 'channel' : selDraw.type;
+                const styled = isCh || ty === 'trend' || ty === 'hline';
+                const set = (k, v) => { if (!en) return; if (isCh) { en.updateChanStyle(k, v); if (k === 'color') { en.updateChanStyle('midColor', v); en.updateChanStyle('fillColor', v); } } else en.updateStyle(k, v); };
+                const names = { trend: 'Trend line', hline: 'Horizontal line', channel: 'Parallel channel', long: 'Long position', short: 'Short position', measure: 'Measure', text: 'Text', note: 'Price note' };
+                const tog = (k, label, on) => <button type="button" className={`row ${on ? 'on' : ''}`} role="menuitemcheckbox" aria-checked={!!on} onClick={() => set(k, !on)}><span>{label}</span><i /></button>;
+                return (
+                  <div className="aq-ctx" role="menu" style={{ left: ctxMenu.x, top: ctxMenu.y }} onContextMenu={e => e.preventDefault()}>
+                    <div className="hd">{names[ty] || 'Drawing'}</div>
+                    {styled && (
+                      <React.Fragment>
+                        <div className="lab">Colour</div>
+                        <div className="sws">{['#2962ff', '#787b86', '#089981', '#f23645', '#f59e0b', '#9c27b0'].map(c => <button key={c} type="button" className={`sw ${(st.color || '#2962ff') === c ? 'on' : ''}`} style={{ '--sw': c }} aria-label={`Colour ${c}`} onClick={() => set('color', c)} />)}</div>
+                        <div className="lab">Thickness</div>
+                        <div className="seg">{[1, 2, 3].map(w => <button key={w} type="button" className={Math.round(st.width || 2) === w ? 'on' : ''} onClick={() => set('width', w)}><span style={{ height: w }} /></button>)}</div>
+                        <div className="lab">Style</div>
+                        <div className="seg">{(isCh ? [['solid', 'Solid'], ['dash', 'Dashed'], ['dot', 'Dotted']] : [['solid', 'Solid'], ['dash', 'Dashed']]).map(([k, l]) => <button key={k} type="button" className={(st.dash || 'solid') === k ? 'on' : ''} onClick={() => set('dash', k)}>{l}</button>)}</div>
+                        <div className="div" />
+                        {ty === 'trend' && tog('extR', 'Extend right', st.extR)}
+                        {isCh && tog('mid', 'Middle line', st.mid !== false)}
+                        {isCh && tog('fill', 'Background fill', st.fill !== false)}
+                        {isCh && tog('extL', 'Extend left', st.extL)}
+                        {isCh && tog('extR', 'Extend right', st.extR)}
+                        {isCh && <button type="button" className="row" onClick={() => { setCtxMenu(null); setShowChanModal(true); }}><span>More settings…</span></button>}
+                        {(ty === 'trend' || isCh) && <div className="div" />}
+                      </React.Fragment>
+                    )}
+                    <button type="button" className="row del" onClick={() => { if (en) en.deleteAction(); setCtxMenu(null); }}><span>Delete</span><kbd>Del</kbd></button>
+                  </div>
+                );
+              })()}
+              {desk && drawTool !== 'cursor' && (
+                <div className="aq-hint">{({ trend: 'Click where the line starts, then where it ends', hline: 'Click a price level', channel: 'Click two points for the first line, then a third to set the width', long: 'Click your entry price', short: 'Click your entry price', measure: 'Click the start, then the end, to measure', text: 'Click where the text should go', note: 'Click the candle you want to annotate' })[drawTool]}<span>Esc to cancel</span></div>
               )}
 
               {/* Parallel Channel Full Settings Modal */}
@@ -13125,7 +14241,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
               {status === 'ok' && activeBar && (
                 <div className="absolute top-2 left-3 z-20 pointer-events-none space-y-0.5 select-none">
                   <div className={`text-[11.5px] font-mono tabular-nums font-medium flex flex-wrap items-center gap-x-2.5 ${chartTheme === 'light' ? 'text-slate-800' : 'text-[#e8eaed]'}`}>
-                    <span>{stock.symbol} · {timeframe}</span>
+                    <span>{stock.symbol} · {({ '1D': '5m', '1W': '15m' })[timeframe] || timeframe}</span>
                     <span>O {rsFmt(activeBar.open)}</span>
                     <span>H {rsFmt(activeBar.high)}</span>
                     <span>L {rsFmt(activeBar.low)}</span>
@@ -13149,9 +14265,17 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                     )}
                     {showEma50 && latestMas.e50 != null && <span style={{ color: '#5aa9e6' }}>50 DMA {rsFmt(latestMas.e50)}</span>}
                     {showEma200 && latestMas.e200 != null && <span style={{ color: '#e8b23a' }}>200 DMA {rsFmt(latestMas.e200)}</span>}
-                    {showHpsAlpha && latestMas.hps != null && <span style={{ color: '#06B6D4' }}>HPS 63 EMA {rsFmt(latestMas.hps)}</span>}
+                    {showHpsAlpha && latestMas.hps != null && <span style={{ color: '#06B6D4' }}>HPS Alpha {rsFmt(latestMas.hps)}</span>}
                     {showEma21 && latestMas.e21 != null && <span style={{ color: '#a78bfa' }}>21 EMA {rsFmt(latestMas.e21)}</span>}
                     {latestMas.v20 > 0 && <span style={{ color: '#a78bfa' }}>Vol 20D {rsFmtVol(latestMas.v20)}</span>}
+                    {desk && showMr && (latestMas.mr || []).map((v, k) => {
+                      if (v == null || !mrLv[k]) return null;
+                      const cl0 = latestMas.lastBar && latestMas.lastBar.close;
+                      const sp = cl0 ? ((cl0 - v) / v) * 100 : null;
+                      const zone = sp != null && Math.abs(sp) <= 2;
+                      return <span key={`mr${k}`} style={{ color: ['#7c3aed', '#d97706', '#0f766e'][k], fontWeight: zone ? 700 : 500 }}>{['Level-1', 'Level-2', 'Level-3'][k]} {rsFmt(v)}{sp != null ? ` (${sp >= 0 ? '+' : ''}${sp.toFixed(2)}%)` : ''}{zone ? (sp >= 0 ? ' · At Support Level' : ' · Testing Level') : ''}</span>;
+                    })}
+                    {desk && showMr && latestMas.mr && latestMas.mr.every(v => v == null) && <span style={{ color: '#8b95a1' }}>Mean reversion levels need more history on this timeframe</span>}
                   </div>
                 </div>
               )}
@@ -13176,6 +14300,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                       email: true,
                       note: ''
                     });
+                    setAlertErr('');
                     setAlertModalOpen(true);
                   }}
                 >
@@ -13215,6 +14340,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                       </div>
                     </div>
                     <div className="mf" style={{ gap: 8 }}>
+                      {alertErr && <span role="alert" style={{ marginRight: 'auto', alignSelf: 'center', color: '#f23645', fontSize: 11.5, lineHeight: 1.3 }}>{alertErr}</span>}
                       <button type="button" className="mbtn sec" onClick={() => setAlertModalOpen(false)}>Cancel</button>
                       <button
                         type="button"
@@ -13242,6 +14368,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                             setAlertModalOpen(false);
                           } catch (err) {
                             console.error('Create alert failed:', err);
+                            const st = err && err.response && err.response.status, dt = err && err.response && err.response.data && err.response.data.detail;
+                            setAlertErr(st === 401 ? 'Your login has expired. Log in again and retry.' : (typeof dt === 'string' && dt) || 'Could not save the alert. Please try again.');
                           }
                         }}
                       >Create Alert</button>
