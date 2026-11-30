@@ -5464,7 +5464,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
 
       useEffect(() => {
         fetchQuotes();
-        const t = setInterval(fetchQuotes, 15000);
+        const t = setInterval(() => { if (!document.hidden) fetchQuotes(); }, 5000);
         return () => clearInterval(t);
       }, [universe]);
 
@@ -8186,7 +8186,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
 
       useEffect(() => {
         loadWatchlists(false);
-        const timer = setInterval(() => loadWatchlists(true), 15000);
+        const timer = setInterval(() => { if (!document.hidden) loadWatchlists(true); }, 5000);
         return () => clearInterval(timer);
       }, []);
 
@@ -12744,7 +12744,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         };
 
         fetchCandles();
-        const chartIv = setInterval(fetchCandles, 15000);
+        const chartIv = setInterval(() => { if (!document.hidden) fetchCandles(); }, 5000);
         const onVisChart = () => { if (!document.hidden) fetchCandles(); };
         document.addEventListener('visibilitychange', onVisChart);
 

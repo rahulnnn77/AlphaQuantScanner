@@ -1692,6 +1692,7 @@ def _send_email_async(to_email: str, subject: str, body: str):
     port = int(os.getenv("SMTP_PORT", "587") or 587)
     sender = os.getenv("SMTP_FROM", user).strip()
     if not (host and user and pwd and to_email):
+        logger.warning(f"Price alert email skipped for {to_email}: SMTP_HOST/SMTP_USER/SMTP_PASS not configured")
         return
     def _worker():
         try:
@@ -1709,8 +1710,8 @@ def _send_email_async(to_email: str, subject: str, body: str):
     threading.Thread(target=_worker, daemon=True).start()
 
 
-def evaluate_price_alerts(live_quotes: Dict[str, Any]):
-    """Zero-load in-memory evaluator called when live_quotes already refreshes."""
+def evaluate_price_alerts(live_quotes: Dict[str, Any], force: bool = False):
+    """In-memory evaluator for active user price alerts against live_quotes."""
     global _LAST_ALERT_EVAL_TS
     import time, threading
     from sqlalchemy import text
@@ -1720,7 +1721,7 @@ def evaluate_price_alerts(live_quotes: Dict[str, Any]):
     if not live_quotes:
         return
     now_ts = time.time()
-    if now_ts - _LAST_ALERT_EVAL_TS < 10.0:
+    if not force and (now_ts - _LAST_ALERT_EVAL_TS < 5.0):
         return
     _LAST_ALERT_EVAL_TS = now_ts
 
@@ -1802,3 +1803,37 @@ def evaluate_price_alerts(live_quotes: Dict[str, Any]):
         logger.warning(f"evaluate_price_alerts error: {e}")
     finally:
         db.close()
+
+
+def poll_active_price_alerts_once():
+    """Dedicated real-time background poller: fetches live LTPs only for symbols with ACTIVE alerts."""
+    from sqlalchemy import text
+    from app.core.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        _ensure_alerts_table(db)
+        rows = db.execute(
+            text("SELECT DISTINCT symbol FROM price_alerts WHERE status = 'ACTIVE'")
+        ).fetchall()
+        symbols = [r[0] for r in rows if r and r[0]]
+    except Exception as e:
+        logger.warning(f"poll_active_price_alerts_once DB error: {e}")
+        return
+    finally:
+        db.close()
+
+    if not symbols:
+        return
+
+    try:
+        quote_map = _fetch_batch_quotes_and_benchmarks(symbols)
+        live_quotes = {
+            sym: q.get("ltp")
+            for sym, q in (quote_map or {}).items()
+            if isinstance(q, dict) and q.get("ltp") is not None and float(q.get("ltp") or 0) > 0
+        }
+        if live_quotes:
+            evaluate_price_alerts(live_quotes, force=True)
+    except Exception as e:
+        logger.warning(f"poll_active_price_alerts_once quote error: {e}")

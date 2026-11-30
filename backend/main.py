@@ -102,7 +102,9 @@ app = FastAPI(
 @app.on_event("startup")
 async def start_dhan_health_monitor():
     import asyncio
+    from datetime import datetime, timedelta, timezone
     from app.services.dhan_service import DhanClientService
+    from app.api.watchlist import poll_active_price_alerts_once
 
     async def _monitor_loop():
         while True:
@@ -112,7 +114,22 @@ async def start_dhan_health_monitor():
                 pass
             await asyncio.sleep(300)  # Check every 5 minutes in background
 
+    async def _alert_monitor_loop():
+        ist = timezone(timedelta(hours=5, minutes=30))
+        while True:
+            try:
+                await asyncio.to_thread(poll_active_price_alerts_once)
+            except Exception:
+                pass
+            now_ist = datetime.now(ist)
+            in_market = (
+                now_ist.weekday() < 5
+                and (9 * 60 + 10) <= (now_ist.hour * 60 + now_ist.minute) <= (15 * 60 + 40)
+            )
+            await asyncio.sleep(10 if in_market else 60)
+
     asyncio.create_task(_monitor_loop())
+    asyncio.create_task(_alert_monitor_loop())
 
 # CORS setup
 app.add_middleware(
