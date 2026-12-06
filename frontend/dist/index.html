@@ -10387,9 +10387,10 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       ['mrl1', 'HPS Mean L1'],
       ['mrl2', 'HPS Mean L2'],
       ['mrl3', 'HPS Mean L3'],
-      ['defender', 'Defender Candles'],
+      ['hammer', 'Hammer'],
+      ['sstar', 'Shooting Star'],
     ];
-    const cdPass = (k, s, q, mr, hpsTfSet, defenderSet) => {
+    const cdPass = (k, s, q, mr, hpsTfSet, patSets) => {
       const ltp = s.ltp ?? q.ltp; if (!ltp) return false;
       const e21 = q.e21 ?? s.sma20, hps = q.e50 ?? s.ema50, e200 = q.e200 ?? s.sma200, h52 = q.h52 ?? s.high_52w, ath = q.ath != null ? Math.max(q.ath, ltp) : null;
       if (k === 'a21') return !!e21 && ltp >= e21;
@@ -10400,7 +10401,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       if (k === 'mrl1') return Boolean(mr?.level1?.has(s.symbol)) || (!mr && !!e200 && Math.abs(ltp - e200) / e200 <= 0.02);
       if (k === 'mrl2') return Boolean(mr?.level2?.has(s.symbol));
       if (k === 'mrl3') return Boolean(mr?.level3?.has(s.symbol));
-      if (k === 'defender') return Boolean(defenderSet?.has(s.symbol));
+      if (k === 'hammer') return Boolean(patSets?.hammer?.has(s.symbol));
+      if (k === 'sstar') return Boolean(patSets?.shooting_star?.has(s.symbol));
       return true;
     };
     const CD_FUND_CACHE = new Map();
@@ -10587,7 +10589,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       const activeScanTf = tf === '1D' ? 'daily' : (tf === '1W' ? 'weekly' : 'monthly');
       const wantMrFilter = activeFilters.some(k => k === 'mrl1' || k === 'mrl2' || k === 'mrl3');
       const wantHpsTfFilter = activeScanTf !== 'daily' && activeFilters.some(k => k === 'nhps' || k === 'ohps');
-      const wantDefenderFilter = activeFilters.includes('defender');
+      const wantDefenderFilter = activeFilters.some(k => k === 'hammer' || k === 'sstar');
       const mrSets = mrByTf[activeScanTf] || null;
       const hpsTfSet = wantHpsTfFilter ? (hpsByTf[activeScanTf] || null) : null;
       const defenderSet = wantDefenderFilter ? (defenderByTf[activeScanTf] || null) : null;
@@ -10628,13 +10630,20 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       useEffect(() => {
         if (!wantDefenderFilter || defenderByTf[activeScanTf]) return;
         let dead = false;
-        api.get(`/screener/defender-candles?timeframe=${activeScanTf}`).then(r => {
+        api.get(`/screener/defender-candles?timeframe=${activeScanTf}&pattern=all`).then(r => {
           if (dead) return;
-          const arr = Array.isArray(r.data?.data) ? r.data.data : [];
-          const sset = new Set(arr.map(st => (st.symbol || '').toUpperCase()).filter(Boolean));
-          setDefenderByTf(prev => ({ ...prev, [activeScanTf]: sset }));
+          const d = r.data?.data || {};
+          const toSet = (arr) => new Set((Array.isArray(arr) ? arr : []).map(st => (st.symbol || '').toUpperCase()).filter(Boolean));
+          setDefenderByTf(prev => ({
+            ...prev,
+            [activeScanTf]: {
+              defender: toSet(d.defender),
+              hammer: toSet(d.hammer),
+              shooting_star: toSet(d.shooting_star),
+            },
+          }));
         }).catch(() => {
-          if (!dead) setDefenderByTf(prev => ({ ...prev, [activeScanTf]: new Set() }));
+          if (!dead) setDefenderByTf(prev => ({ ...prev, [activeScanTf]: { defender: new Set(), hammer: new Set(), shooting_star: new Set() } }));
         });
         return () => { dead = true; };
       }, [wantDefenderFilter, activeScanTf, defenderByTf]);

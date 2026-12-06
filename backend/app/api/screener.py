@@ -1042,14 +1042,14 @@ _DEFENDER_CACHE = {}
 @router.get("/defender-candles")
 def get_defender_candles(
     timeframe: str = Query("monthly", description="Timeframe: daily, weekly, monthly, all"),
+    pattern: str = Query("defender", description="Pattern: defender, hammer, shooting_star, all"),
     current_user: User = Depends(get_current_user),
 ):
     """
-    Defender Candles Scanner (Nifty F&O segment) across Daily, Weekly, and Monthly timeframes:
-    1. High / Low > 1.05 (at least 5% candle range)
-    2. |Open - Close| < (High - Low) * 0.30 (small centered body)
-    3. High - max(Open, Close) < (High - Low) * 0.50 (balanced upper wick)
-    4. min(Open, Close) - Low < (High - Low) * 0.50 (balanced lower wick)
+    Candle Pattern Scanner (Nifty F&O segment) across Daily (>2%), Weekly (>3%), and Monthly (>5%):
+    - defender: centered small body (<30%), upper wick <50%, lower wick <50%
+    - hammer: small body (<=35%), long lower wick (>=45%, includes exact + closest), small upper wick (<=25%)
+    - shooting_star: small body (<=35%), long upper wick (>=45%, includes exact + closest), small lower wick (<=25%)
     """
     import os, json, time
     import yfinance as yf
@@ -1058,6 +1058,10 @@ def get_defender_candles(
     tf_norm = (timeframe or "monthly").strip().lower()
     if tf_norm not in ("daily", "weekly", "monthly", "all"):
         tf_norm = "monthly"
+
+    pat_norm = (pattern or "defender").strip().lower()
+    if pat_norm not in ("defender", "hammer", "shooting_star", "all"):
+        pat_norm = "defender"
 
     now_ts = time.time()
     ttl = 300.0 if ScreenerEngine.is_market_open() else 1800.0
@@ -1080,12 +1084,12 @@ def get_defender_candles(
     results_by_tf = {}
     for tf_key in tfs_to_run:
         cached = _DEFENDER_CACHE.get(tf_key)
-        if cached and (now_ts - cached["ts"] < ttl):
+        if cached and (now_ts - cached["ts"] < ttl) and isinstance(cached.get("data"), dict):
             results_by_tf[tf_key] = cached["data"]
             continue
 
         yf_period, yf_interval, min_hl_ratio = tf_yf_map[tf_key]
-        matched = []
+        bucket = {"defender": [], "hammer": [], "shooting_star": []}
         if fo_symbols:
             tickers = [f"{s}.NS" for s in fo_symbols]
             try:
@@ -1108,36 +1112,53 @@ def get_defender_candles(
                             continue
                         last = sub.iloc[-1]
                         o, h, l, c = float(last["Open"]), float(last["High"]), float(last["Low"]), float(last["Close"])
-                        if l <= 0 or h <= l:
+                        if l <= 0 or h <= l or (h / l) <= min_hl_ratio:
                             continue
                         rng = h - l
                         body = abs(o - c)
                         upper_wick = h - max(o, c)
                         lower_wick = min(o, c) - l
-                        if (h / l) > min_hl_ratio and body < (rng * 0.30) and upper_wick < (rng * 0.50) and lower_wick < (rng * 0.50):
-                            matched.append({
-                                "symbol": sym,
-                                "timeframe": tf_key.upper(),
-                                "open": round(o, 2),
-                                "high": round(h, 2),
-                                "low": round(l, 2),
-                                "close": round(c, 2),
-                                "range_pct": round(((h / l) - 1.0) * 100.0, 2),
-                                "body_pct": round((body / rng) * 100.0, 1),
-                            })
+                        base_item = {
+                            "symbol": sym,
+                            "timeframe": tf_key.upper(),
+                            "open": round(o, 2),
+                            "high": round(h, 2),
+                            "low": round(l, 2),
+                            "close": round(c, 2),
+                            "range_pct": round(((h / l) - 1.0) * 100.0, 2),
+                            "body_pct": round((body / rng) * 100.0, 1),
+                            "upper_wick_pct": round((upper_wick / rng) * 100.0, 1),
+                            "lower_wick_pct": round((lower_wick / rng) * 100.0, 1),
+                        }
+                        if body < (rng * 0.30) and upper_wick < (rng * 0.50) and lower_wick < (rng * 0.50):
+                            bucket["defender"].append({**base_item, "pattern": "DEFENDER"})
+                        if body <= (rng * 0.35) and lower_wick >= (rng * 0.45) and upper_wick <= (rng * 0.25):
+                            bucket["hammer"].append({**base_item, "pattern": "HAMMER" if lower_wick >= (rng * 0.50) else "NEAR_HAMMER"})
+                        if body <= (rng * 0.35) and upper_wick >= (rng * 0.45) and lower_wick <= (rng * 0.25):
+                            bucket["shooting_star"].append({**base_item, "pattern": "SHOOTING_STAR" if upper_wick >= (rng * 0.50) else "NEAR_SHOOTING_STAR"})
                     except Exception:
                         continue
             except Exception:
                 pass
 
-        matched.sort(key=lambda x: x["range_pct"], reverse=True)
-        _DEFENDER_CACHE[tf_key] = {"ts": now_ts, "data": matched}
-        results_by_tf[tf_key] = matched
+        bucket["defender"].sort(key=lambda x: x["range_pct"], reverse=True)
+        bucket["hammer"].sort(key=lambda x: x["lower_wick_pct"], reverse=True)
+        bucket["shooting_star"].sort(key=lambda x: x["upper_wick_pct"], reverse=True)
+        _DEFENDER_CACHE[tf_key] = {"ts": now_ts, "data": bucket}
+        results_by_tf[tf_key] = bucket
+
+    if pat_norm == "all":
+        data_out = results_by_tf if tf_norm == "all" else results_by_tf.get(tf_norm, {"defender": [], "hammer": [], "shooting_star": []})
+        counts_out = {k: {p: len(v[p]) for p in v} for k, v in results_by_tf.items()}
+    else:
+        data_out = {k: v[pat_norm] for k, v in results_by_tf.items()} if tf_norm == "all" else results_by_tf.get(tf_norm, {}).get(pat_norm, [])
+        counts_out = {k: len(v[pat_norm]) for k, v in results_by_tf.items()}
 
     return {
         "status": "success",
         "universe": "NIFTY F&O",
         "timeframe": tf_norm,
-        "counts": {k: len(v) for k, v in results_by_tf.items()},
-        "data": results_by_tf if tf_norm == "all" else results_by_tf.get(tf_norm, []),
+        "pattern": pat_norm,
+        "counts": counts_out,
+        "data": data_out,
     }
