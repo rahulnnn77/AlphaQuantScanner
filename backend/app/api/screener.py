@@ -1036,7 +1036,7 @@ def get_company_terminal_data(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-_DEFENDER_CACHE: Dict[str, Any] = {}
+_DEFENDER_CACHE = {}
 
 
 @router.get("/defender-candles")
@@ -1077,7 +1077,7 @@ def get_defender_candles(
         "monthly": ("6mo", "1mo"),
     }
 
-    results_by_tf: Dict[str, List[Dict[str, Any]]] = {}
+    results_by_tf = {}
     for tf_key in tfs_to_run:
         cached = _DEFENDER_CACHE.get(tf_key)
         if cached and (now_ts - cached["ts"] < ttl):
@@ -1085,7 +1085,7 @@ def get_defender_candles(
             continue
 
         yf_period, yf_interval = tf_yf_map[tf_key]
-        matched: List[Dict[str, Any]] = []
+        matched = []
         if fo_symbols:
             tickers = [f"{s}.NS" for s in fo_symbols]
             try:
