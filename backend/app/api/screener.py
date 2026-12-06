@@ -1072,9 +1072,9 @@ def get_defender_candles(
         fo_symbols = []
 
     tf_yf_map = {
-        "daily": ("10d", "1d"),
-        "weekly": ("2mo", "1wk"),
-        "monthly": ("6mo", "1mo"),
+        "daily": ("10d", "1d", 1.02),
+        "weekly": ("2mo", "1wk", 1.03),
+        "monthly": ("6mo", "1mo", 1.05),
     }
 
     results_by_tf = {}
@@ -1084,7 +1084,7 @@ def get_defender_candles(
             results_by_tf[tf_key] = cached["data"]
             continue
 
-        yf_period, yf_interval = tf_yf_map[tf_key]
+        yf_period, yf_interval, min_hl_ratio = tf_yf_map[tf_key]
         matched = []
         if fo_symbols:
             tickers = [f"{s}.NS" for s in fo_symbols]
@@ -1114,7 +1114,7 @@ def get_defender_candles(
                         body = abs(o - c)
                         upper_wick = h - max(o, c)
                         lower_wick = min(o, c) - l
-                        if (h / l) > 1.05 and body < (rng * 0.30) and upper_wick < (rng * 0.50) and lower_wick < (rng * 0.50):
+                        if (h / l) > min_hl_ratio and body < (rng * 0.30) and upper_wick < (rng * 0.50) and lower_wick < (rng * 0.50):
                             matched.append({
                                 "symbol": sym,
                                 "timeframe": tf_key.upper(),
