@@ -21,6 +21,7 @@ _QUOTE_CACHE_TS: Dict[str, float] = {}
 
 _SEARCH_CACHE: Dict[str, Dict[str, Any]] = {}
 _HISTORY_CACHE: Dict[str, Dict[str, Any]] = {}
+_FO_DHAN_MAP_CACHE: Optional[Dict[str, Any]] = None
 
 TIMEFRAME_KEYS = ["1D", "1W", "1M", "3M", "6M", "YTD", "1Y"]
 
@@ -269,7 +270,7 @@ def _fetch_batch_quotes_and_benchmarks(stock_tickers: List[str]) -> Dict[str, Di
         return {}
 
     now_ts = time_mod.time()
-    ttl = 12.0 if ScreenerEngine.is_market_open() else 180.0
+    ttl = 4.0 if ScreenerEngine.is_market_open() else 180.0
 
     missing_tickers = [
         t for t in all_tickers
@@ -1289,7 +1290,7 @@ def get_stock_chart_history(
     cache_key = f"{exch}:{sym}:{p_norm}"
     now_ts = time_mod.time()
     cached = _HISTORY_CACHE.get(cache_key)
-    if cached and (now_ts - cached["ts"] < (15.0 if ScreenerEngine.is_market_open() else 60.0)):
+    if cached and (now_ts - cached["ts"] < (4.0 if ScreenerEngine.is_market_open() else 60.0)):
         return cached["payload"]
 
     quote_map = _fetch_batch_quotes_and_benchmarks([f"{exch}:{sym}"])
@@ -1414,6 +1415,77 @@ def get_stock_chart_history(
                     )
     except Exception as e:
         logger.warning(f"History fetch failed for {yf_ticker}: {e}")
+
+    # Overlay real-time Dhan LTP (or latest quote LTP) onto the developing candle so charts tick live
+    live_ltp = None
+    try:
+        from app.services.session_manager import session_manager
+        d_tok = session_manager.get_token()
+        d_cid = session_manager.get_client_id()
+        if d_tok and d_cid and sym not in INDEX_TICKER_MAP and sym not in CUSTOM_SECTOR_BASKETS:
+            # Restrict live Dhan LTP calls strictly to Nifty F&O stocks to minimize server/API load
+            global _FO_DHAN_MAP_CACHE
+            if _FO_DHAN_MAP_CACHE is None:
+                _fo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "fo_dhan_map.json")
+                try:
+                    with open(_fo_path, "r") as _f:
+                        _FO_DHAN_MAP_CACHE = json.load(_f)
+                except Exception:
+                    _FO_DHAN_MAP_CACHE = {}
+            sec_info = _FO_DHAN_MAP_CACHE.get(sym)
+            sec_id = sec_info.get("security_id") if isinstance(sec_info, dict) else None
+            if sec_id:
+                d_resp = requests.post(
+                    "https://api.dhan.co/v2/marketfeed/ltp",
+                    headers={"access-token": d_tok, "client-id": str(d_cid), "Content-Type": "application/json"},
+                    json={"NSE_EQ": [int(sec_id)]},
+                    timeout=3,
+                )
+                if d_resp.status_code == 200:
+                    d_eq = d_resp.json().get("data", {}).get("NSE_EQ", {})
+                    d_item = d_eq.get(str(sec_id)) or d_eq.get(int(sec_id)) or {}
+                    lp = d_item.get("last_price")
+                    if lp is not None and float(lp) > 0:
+                        live_ltp = round(float(lp), 2)
+    except Exception:
+        pass
+
+    if live_ltp is None and isinstance(quote, dict) and quote.get("ltp"):
+        try:
+            q_lp = float(quote.get("ltp"))
+            if q_lp > 0:
+                live_ltp = round(q_lp, 2)
+        except Exception:
+            pass
+
+    if live_ltp is not None and live_ltp > 0:
+        if isinstance(quote, dict):
+            quote["ltp"] = live_ltp
+        if candles:
+            import pytz
+            ist = pytz.timezone("Asia/Kolkata")
+            now_ist = datetime.now(ist)
+            last_bar = candles[-1]
+            last_dt = datetime.fromtimestamp(last_bar["timestamp"], ist)
+            if p_norm in ("D", "1M", "3M", "6M", "YTD", "1Y") and ScreenerEngine.is_market_open() and last_dt.date() < now_ist.date():
+                open_p = round(float(quote.get("open") or live_ltp), 2) if isinstance(quote, dict) else live_ltp
+                high_p = max(open_p, live_ltp, round(float(quote.get("high") or live_ltp), 2) if isinstance(quote, dict) else live_ltp)
+                low_p = min(open_p, live_ltp, round(float(quote.get("low") or live_ltp), 2) if isinstance(quote, dict) and quote.get("low") else live_ltp)
+                candles.append({
+                    "timestamp": int(now_ist.timestamp()),
+                    "label": now_ist.strftime("%d %b %Y"),
+                    "open": open_p,
+                    "high": high_p,
+                    "low": low_p,
+                    "close": live_ltp,
+                    "volume": int(quote.get("volume") or 0) if isinstance(quote, dict) else 0,
+                })
+            else:
+                last_bar["close"] = live_ltp
+                if live_ltp > last_bar["high"]:
+                    last_bar["high"] = live_ltp
+                if live_ltp < last_bar["low"]:
+                    last_bar["low"] = live_ltp
 
     period_change = 0.0
     period_change_pct = 0.0
