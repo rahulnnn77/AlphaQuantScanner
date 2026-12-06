@@ -22,6 +22,7 @@ _QUOTE_CACHE_TS: Dict[str, float] = {}
 _SEARCH_CACHE: Dict[str, Dict[str, Any]] = {}
 _HISTORY_CACHE: Dict[str, Dict[str, Any]] = {}
 _FO_DHAN_MAP_CACHE: Optional[Dict[str, Any]] = None
+_DHAN_AUTH_BAD: Dict[str, Any] = {"token": "", "until": 0.0}
 
 TIMEFRAME_KEYS = ["1D", "1W", "1M", "3M", "6M", "YTD", "1Y"]
 
@@ -1471,6 +1472,10 @@ def get_stock_chart_history(
         d_tok = session_manager.get_token()
         d_cid = session_manager.get_client_id()
         if d_tok and d_cid and sym not in INDEX_TICKER_MAP and sym not in CUSTOM_SECTOR_BASKETS:
+            # Skip live Dhan HTTP call if this exact token recently returned 401 (avoids 2s stall per chart click)
+            if _DHAN_AUTH_BAD["token"] == d_tok and time_mod.time() < _DHAN_AUTH_BAD["until"]:
+                d_tok = None
+        if d_tok and d_cid and sym not in INDEX_TICKER_MAP and sym not in CUSTOM_SECTOR_BASKETS:
             # Restrict live Dhan LTP calls strictly to Nifty F&O stocks to minimize server/API load
             global _FO_DHAN_MAP_CACHE
             if _FO_DHAN_MAP_CACHE is None:
@@ -1487,9 +1492,12 @@ def get_stock_chart_history(
                     "https://api.dhan.co/v2/marketfeed/ltp",
                     headers={"access-token": d_tok, "client-id": str(d_cid), "Content-Type": "application/json"},
                     json={"NSE_EQ": [int(sec_id)]},
-                    timeout=3,
+                    timeout=1.5,
                 )
-                if d_resp.status_code == 200:
+                if d_resp.status_code == 401:
+                    _DHAN_AUTH_BAD["token"] = d_tok
+                    _DHAN_AUTH_BAD["until"] = time_mod.time() + 60.0
+                elif d_resp.status_code == 200:
                     d_eq = d_resp.json().get("data", {}).get("NSE_EQ", {})
                     d_item = d_eq.get(str(sec_id)) or d_eq.get(int(sec_id)) or {}
                     lp = d_item.get("last_price")
