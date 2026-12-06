@@ -1034,3 +1034,110 @@ def get_company_terminal_data(
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+_DEFENDER_CACHE: Dict[str, Any] = {}
+
+
+@router.get("/defender-candles")
+def get_defender_candles(
+    timeframe: str = Query("monthly", description="Timeframe: daily, weekly, monthly, all"),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Defender Candles Scanner (Nifty F&O segment) across Daily, Weekly, and Monthly timeframes:
+    1. High / Low > 1.05 (at least 5% candle range)
+    2. |Open - Close| < (High - Low) * 0.30 (small centered body)
+    3. High - max(Open, Close) < (High - Low) * 0.50 (balanced upper wick)
+    4. min(Open, Close) - Low < (High - Low) * 0.50 (balanced lower wick)
+    """
+    import os, json, time
+    import yfinance as yf
+    import pandas as pd
+
+    tf_norm = (timeframe or "monthly").strip().lower()
+    if tf_norm not in ("daily", "weekly", "monthly", "all"):
+        tf_norm = "monthly"
+
+    now_ts = time.time()
+    ttl = 300.0 if ScreenerEngine.is_market_open() else 1800.0
+    tfs_to_run = ["daily", "weekly", "monthly"] if tf_norm == "all" else [tf_norm]
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    fo_path = os.path.join(base_dir, "fo_symbols.json")
+    try:
+        with open(fo_path, "r") as f:
+            fo_symbols = [s for s in json.load(f) if s and s != "DUMMYHEG"]
+    except Exception:
+        fo_symbols = []
+
+    tf_yf_map = {
+        "daily": ("10d", "1d"),
+        "weekly": ("2mo", "1wk"),
+        "monthly": ("6mo", "1mo"),
+    }
+
+    results_by_tf: Dict[str, List[Dict[str, Any]]] = {}
+    for tf_key in tfs_to_run:
+        cached = _DEFENDER_CACHE.get(tf_key)
+        if cached and (now_ts - cached["ts"] < ttl):
+            results_by_tf[tf_key] = cached["data"]
+            continue
+
+        yf_period, yf_interval = tf_yf_map[tf_key]
+        matched: List[Dict[str, Any]] = []
+        if fo_symbols:
+            tickers = [f"{s}.NS" for s in fo_symbols]
+            try:
+                df = yf.download(
+                    tickers=" ".join(tickers),
+                    period=yf_period,
+                    interval=yf_interval,
+                    group_by="ticker",
+                    threads=True,
+                    progress=False,
+                )
+                for sym in fo_symbols:
+                    tk = f"{sym}.NS"
+                    try:
+                        sub = df[tk] if isinstance(df.columns, pd.MultiIndex) and tk in df.columns.levels[0] else None
+                        if sub is None or sub.empty:
+                            continue
+                        sub = sub.dropna(subset=["Open", "High", "Low", "Close"])
+                        if sub.empty:
+                            continue
+                        last = sub.iloc[-1]
+                        o, h, l, c = float(last["Open"]), float(last["High"]), float(last["Low"]), float(last["Close"])
+                        if l <= 0 or h <= l:
+                            continue
+                        rng = h - l
+                        body = abs(o - c)
+                        upper_wick = h - max(o, c)
+                        lower_wick = min(o, c) - l
+                        if (h / l) > 1.05 and body < (rng * 0.30) and upper_wick < (rng * 0.50) and lower_wick < (rng * 0.50):
+                            matched.append({
+                                "symbol": sym,
+                                "timeframe": tf_key.upper(),
+                                "open": round(o, 2),
+                                "high": round(h, 2),
+                                "low": round(l, 2),
+                                "close": round(c, 2),
+                                "range_pct": round(((h / l) - 1.0) * 100.0, 2),
+                                "body_pct": round((body / rng) * 100.0, 1),
+                            })
+                    except Exception:
+                        continue
+            except Exception:
+                pass
+
+        matched.sort(key=lambda x: x["range_pct"], reverse=True)
+        _DEFENDER_CACHE[tf_key] = {"ts": now_ts, "data": matched}
+        results_by_tf[tf_key] = matched
+
+    return {
+        "status": "success",
+        "universe": "NIFTY F&O",
+        "timeframe": tf_norm,
+        "counts": {k: len(v) for k, v in results_by_tf.items()},
+        "data": results_by_tf if tf_norm == "all" else results_by_tf.get(tf_norm, []),
+    }

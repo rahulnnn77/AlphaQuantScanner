@@ -10387,8 +10387,9 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       ['mrl1', 'HPS Mean L1'],
       ['mrl2', 'HPS Mean L2'],
       ['mrl3', 'HPS Mean L3'],
+      ['defender', 'Defender Candles'],
     ];
-    const cdPass = (k, s, q, mr, hpsTfSet) => {
+    const cdPass = (k, s, q, mr, hpsTfSet, defenderSet) => {
       const ltp = s.ltp ?? q.ltp; if (!ltp) return false;
       const e21 = q.e21 ?? s.sma20, hps = q.e50 ?? s.ema50, e200 = q.e200 ?? s.sma200, h52 = q.h52 ?? s.high_52w, ath = q.ath != null ? Math.max(q.ath, ltp) : null;
       if (k === 'a21') return !!e21 && ltp >= e21;
@@ -10399,6 +10400,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       if (k === 'mrl1') return Boolean(mr?.level1?.has(s.symbol)) || (!mr && !!e200 && Math.abs(ltp - e200) / e200 <= 0.02);
       if (k === 'mrl2') return Boolean(mr?.level2?.has(s.symbol));
       if (k === 'mrl3') return Boolean(mr?.level3?.has(s.symbol));
+      if (k === 'defender') return Boolean(defenderSet?.has(s.symbol));
       return true;
     };
     const CD_FUND_CACHE = new Map();
@@ -10581,11 +10583,14 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
 
       const [mrByTf, setMrByTf] = useState({});
       const [hpsByTf, setHpsByTf] = useState({});
+      const [defenderByTf, setDefenderByTf] = useState({});
       const activeScanTf = tf === '1D' ? 'daily' : (tf === '1W' ? 'weekly' : 'monthly');
       const wantMrFilter = activeFilters.some(k => k === 'mrl1' || k === 'mrl2' || k === 'mrl3');
       const wantHpsTfFilter = activeScanTf !== 'daily' && activeFilters.some(k => k === 'nhps' || k === 'ohps');
+      const wantDefenderFilter = activeFilters.includes('defender');
       const mrSets = mrByTf[activeScanTf] || null;
       const hpsTfSet = wantHpsTfFilter ? (hpsByTf[activeScanTf] || null) : null;
+      const defenderSet = wantDefenderFilter ? (defenderByTf[activeScanTf] || null) : null;
 
       useEffect(() => {
         if (!wantMrFilter || mrByTf[activeScanTf]) return;
@@ -10620,12 +10625,26 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         return () => { dead = true; };
       }, [wantHpsTfFilter, activeScanTf, hpsByTf]);
 
+      useEffect(() => {
+        if (!wantDefenderFilter || defenderByTf[activeScanTf]) return;
+        let dead = false;
+        api.get(`/screener/defender-candles?timeframe=${activeScanTf}`).then(r => {
+          if (dead) return;
+          const arr = Array.isArray(r.data?.data) ? r.data.data : [];
+          const sset = new Set(arr.map(st => (st.symbol || '').toUpperCase()).filter(Boolean));
+          setDefenderByTf(prev => ({ ...prev, [activeScanTf]: sset }));
+        }).catch(() => {
+          if (!dead) setDefenderByTf(prev => ({ ...prev, [activeScanTf]: new Set() }));
+        });
+        return () => { dead = true; };
+      }, [wantDefenderFilter, activeScanTf, defenderByTf]);
+
       // rows in display order (drives both the rail and ↑/↓ walking)
       const { groups, flat } = useMemo(() => {
         if (!list) return { groups: [], flat: [] };
         const q = filterQ.trim().toUpperCase();
         let rows = (list.stocks || []).filter(s => !q || s.symbol.includes(q) || (s.name || '').toUpperCase().includes(q));
-        if (activeFilters.length) rows = rows.filter(s => { const lq = uni.live[s.symbol] || {}; return activeFilters.every(k => cdPass(k, s, lq, mrSets, hpsTfSet)); });
+        if (activeFilters.length) rows = rows.filter(s => { const lq = uni.live[s.symbol] || {}; return activeFilters.every(k => cdPass(k, s, lq, mrSets, hpsTfSet, defenderSet)); });
         const key = { val: s => (prefs.metric === 'rs' ? rsMap.get(s.symbol) : cdVal(s, prefs.metric, tf)), ltp: s => (s.isSector ? s.count : s.ltp), sym: s => (s.label || s.symbol) }[prefs.sort];
         if (key) {
           const m = prefs.dir === 'asc' ? 1 : -1;
@@ -10635,7 +10654,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         const g = [];
         (list.sectors || []).forEach(sec => { const r = rows.filter(s => s.sector === sec.sector); if (r.length) g.push({ id: sec.sector, sec, rows: r }); });
         return { groups: g, flat: g.flatMap(x => x.rows) };
-      }, [list, filterQ, prefs.sort, prefs.dir, prefs.group, prefs.metric, tf, activeFilters.join(','), activeFilters.length ? uni.live : null, wantMrFilter ? mrSets : null, wantHpsTfFilter ? hpsTfSet : null, prefs.metric === 'rs' ? rsMap : null]);
+      }, [list, filterQ, prefs.sort, prefs.dir, prefs.group, prefs.metric, tf, activeFilters.join(','), activeFilters.length ? uni.live : null, wantMrFilter ? mrSets : null, wantHpsTfFilter ? hpsTfSet : null, wantDefenderFilter ? defenderSet : null, prefs.metric === 'rs' ? rsMap : null]);
 
       const selSym = list ? prefs.sel?.[list.id] : null;
       const selRow = list ? ((list.stocks || []).find(s => s.symbol === selSym) || flat[0] || (list.stocks || [])[0] || null) : null;
