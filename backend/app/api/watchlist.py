@@ -1172,9 +1172,57 @@ def search_indian_stocks(
         logger.warning(f"Stock search error: {e}")
 
     q_up = query_str.upper()
+    q_norm = q_up.replace(" ", "_")
+    SEARCHABLE_INDICES = [
+        ("NIFTY", "NIFTY 50 Index"),
+        ("BANKNIFTY", "NIFTY Bank Index"),
+        ("NIFTY_500", "NIFTY 500 Index"),
+        ("NIFTY_MIDCAP", "NIFTY Midcap 50 Index"),
+        ("NIFTY_FIN_SERVICE", "NIFTY Financial Services Index"),
+        ("NIFTY_IT", "NIFTY IT Index"),
+        ("NIFTY_AUTO", "NIFTY Auto Index"),
+        ("NIFTY_PHARMA", "NIFTY Pharma Index"),
+        ("NIFTY_FMCG", "NIFTY FMCG Index"),
+        ("NIFTY_METAL", "NIFTY Metal Index"),
+        ("NIFTY_ENERGY", "NIFTY Energy Index"),
+        ("NIFTY_INFRA", "NIFTY Infrastructure Index"),
+        ("NIFTY_REALTY", "NIFTY Realty Index"),
+        ("NIFTY_PSU_BANK", "NIFTY PSU Bank Index"),
+        ("NIFTY_PVT_BANK", "NIFTY Private Bank Index"),
+        ("NIFTY_CONSUMPTION", "NIFTY India Consumption Index"),
+        ("NIFTY_PSE", "NIFTY PSE Index"),
+        ("NIFTY_DEFENCE", "NIFTY India Defence Index"),
+        ("NIFTY_OIL_GAS", "NIFTY Oil & Gas Index"),
+        ("NIFTY_HEALTHCARE", "NIFTY Healthcare Index"),
+        ("NIFTY_MNC", "NIFTY MNC Index"),
+        ("NIFTY_COMMODITIES", "NIFTY Commodities Index"),
+        ("NIFTY_MEDIA", "NIFTY Media Index"),
+    ]
+    existing_syms = {r["symbol"].upper() for r in results}
+    for idx_sym, idx_name in SEARCHABLE_INDICES:
+        if idx_sym in existing_syms:
+            continue
+        if q_up in idx_sym or q_norm in idx_sym or q_up in idx_name.upper():
+            results.append(
+                {
+                    "ticker": f"NSE:{idx_sym}",
+                    "symbol": idx_sym,
+                    "name": idx_name,
+                    "ltp": 0.0,
+                    "change_pct": 0.0,
+                    "change": 0.0,
+                    "volume": 0,
+                    "high_52w": 0.0,
+                    "low_52w": 0.0,
+                    "sector": "Index",
+                    "exchange": "NSE",
+                }
+            )
+
     results.sort(
         key=lambda x: (
             0 if x["symbol"].upper() == q_up else 1 if x["symbol"].upper().startswith(q_up) else 2,
+            0 if x.get("sector") == "Index" else 1,
             0 if x["exchange"] == "NSE" else 1,
         )
     )
