@@ -32,10 +32,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_admin
 from app.core.database import get_db
 from app.models.entities import BacktestShare, BacktestStrategy, User
 from app.schemas.backtest import (
+    AdminOptimizeRequest,
     BacktestPresetsResponse,
     BacktestRunRequest,
     JobStatusResponse,
@@ -81,7 +82,8 @@ def _cache_set(key: str, gz_bytes: bytes) -> None:
 @router.get("/presets", response_model=BacktestPresetsResponse)
 def list_backtest_presets(current_user: User = Depends(get_current_user)):
     """Returns dataset metadata and curated 1-click 'What If' strategy presets."""
-    return get_presets_payload()
+    payload = get_presets_payload()
+    return {**payload, "is_admin": current_user.role == "admin"}
 
 
 async def _result_gz(payload: BacktestRunRequest) -> bytes:
@@ -176,6 +178,24 @@ def queue_robustness(
     """Queues the robustness check (split halves, nearby settings, random picks, rolling alpha)."""
     try:
         job = backtest_jobs.submit_robustness(db, current_user.id, payload)
+    except backtest_jobs.JobRejected as e:
+        raise HTTPException(status_code=e.status_code, detail=e.detail)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    return backtest_jobs.job_payload(job)
+
+
+@router.post("/admin/optimize", response_model=JobStatusResponse)
+def queue_admin_optimize(
+    payload: AdminOptimizeRequest,
+    admin_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Admin-only: queue a permutation/combination parameter sweep with Top-N split-half validation."""
+    try:
+        job = backtest_jobs.submit_optimize(db, admin_user.id, payload)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
     except backtest_jobs.JobRejected as e:
         raise HTTPException(status_code=e.status_code, detail=e.detail)
     except FileNotFoundError as e:

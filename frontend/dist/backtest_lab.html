@@ -1198,6 +1198,236 @@
       .bt-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .modal-audit { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
+
+    /* ================= ADMIN STRATEGY OPTIMIZER ================= */
+    .opt-toggle-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .opt-toggle-btn:hover { background: var(--accent); color: #fff; }
+    .opt-toggle-btn.open { background: var(--accent); color: #fff; }
+
+    .opt-panel {
+      display: none;
+      margin-bottom: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--accent-border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow-card);
+    }
+    .opt-panel.open { display: block; }
+    .opt-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .opt-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .opt-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+    .opt-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .opt-presets {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .opt-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 1180px) { .opt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 680px) { .opt-grid { grid-template-columns: 1fr; } }
+    .opt-box {
+      background: var(--bg-sub);
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .opt-box-h {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .opt-axis-lbl {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      margin-bottom: 4px;
+    }
+    .opt-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .opt-chip {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: var(--bg-card);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .opt-chip:hover { color: var(--ink); border-color: var(--accent-border); }
+    .opt-chip.on {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    html.aq-bt-light .opt-chip.on {
+      background: #161E29;
+      color: #F8FAFC;
+      border-color: #161E29;
+    }
+    .opt-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      background: var(--bg-sub);
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+    }
+    .opt-count {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+    .opt-count.over { color: var(--red); font-weight: 700; }
+    .opt-prog-wrap {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: var(--bg-sub);
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+    }
+    .opt-prog-wrap.show { display: block; }
+    .opt-prog-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      margin-bottom: 6px;
+    }
+    .opt-prog-track {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--line-soft);
+      overflow: hidden;
+    }
+    .opt-prog-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+    .opt-winner {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--green-bg);
+      border: 1px solid var(--green-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .opt-winner-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .opt-winner-meta {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      margin-top: 3px;
+    }
+    .opt-split-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+    .opt-split-pill.good { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+    .opt-split-pill.ok { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+    .opt-split-pill.warn { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .opt-split-pill.bad { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+    .opt-table-wrap {
+      margin-top: 10px;
+      overflow-x: auto;
+      max-height: 440px;
+      overflow-y: auto;
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+    }
+    .opt-load-btn {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent);
+      cursor: pointer;
+    }
+    .opt-load-btn:hover { background: var(--accent); color: #fff; }
   </style>
 </head>
 <body>
@@ -1209,6 +1439,7 @@
         <p>Test "What If" stock setups across real historical Nifty F&amp;O stocks (2020–2026) with brokerage &amp; taxes included.</p>
       </div>
       <div class="bt-header-meta">
+        <button type="button" class="opt-toggle-btn" id="adminOptToggleBtn" style="display:none" onclick="toggleAdminOptimizer()">Admin Optimizer</button>
         <span class="bt-pill green" id="hdrUniversePill">Nifty F&amp;O Stocks · No Hindsight Bias</span>
         <span class="bt-pill" id="hdrDatePill">2020–2026 Daily</span>
         <span class="bt-pill accent" id="hdrComputePill">Ready</span>
@@ -1223,6 +1454,186 @@
 
     <!-- TOP 4 "WHAT IF" PRESET CARDS -->
     <section class="preset-strip" id="presetStrip" aria-label="Strategy Presets"></section>
+
+    <!-- ADMIN-ONLY STRATEGY OPTIMIZER PANEL -->
+    <section class="opt-panel" id="adminOptPanel" aria-label="Admin Strategy Optimizer">
+      <div class="opt-head">
+        <div>
+          <div class="opt-title">Strategy Optimizer <span class="opt-badge">Admin Only</span></div>
+          <div class="opt-sub">Sweep permutations &amp; combinations using your current universe, capital, and date range. Top 10 winners are automatically checked on 1st vs 2nd half to flag overfitting.</div>
+        </div>
+        <div class="opt-presets">
+          <button type="button" class="btn-outline" onclick="applyOptPreset('exits')">Quick Exit Sweep</button>
+          <button type="button" class="btn-outline" onclick="applyOptPreset('patterns')">Pattern + Exit Matrix</button>
+          <button type="button" class="btn-outline" onclick="applyOptPreset('full')">Full Filter + Sizing</button>
+          <button type="button" class="btn-outline" onclick="toggleAdminOptimizer()">Close</button>
+        </div>
+      </div>
+
+      <div class="opt-grid">
+        <!-- Col 1: Entry -->
+        <div class="opt-box">
+          <div class="opt-box-h">1. Entry Patterns</div>
+          <div>
+            <div class="opt-axis-lbl">Pattern</div>
+            <div class="opt-chips" data-axis="patterns">
+              <button type="button" class="opt-chip on" data-val="52w_high">52W High</button>
+              <button type="button" class="opt-chip" data-val="trendline_breakout">Trendline</button>
+              <button type="button" class="opt-chip" data-val="hps_alpha">HPS Alpha</button>
+            </div>
+          </div>
+          <div>
+            <div class="opt-axis-lbl">Breakout Lookback (for 52W High)</div>
+            <div class="opt-chips" data-axis="lookback_days">
+              <button type="button" class="opt-chip" data-val="20">20D</button>
+              <button type="button" class="opt-chip" data-val="50">50D</button>
+              <button type="button" class="opt-chip" data-val="63">63D</button>
+              <button type="button" class="opt-chip" data-val="126">126D</button>
+              <button type="button" class="opt-chip on" data-val="252">52W</button>
+              <button type="button" class="opt-chip" data-val="0">ATH</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Col 2: Filters -->
+        <div class="opt-box">
+          <div class="opt-box-h">2. Filters &amp; Ranking</div>
+          <div>
+            <div class="opt-axis-lbl">Above 200 SMA</div>
+            <div class="opt-chips" data-axis="above_sma200">
+              <button type="button" class="opt-chip on" data-val="true">Yes</button>
+              <button type="button" class="opt-chip" data-val="false">No</button>
+            </div>
+          </div>
+          <div>
+            <div class="opt-axis-lbl">Min Volume Ratio</div>
+            <div class="opt-chips" data-axis="min_vol_ratio_20d">
+              <button type="button" class="opt-chip" data-val="1">1.0x</button>
+              <button type="button" class="opt-chip on" data-val="1.2">1.2x</button>
+              <button type="button" class="opt-chip" data-val="1.5">1.5x</button>
+              <button type="button" class="opt-chip" data-val="2">2.0x</button>
+            </div>
+          </div>
+          <div>
+            <div class="opt-axis-lbl">Min ADX(14)</div>
+            <div class="opt-chips" data-axis="min_adx_14">
+              <button type="button" class="opt-chip on" data-val="0">Off</button>
+              <button type="button" class="opt-chip" data-val="15">15</button>
+              <button type="button" class="opt-chip" data-val="20">20</button>
+              <button type="button" class="opt-chip" data-val="25">25</button>
+            </div>
+          </div>
+          <div>
+            <div class="opt-axis-lbl">Tie-Breaker Rank</div>
+            <div class="opt-chips" data-axis="rank_by">
+              <button type="button" class="opt-chip on" data-val="rs_63d">RS 63D</button>
+              <button type="button" class="opt-chip" data-val="adx_14">ADX</button>
+              <button type="button" class="opt-chip" data-val="vol_ratio">Vol</button>
+              <button type="button" class="opt-chip" data-val="turnover">Turnover</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Col 3: Exits -->
+        <div class="opt-box">
+          <div class="opt-box-h">3. Exit Rules</div>
+          <div>
+            <div class="opt-axis-lbl">Stop Loss %</div>
+            <div class="opt-chips" data-axis="stop_loss_pct">
+              <button type="button" class="opt-chip" data-val="5">5%</button>
+              <button type="button" class="opt-chip on" data-val="7">7%</button>
+              <button type="button" class="opt-chip on" data-val="8">8%</button>
+              <button type="button" class="opt-chip on" data-val="10">10%</button>
+              <button type="button" class="opt-chip on" data-val="12">12%</button>
+              <button type="button" class="opt-chip" data-val="15">15%</button>
+            </div>
+          </div>
+          <div>
+            <div class="opt-axis-lbl">Trailing Exit</div>
+            <div class="opt-chips" data-axis="trailing_ma">
+              <button type="button" class="opt-chip on" data-val="ema_10">EMA 10</button>
+              <button type="button" class="opt-chip on" data-val="ema_21">EMA 21</button>
+              <button type="button" class="opt-chip on" data-val="ema_50">EMA 50</button>
+              <button type="button" class="opt-chip on" data-val="ema_63">EMA 63</button>
+              <button type="button" class="opt-chip" data-val="trailing_pct">Trail %</button>
+              <button type="button" class="opt-chip" data-val="none">None</button>
+            </div>
+          </div>
+          <div>
+            <div class="opt-axis-lbl">Profit Target %</div>
+            <div class="opt-chips" data-axis="target_pct">
+              <button type="button" class="opt-chip on" data-val="0">Off</button>
+              <button type="button" class="opt-chip" data-val="15">15%</button>
+              <button type="button" class="opt-chip" data-val="20">20%</button>
+              <button type="button" class="opt-chip" data-val="30">30%</button>
+              <button type="button" class="opt-chip" data-val="50">50%</button>
+            </div>
+          </div>
+          <div>
+            <div class="opt-axis-lbl">Move SL to Breakeven</div>
+            <div class="opt-chips" data-axis="move_sl_to_be_at_pct">
+              <button type="button" class="opt-chip on" data-val="0">Off</button>
+              <button type="button" class="opt-chip" data-val="10">+10%</button>
+              <button type="button" class="opt-chip" data-val="15">+15%</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Col 4: Sizing & Ranking -->
+        <div class="opt-box">
+          <div class="opt-box-h">4. Sizing &amp; Ranking</div>
+          <div>
+            <div class="opt-axis-lbl">Max Positions</div>
+            <div class="opt-chips" data-axis="max_positions">
+              <button type="button" class="opt-chip" data-val="5">5</button>
+              <button type="button" class="opt-chip on" data-val="10">10</button>
+              <button type="button" class="opt-chip" data-val="12">12</button>
+              <button type="button" class="opt-chip on" data-val="15">15</button>
+              <button type="button" class="opt-chip" data-val="20">20</button>
+            </div>
+          </div>
+          <div>
+            <div class="opt-axis-lbl">Rank Combinations By</div>
+            <select id="optRankBy" class="aq-select" style="width:100%">
+              <option value="cagr_pct">Highest CAGR %</option>
+              <option value="calmar">Highest Calmar (CAGR / DD)</option>
+              <option value="sharpe">Highest Sharpe Ratio</option>
+              <option value="profit_factor">Highest Profit Factor</option>
+              <option value="win_rate_pct">Highest Win Rate %</option>
+              <option value="total_return_pct">Highest Total Return %</option>
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div>
+              <div class="opt-axis-lbl">Min Trades</div>
+              <input id="optMinTrades" type="number" class="aq-input" style="width:100%" value="15" min="0" max="500">
+            </div>
+            <div>
+              <div class="opt-axis-lbl">Max DD Cap %</div>
+              <input id="optMaxDdCap" type="number" class="aq-input" style="width:100%" value="0" min="0" max="95" title="0 = no cap">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="opt-bar">
+        <div class="opt-count" id="optComboCount">32 combinations selected (max 250) + Top 10 split-half check</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span id="optErrInline" style="font-size:11.5px;color:var(--red);display:none"></span>
+          <button type="button" class="btn-run" id="optRunBtn" style="padding:8px 18px;font-size:12.5px" onclick="runAdminOptimizer()">Run Optimization</button>
+        </div>
+      </div>
+
+      <div class="opt-prog-wrap" id="optProgWrap">
+        <div class="opt-prog-top">
+          <span id="optProgStage">Starting optimization...</span>
+          <span id="optProgPct">0%</span>
+        </div>
+        <div class="opt-prog-track"><div class="opt-prog-fill" id="optProgFill"></div></div>
+      </div>
+
+      <div id="optResults" style="display:none"></div>
+    </section>
 
     <!-- MAIN 2-COLUMN WORKSPACE -->
     <div class="bt-grid">
@@ -2614,6 +3025,10 @@
             $('uniSegs').querySelector('[data-uni="TOP500_PIT"]').disabled = !hasTop;
             $('instSegs').querySelector('[data-inst="futures"]').disabled = !data.dataset_meta.futures_available;
           }
+        }
+        if (data.is_admin) {
+          const btn = $('adminOptToggleBtn');
+          if (btn) btn.style.display = 'inline-flex';
         }
         if (Array.isArray(data.presets) && data.presets.length) {
           presets = data.presets;
@@ -4072,6 +4487,331 @@
         new ResizeObserver(() => postHeight()).observe(document.body);
       }
     }
+
+    /* ================= ADMIN STRATEGY OPTIMIZER ================= */
+    const OPT_MAX_COMBOS = 250;
+    let optPollTimer = null;
+    let optLastRows = [];
+
+    function toggleAdminOptimizer() {
+      const panel = $('adminOptPanel');
+      const btn = $('adminOptToggleBtn');
+      const opening = !panel.classList.contains('open');
+      panel.classList.toggle('open', opening);
+      btn.classList.toggle('open', opening);
+      if (opening) updateOptComboCount();
+      postHeight();
+    }
+
+    function _readOptAxis(axis, parser) {
+      const wrap = document.querySelector(`#adminOptPanel .opt-chips[data-axis="${axis}"]`);
+      if (!wrap) return [];
+      return Array.from(wrap.querySelectorAll('.opt-chip.on')).map(b => parser(b.dataset.val));
+    }
+
+    function _setOptAxis(axis, values) {
+      const wrap = document.querySelector(`#adminOptPanel .opt-chips[data-axis="${axis}"]`);
+      if (!wrap) return;
+      const set = new Set(values.map(String));
+      wrap.querySelectorAll('.opt-chip').forEach(b => {
+        b.classList.toggle('on', set.has(String(b.dataset.val)));
+      });
+    }
+
+    function readOptGrid() {
+      return {
+        patterns: _readOptAxis('patterns', String),
+        lookback_days: _readOptAxis('lookback_days', v => parseInt(v, 10)),
+        above_sma200: _readOptAxis('above_sma200', v => v === 'true'),
+        min_vol_ratio_20d: _readOptAxis('min_vol_ratio_20d', parseFloat),
+        min_adx_14: _readOptAxis('min_adx_14', parseFloat),
+        rank_by: _readOptAxis('rank_by', String),
+        stop_loss_pct: _readOptAxis('stop_loss_pct', parseFloat),
+        trailing_ma: _readOptAxis('trailing_ma', String),
+        target_pct: _readOptAxis('target_pct', parseFloat),
+        move_sl_to_be_at_pct: _readOptAxis('move_sl_to_be_at_pct', parseFloat),
+        max_positions: _readOptAxis('max_positions', v => parseInt(v, 10)),
+      };
+    }
+
+    function calcOptComboCount(g) {
+      const pats = g.patterns.length ? g.patterns : [activePattern];
+      const lbs = g.lookback_days.length ? g.lookback_days : [parseInt($('cfgLookback').value, 10) || 252];
+      let entryPairs = 0;
+      for (const p of pats) entryPairs += (p === '52w_high') ? lbs.length : 1;
+      const mul = arr => Math.max(1, arr.length);
+      return entryPairs
+        * mul(g.above_sma200)
+        * mul(g.min_vol_ratio_20d)
+        * mul(g.min_adx_14)
+        * mul(g.rank_by)
+        * mul(g.stop_loss_pct)
+        * mul(g.trailing_ma)
+        * mul(g.target_pct)
+        * mul(g.move_sl_to_be_at_pct)
+        * mul(g.max_positions);
+    }
+
+    function updateOptComboCount() {
+      const g = readOptGrid();
+      const n = calcOptComboCount(g);
+      const el = $('optComboCount');
+      const btn = $('optRunBtn');
+      const runN = Math.min(n, OPT_MAX_COMBOS);
+      const estSec = Math.max(2, Math.round((runN + Math.min(10, runN) * 2) * 0.14));
+      el.classList.remove('over');
+      btn.disabled = false;
+      if (n > OPT_MAX_COMBOS) {
+        el.textContent = `${n.toLocaleString('en-IN')} combinations selected → Auto Smart-Sampling ${OPT_MAX_COMBOS} evenly across patterns · ~${estSec}s`;
+      } else {
+        el.textContent = `${n} combination${n === 1 ? '' : 's'} selected · ~${estSec}s incl. Top 10 split-half check`;
+      }
+    }
+
+    function applyOptPreset(name) {
+      if (name === 'exits') {
+        _setOptAxis('patterns', [activePattern]);
+        _setOptAxis('lookback_days', [parseInt($('cfgLookback').value, 10) || 252]);
+        _setOptAxis('above_sma200', [$('cfgSma200').checked ? 'true' : 'false']);
+        _setOptAxis('min_vol_ratio_20d', ['1.2']);
+        _setOptAxis('min_adx_14', ['0']);
+        _setOptAxis('rank_by', ['rs_63d']);
+        _setOptAxis('stop_loss_pct', ['5', '7', '8', '10', '12', '15']);
+        _setOptAxis('trailing_ma', ['ema_10', 'ema_21', 'ema_50', 'ema_63']);
+        _setOptAxis('target_pct', ['0']);
+        _setOptAxis('move_sl_to_be_at_pct', ['0']);
+        _setOptAxis('max_positions', [String(parseInt($('cfgMaxPos').value, 10) || 12)]);
+      } else if (name === 'patterns') {
+        _setOptAxis('patterns', ['52w_high', 'trendline_breakout', 'hps_alpha']);
+        _setOptAxis('lookback_days', ['63', '252', '0']);
+        _setOptAxis('above_sma200', ['true']);
+        _setOptAxis('min_vol_ratio_20d', ['1.2']);
+        _setOptAxis('min_adx_14', ['0']);
+        _setOptAxis('rank_by', ['rs_63d']);
+        _setOptAxis('stop_loss_pct', ['7', '10', '12']);
+        _setOptAxis('trailing_ma', ['ema_21', 'ema_50', 'ema_63', 'none']);
+        _setOptAxis('target_pct', ['0']);
+        _setOptAxis('move_sl_to_be_at_pct', ['0']);
+        _setOptAxis('max_positions', ['10', '15']);
+      } else if (name === 'full') {
+        _setOptAxis('patterns', ['52w_high', 'hps_alpha']);
+        _setOptAxis('lookback_days', ['126', '252']);
+        _setOptAxis('above_sma200', ['true', 'false']);
+        _setOptAxis('min_vol_ratio_20d', ['1', '1.5']);
+        _setOptAxis('min_adx_14', ['0', '15']);
+        _setOptAxis('rank_by', ['rs_63d']);
+        _setOptAxis('stop_loss_pct', ['7', '10', '12']);
+        _setOptAxis('trailing_ma', ['ema_21', 'ema_63']);
+        _setOptAxis('target_pct', ['0']);
+        _setOptAxis('move_sl_to_be_at_pct', ['0']);
+        _setOptAxis('max_positions', ['10', '15']);
+      }
+      updateOptComboCount();
+    }
+
+    async function runAdminOptimizer() {
+      const errEl = $('optErrInline');
+      errEl.style.display = 'none';
+      if (optPollTimer) { clearTimeout(optPollTimer); optPollTimer = null; }
+
+      const grid = readOptGrid();
+
+      const payload = {
+        base_config: readConfigFromForm(),
+        grid,
+        rank_by: $('optRankBy').value,
+        min_trades: Math.max(0, parseInt($('optMinTrades').value, 10) || 0),
+        max_drawdown_cap_pct: Math.max(0, parseFloat($('optMaxDdCap').value) || 0),
+        validate_top_n: 10,
+        max_results: 50,
+        max_samples: OPT_MAX_COMBOS,
+      };
+
+      const btn = $('optRunBtn');
+      btn.disabled = true;
+      btn.textContent = 'Running...';
+      $('optProgWrap').classList.add('show');
+      $('optProgStage').textContent = 'Submitting optimization job...';
+      $('optProgPct').textContent = '0%';
+      $('optProgFill').style.width = '2%';
+
+      try {
+        const res = await fetch('/api/v1/backtest/admin/optimize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || ('HTTP ' + res.status));
+        if (data.status === 'done' && data.result) {
+          finishOptJob(data.result);
+        } else {
+          pollOptJob(data.job_id);
+        }
+      } catch (e) {
+        errEl.textContent = e.message || 'Optimization failed';
+        errEl.style.display = 'inline';
+        $('optProgWrap').classList.remove('show');
+        btn.disabled = false;
+        btn.textContent = 'Run Optimization';
+      }
+    }
+
+    async function pollOptJob(jobId) {
+      try {
+        const res = await fetch(`/api/v1/backtest/jobs/${encodeURIComponent(jobId)}`, { headers: authHeaders() });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || ('HTTP ' + res.status));
+
+        const total = Math.max(1, data.total || 1);
+        const pct = Math.min(100, Math.round(((data.progress || 0) / total) * 100));
+        $('optProgStage').textContent = data.stage || 'Running...';
+        $('optProgPct').textContent = `${pct}% (${data.progress || 0}/${total})`;
+        $('optProgFill').style.width = `${Math.max(3, pct)}%`;
+
+        if (data.status === 'done' && data.result) {
+          finishOptJob(data.result);
+          return;
+        }
+        if (data.status === 'failed') {
+          throw new Error(data.error || 'Optimization job failed');
+        }
+        optPollTimer = setTimeout(() => pollOptJob(jobId), 800);
+      } catch (e) {
+        $('optErrInline').textContent = e.message || 'Polling failed';
+        $('optErrInline').style.display = 'inline';
+        $('optProgWrap').classList.remove('show');
+        $('optRunBtn').disabled = false;
+        $('optRunBtn').textContent = 'Run Optimization';
+      }
+    }
+
+    function finishOptJob(result) {
+      $('optProgWrap').classList.remove('show');
+      $('optRunBtn').disabled = false;
+      $('optRunBtn').textContent = 'Run Optimization';
+      renderOptResults(result);
+      postHeight();
+    }
+
+    function loadOptRow(idx) {
+      const row = optLastRows[idx];
+      if (!row || !row.config) return;
+      applyConfigToForm(row.config);
+      runBacktest();
+      const hero = document.querySelector('.hero-card');
+      if (hero) hero.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderOptResults(data) {
+      const host = $('optResults');
+      const rows = data.rows || [];
+      optLastRows = rows;
+      host.style.display = 'block';
+      if (!rows.length) {
+        host.innerHTML = '<div style="margin-top:10px;font-size:12.5px;color:var(--muted)">No valid combinations completed. Try loosening filters or widening the date range.</div>';
+        return;
+      }
+      const m = data.meta || {};
+      const best = rows[0];
+      const bk = best.kpis || {};
+      const bSplit = best.split;
+      const splitBadge = s => {
+        if (!s) return '<span style="color:var(--muted)">—</span>';
+        const h1 = s.h1_cagr_pct != null ? `${s.h1_cagr_pct >= 0 ? '+' : ''}${s.h1_cagr_pct.toFixed(1)}%` : '—';
+        const h2 = s.h2_cagr_pct != null ? `${s.h2_cagr_pct >= 0 ? '+' : ''}${s.h2_cagr_pct.toFixed(1)}%` : '—';
+        return `<span class="opt-split-pill ${s.status}" title="${escHtml(s.label)}">${h1} / ${h2}</span>`;
+      };
+
+      const fallbackNote = m.used_unfiltered_fallback
+        ? `<div style="margin-top:8px;font-size:11.5px;color:var(--amber)">No combination met the Min Trades (${m.min_trades}) / Max DD Cap (${m.max_drawdown_cap_pct}%) filter; showing best unfiltered results.</div>`
+        : '';
+
+      const winnerHtml = `
+        <div class="opt-winner">
+          <div>
+            <div class="opt-winner-title">#1 Best Combination: ${escHtml(best.label)}</div>
+            <div class="opt-winner-meta">
+              CAGR <strong>${bk.cagr_pct >= 0 ? '+' : ''}${bk.cagr_pct.toFixed(1)}%</strong>
+              · Alpha <strong>${bk.alpha_cagr_pct >= 0 ? '+' : ''}${bk.alpha_cagr_pct.toFixed(1)}%</strong>
+              · Max DD <strong>${bk.max_drawdown_pct.toFixed(1)}%</strong>
+              · Calmar <strong>${bk.calmar.toFixed(2)}</strong>
+              · Sharpe <strong>${bk.sharpe.toFixed(2)}</strong>
+              · PF <strong>${bk.profit_factor.toFixed(2)}</strong>
+              · Win <strong>${bk.win_rate_pct.toFixed(1)}%</strong>
+              · ${bk.total_trades} trades
+              ${bSplit ? ` · 1st/2nd Half: ${splitBadge(bSplit)}` : ''}
+            </div>
+          </div>
+          <button type="button" class="btn-run" style="padding:7px 14px;font-size:12px" onclick="loadOptRow(0)">Load #1 in Backtester</button>
+        </div>
+        <div style="margin-top:6px;font-family:var(--font-mono);font-size:11px;color:var(--muted)">
+          ${m.sampled ? `Smart-sampled ${m.tested_count} of ${Number(m.total_space || m.tested_count).toLocaleString('en-IN')} combos` : `Tested all ${m.tested_count} combos`} in ${(m.elapsed_ms / 1000).toFixed(1)}s · ${m.qualified_count} qualified · Ranked by ${escHtml(m.rank_by)} · Split date: ${escHtml(m.split_date || '—')}
+        </div>
+        ${fallbackNote}
+      `;
+
+      const bodyRows = rows.map((r, i) => {
+        const k = r.kpis;
+        const p = r.params || {};
+        const filterTag = [
+          p.above_sma200 ? '200SMA' : 'NoSMA',
+          `Vol≥${p.min_vol_ratio_20d}x`,
+          p.min_adx_14 > 0 ? `ADX≥${p.min_adx_14}` : null,
+          p.rank_by && p.rank_by !== 'rs_63d' ? p.rank_by : null,
+        ].filter(Boolean).join(' · ');
+        return `
+          <tr>
+            <td style="font-family:var(--font-mono);font-weight:700">${r.rank}</td>
+            <td>
+              <div style="font-weight:600;color:var(--ink)">${escHtml(r.label)}</div>
+              <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">${escHtml(filterTag)}</div>
+            </td>
+            <td style="font-family:var(--font-mono);font-weight:700;color:${k.cagr_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${k.cagr_pct >= 0 ? '+' : ''}${k.cagr_pct.toFixed(1)}%</td>
+            <td style="font-family:var(--font-mono);color:${k.alpha_cagr_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${k.alpha_cagr_pct >= 0 ? '+' : ''}${k.alpha_cagr_pct.toFixed(1)}%</td>
+            <td style="font-family:var(--font-mono);color:var(--red)">${k.max_drawdown_pct.toFixed(1)}%</td>
+            <td style="font-family:var(--font-mono)">${k.calmar.toFixed(2)}</td>
+            <td style="font-family:var(--font-mono)">${k.sharpe.toFixed(2)}</td>
+            <td style="font-family:var(--font-mono)">${k.profit_factor.toFixed(2)}</td>
+            <td style="font-family:var(--font-mono)">${k.win_rate_pct.toFixed(1)}%</td>
+            <td style="font-family:var(--font-mono)">${k.total_trades}</td>
+            <td>${splitBadge(r.split)}</td>
+            <td><button type="button" class="opt-load-btn" onclick="loadOptRow(${i})">Load</button></td>
+          </tr>
+        `;
+      }).join('');
+
+      host.innerHTML = winnerHtml + `
+        <div class="opt-table-wrap">
+          <table class="aq-table" style="font-size:11.5px">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Combination</th>
+                <th>CAGR</th>
+                <th>Alpha</th>
+                <th>Max DD</th>
+                <th>Calmar</th>
+                <th>Sharpe</th>
+                <th>PF</th>
+                <th>Win %</th>
+                <th>Trades</th>
+                <th>1st / 2nd Half</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>${bodyRows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    document.querySelectorAll('#adminOptPanel .opt-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        chip.classList.toggle('on');
+        updateOptComboCount();
+      });
+    });
 
     applyInitialTheme();
     initListeners();

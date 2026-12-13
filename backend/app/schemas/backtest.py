@@ -144,6 +144,7 @@ class BacktestPreset(BaseModel):
 class BacktestPresetsResponse(BaseModel):
     dataset_meta: Dict[str, Any]
     presets: List[BacktestPreset]
+    is_admin: bool = False
 
 
 class BacktestRunResponse(BaseModel):
@@ -218,3 +219,31 @@ class JobStatusResponse(BaseModel):
     created_at: Optional[str] = None
     finished_at: Optional[str] = None
     result: Optional[Dict[str, Any]] = None
+
+
+# ---------------------------------------------------------------- Admin Strategy Optimizer
+
+class OptimizeGridConfig(BaseModel):
+    """Parameter axes to sweep. Empty lists keep the corresponding value from base_config."""
+    patterns: List[Literal["52w_high", "trendline_breakout", "hps_alpha"]] = Field(default_factory=list)
+    lookback_days: List[int] = Field(default_factory=list)
+    above_sma200: List[bool] = Field(default_factory=list)
+    min_vol_ratio_20d: List[float] = Field(default_factory=list)
+    min_adx_14: List[float] = Field(default_factory=list)
+    rank_by: List[Literal["rs_63d", "adx_14", "vol_ratio", "turnover"]] = Field(default_factory=list)
+    stop_loss_pct: List[float] = Field(default_factory=list)
+    trailing_ma: List[Literal["none", "ema_10", "ema_21", "ema_50", "sma_50", "ema_63", "hps_alpha", "trailing_pct"]] = Field(default_factory=list)
+    target_pct: List[float] = Field(default_factory=list)
+    move_sl_to_be_at_pct: List[float] = Field(default_factory=list)
+    max_positions: List[int] = Field(default_factory=list)
+
+
+class AdminOptimizeRequest(BaseModel):
+    base_config: BacktestRunRequest = Field(default_factory=BacktestRunRequest)
+    grid: OptimizeGridConfig = Field(default_factory=OptimizeGridConfig)
+    rank_by: Literal["cagr_pct", "calmar", "sharpe", "profit_factor", "win_rate_pct", "total_return_pct"] = "cagr_pct"
+    min_trades: int = Field(default=15, ge=0, le=500)
+    max_drawdown_cap_pct: float = Field(default=0.0, ge=0.0, le=95.0)
+    validate_top_n: int = Field(default=10, ge=0, le=15)
+    max_results: int = Field(default=50, ge=5, le=100)
+    max_samples: int = Field(default=250, ge=25, le=500)

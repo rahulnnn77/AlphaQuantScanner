@@ -11,6 +11,7 @@ Background queue for robustness checks (each is ~230 engine runs, too slow to an
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 import time
@@ -23,11 +24,17 @@ from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.models.entities import BacktestJob
-from app.schemas.backtest import BacktestRunRequest
-from app.services.backtest_engine import compute_config_hash, get_store
+from app.schemas.backtest import AdminOptimizeRequest, BacktestRunRequest
+from app.services.backtest_engine import ENGINE_VERSION, compute_config_hash, get_store
+from app.services.backtest_optimizer import (
+    OPTIMIZER_VERSION,
+    run_optimization,
+    total_optimize_steps,
+)
 from app.services.backtest_robustness import ROBUSTNESS_VERSION, RANDOM_RUNS, robustness_report, total_steps
 
 KIND = "robustness"
+KIND_OPTIMIZE = "optimize"
 HEARTBEAT_SECS = 1.0
 STALE_RUNNING = timedelta(minutes=3)   # no heartbeat for this long => the worker is gone
 STALE_QUEUED = timedelta(minutes=30)
@@ -48,6 +55,18 @@ class JobRejected(Exception):
 def job_hash(req: BacktestRunRequest, runs: int) -> str:
     store = get_store()
     return f"{compute_config_hash(req, store.meta.get('dataset_version', 'v1'))}:r{ROBUSTNESS_VERSION}:n{runs}"
+
+
+def optimize_job_hash(req: AdminOptimizeRequest) -> str:
+    store = get_store()
+    payload = {
+        "engine_version": ENGINE_VERSION,
+        "dataset_version": store.meta.get("dataset_version", "v1"),
+        "optimizer_version": OPTIMIZER_VERSION,
+        "req": req.model_dump(mode="json", by_alias=True),
+    }
+    blob = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return f"opt:{hashlib.sha256(blob).hexdigest()[:24]}"
 
 
 def _expire_if_stale(db: Session, job: BacktestJob, now: Optional[datetime] = None) -> None:
@@ -129,7 +148,75 @@ def submit_robustness(db: Session, user_id: int, req: BacktestRunRequest,
     return job
 
 
-def _run_and_release(job_id: str, runs: int) -> None:
+def submit_optimize(
+    db: Session,
+    user_id: int,
+    req: AdminOptimizeRequest,
+    start: Optional[Callable[[str], None]] = None,
+) -> BacktestJob:
+    """Create (or reuse) an admin strategy optimization job."""
+    global _IN_FLIGHT
+    total = total_optimize_steps(req)  # raises ValueError if empty or > MAX_OPTIMIZE_COMBOS
+    h = optimize_job_hash(req)
+
+    for job in db.query(BacktestJob).filter(
+        BacktestJob.user_id == user_id,
+        BacktestJob.status.in_(("queued", "running")),
+    ).all():
+        _expire_if_stale(db, job)
+
+    active = db.query(BacktestJob).filter(
+        BacktestJob.user_id == user_id,
+        BacktestJob.status.in_(("queued", "running")),
+    ).first()
+    if active is not None:
+        if active.config_hash == h:
+            return active
+        raise JobRejected(409, "A background backtest job is already running for you. Wait for it to finish.")
+
+    now = datetime.utcnow()
+    job = BacktestJob(
+        id=uuid.uuid4().hex,
+        user_id=user_id,
+        kind=KIND_OPTIMIZE,
+        config=req.model_dump(mode="json", by_alias=True),
+        config_hash=h,
+        created_at=now,
+        updated_at=now,
+    )
+
+    done = (
+        db.query(BacktestJob)
+        .filter(BacktestJob.config_hash == h, BacktestJob.status == "done")
+        .order_by(BacktestJob.finished_at.desc())
+        .first()
+    )
+    if done is not None:
+        job.status, job.stage = "done", "Finished (reused identical earlier sweep)"
+        job.progress = job.total = done.total
+        job.result, job.finished_at = done.result, now
+        db.add(job)
+        db.commit()
+        return job
+
+    with _LOCK:
+        if start is None and _IN_FLIGHT >= MAX_QUEUED_PER_PROCESS:
+            raise JobRejected(429, "The backtest job queue is full. Try again in a minute.")
+        if start is None:
+            _IN_FLIGHT += 1
+
+    job.status, job.stage, job.total = "queued", "Waiting in the queue", total
+    db.add(job)
+    db.commit()
+
+    if start is not None:
+        start(job.id)
+    else:
+        _EXECUTOR.submit(_run_and_release, job.id, None)
+    return job
+
+
+def _run_and_release(job_id: str, runs: Optional[int]) -> None:
     global _IN_FLIGHT
     try:
         run_job(job_id, runs)
@@ -159,12 +246,16 @@ def run_job(job_id: str, runs: Optional[int] = None,
             db.commit()
 
         try:
-            req = BacktestRunRequest.model_validate(job.config)
-            report = robustness_report(req, runs=runs, progress=progress)
+            if job.kind == KIND_OPTIMIZE:
+                opt_req = AdminOptimizeRequest.model_validate(job.config)
+                report = run_optimization(opt_req, progress=progress)
+            else:
+                req = BacktestRunRequest.model_validate(job.config)
+                report = robustness_report(req, runs=runs, progress=progress)
             job.result = json.dumps(report, separators=(",", ":"))
             job.status, job.stage, job.progress = "done", "Finished", job.total
         except Exception as exc:  # report the failure to the poller instead of hanging
-            job.status, job.error = "failed", f"The check failed: {exc}"
+            job.status, job.error = "failed", f"The job failed: {exc}"
         job.finished_at = job.updated_at = datetime.utcnow()
         db.commit()
     finally:
