@@ -47,7 +47,7 @@ from app.schemas.backtest import (
     StrategySaveRequest,
     StrategyUpdateRequest,
 )
-from app.services import backtest_jobs
+from app.services import backtest_jobs, backtest_signals
 from app.services.backtest_engine import (
     ENGINE_VERSION,
     compute_config_hash,
@@ -225,8 +225,17 @@ def _iso(dt):
 
 
 def _strategy_out(row: BacktestStrategy) -> dict:
-    return {"id": row.id, "name": row.name, "config": row.config,
-            "created_at": _iso(row.created_at), "updated_at": _iso(row.updated_at)}
+    return {
+        "id": row.id,
+        "name": row.name,
+        "config": row.config,
+        "alert_enabled": bool(getattr(row, "alert_enabled", False)),
+        "alert_telegram": bool(getattr(row, "alert_telegram", True)),
+        "alert_email": bool(getattr(row, "alert_email", True)),
+        "last_alert_date": getattr(row, "last_alert_date", None),
+        "created_at": _iso(row.created_at),
+        "updated_at": _iso(row.updated_at),
+    }
 
 
 def _own_strategy(db: Session, user: User, strategy_id: int) -> BacktestStrategy:
@@ -239,6 +248,7 @@ def _own_strategy(db: Session, user: User, strategy_id: int) -> BacktestStrategy
 
 @router.get("/strategies", response_model=List[StrategyOut])
 def list_strategies(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    backtest_signals.ensure_strategy_alert_columns(db)
     rows = (db.query(BacktestStrategy).filter(BacktestStrategy.user_id == current_user.id)
             .order_by(BacktestStrategy.updated_at.desc()).all())
     return [_strategy_out(r) for r in rows]
@@ -248,6 +258,7 @@ def list_strategies(current_user: User = Depends(get_current_user), db: Session 
 def save_strategy(body: StrategySaveRequest, current_user: User = Depends(get_current_user),
                   db: Session = Depends(get_db)):
     """Saves settings under a name. Saving an existing name overwrites it."""
+    backtest_signals.ensure_strategy_alert_columns(db)
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="Give the strategy a name.")
@@ -259,7 +270,14 @@ def save_strategy(body: StrategySaveRequest, current_user: User = Depends(get_cu
         if n >= MAX_STRATEGIES_PER_USER:
             raise HTTPException(status_code=409,
                                 detail=f"You can save up to {MAX_STRATEGIES_PER_USER} strategies. Delete one first.")
-        row = BacktestStrategy(user_id=current_user.id, name=name, config=cfg)
+        row = BacktestStrategy(
+            user_id=current_user.id,
+            name=name,
+            config=cfg,
+            alert_enabled=bool(body.alert_enabled),
+            alert_telegram=bool(body.alert_telegram),
+            alert_email=bool(body.alert_email),
+        )
         db.add(row)
     else:
         row.config, row.updated_at = cfg, datetime.utcnow()
@@ -271,11 +289,18 @@ def save_strategy(body: StrategySaveRequest, current_user: User = Depends(get_cu
 @router.patch("/strategies/{strategy_id}", response_model=StrategyOut)
 def update_strategy(strategy_id: int, body: StrategyUpdateRequest,
                     current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    backtest_signals.ensure_strategy_alert_columns(db)
     row = _own_strategy(db, current_user, strategy_id)
     if body.name is not None:
         row.name = body.name.strip()
     if body.config is not None:
         row.config = body.config.model_dump(mode="json", by_alias=True)
+    if body.alert_enabled is not None:
+        row.alert_enabled = bool(body.alert_enabled)
+    if body.alert_telegram is not None:
+        row.alert_telegram = bool(body.alert_telegram)
+    if body.alert_email is not None:
+        row.alert_email = bool(body.alert_email)
     row.updated_at = datetime.utcnow()
     try:
         db.commit()
@@ -284,6 +309,89 @@ def update_strategy(strategy_id: int, body: StrategyUpdateRequest,
         raise HTTPException(status_code=409, detail="You already have a strategy with that name.")
     db.refresh(row)
     return _strategy_out(row)
+
+
+@router.post("/signals/scan")
+def scan_live_strategy_signals(
+    payload: BacktestRunRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """On-demand live/EOD Nifty F&O signal scan for the current strategy settings."""
+    try:
+        return backtest_signals.scan_signals_for_config(payload)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Signal scan failed: {e}")
+
+
+@router.get("/signals/candles")
+def fetch_signal_candles(
+    symbol: str = Query(..., min_length=1, max_length=32),
+    bars: int = Query(35, ge=10, le=120),
+    pattern: Optional[str] = Query(None),
+    pivot_k: int = Query(8, ge=3, le=8),
+    current_user: User = Depends(get_current_user),
+):
+    """Returns recent daily OHLC bars + optional trendline/EMA63 overlays for a Nifty F&O signal stock."""
+    try:
+        return backtest_signals.get_fo_recent_candles(symbol, bars=bars, pattern=pattern, pivot_k=pivot_k)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to load candles: {e}")
+
+
+@router.get("/signals/candles-batch")
+def fetch_signal_candles_batch(
+    symbols: str = Query(..., description="Comma-separated Nifty F&O symbols (max 25)"),
+    bars: int = Query(60, ge=10, le=120),
+    pattern: Optional[str] = Query(None),
+    pivot_k: int = Query(8, ge=3, le=8),
+    current_user: User = Depends(get_current_user),
+):
+    """Single-call batched daily OHLC bars + trendline/EMA63 overlays for the Strategy Alerts Charts Grid view."""
+    try:
+        syms = [s.strip().upper() for s in symbols.split(",") if s.strip()][:25]
+        out = {}
+        overlays = {}
+        for s in syms:
+            res = backtest_signals.get_fo_recent_candles(s, bars=bars, pattern=pattern, pivot_k=pivot_k)
+            out[s] = res.get("candles", [])
+            overlays[s] = {
+                "trendline": res.get("trendline", []),
+                "trendline_pivots": res.get("trendline_pivots", []),
+                "ema63": res.get("ema63", []),
+            }
+        return {"candles_by_symbol": out, "overlays_by_symbol": overlays}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to load batch candles: {e}")
+
+
+@router.get("/signals/history")
+def fetch_strategy_signal_history(
+    strategy_id: int = Query(...),
+    days: int = Query(14, ge=1, le=60),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Returns recent daily alert history for a user's saved strategy."""
+    _own_strategy(db, current_user, strategy_id)
+    return {"items": backtest_signals.get_strategy_signal_history(db, current_user.id, strategy_id, days=days)}
+
+
+@router.post("/strategies/{strategy_id}/test-alert")
+def send_strategy_test_alert(
+    strategy_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Evaluates today's live Nifty F&O signals for this saved strategy and sends a Telegram/Email alert now."""
+    backtest_signals.ensure_strategy_alert_columns(db)
+    row = _own_strategy(db, current_user, strategy_id)
+    try:
+        cfg = BacktestRunRequest.model_validate(row.config)
+        scan = backtest_signals.scan_signals_for_config(cfg)
+        delivery = backtest_signals.deliver_strategy_alert(db, row, current_user, scan, force=True)
+        return {"strategy": row.name, "scan": scan, "delivery": delivery}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Test alert failed: {e}")
 
 
 @router.delete("/strategies/{strategy_id}", status_code=204)

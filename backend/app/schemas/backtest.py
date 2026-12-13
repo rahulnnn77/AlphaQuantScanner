@@ -173,17 +173,27 @@ class TradeChartResponse(BaseModel):
 class StrategySaveRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     config: BacktestRunRequest
+    alert_enabled: bool = False
+    alert_telegram: bool = True
+    alert_email: bool = True
 
 
 class StrategyUpdateRequest(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=80)
     config: Optional[BacktestRunRequest] = None
+    alert_enabled: Optional[bool] = None
+    alert_telegram: Optional[bool] = None
+    alert_email: Optional[bool] = None
 
 
 class StrategyOut(BaseModel):
     id: int
     name: str
     config: Dict[str, Any]
+    alert_enabled: bool = False
+    alert_telegram: bool = True
+    alert_email: bool = True
+    last_alert_date: Optional[str] = None
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
 

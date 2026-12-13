@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, JSON, ForeignKey, UniqueConstraint, LargeBinary
+from sqlalchemy import Column, Integer, Float, String, Boolean, DateTime, Text, JSON, ForeignKey, UniqueConstraint, LargeBinary
 from datetime import datetime
 from app.core.database import Base
 
@@ -137,8 +137,31 @@ class BacktestStrategy(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     name = Column(String(80), nullable=False)
     config = Column(JSON, nullable=False)
+    alert_enabled = Column(Boolean, default=False, nullable=False)
+    alert_telegram = Column(Boolean, default=True, nullable=False)
+    alert_email = Column(Boolean, default=True, nullable=False)
+    last_alert_date = Column(String(10), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class StrategySignalLog(Base):
+    """Deduplication log for daily strategy signal alerts."""
+    __tablename__ = "strategy_signal_logs"
+    __table_args__ = (
+        UniqueConstraint("strategy_id", "signal_date", "symbol", "signal_kind", name="uq_strat_sig_dedup"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    strategy_id = Column(Integer, ForeignKey("backtest_strategies.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    signal_date = Column(String(10), nullable=False, index=True)
+    symbol = Column(String(32), nullable=False)
+    signal_kind = Column(String(24), nullable=False)
+    close_price = Column(Float, nullable=True)
+    trigger_price = Column(Float, nullable=True)
+    stop_loss_price = Column(Float, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 
 class BacktestShare(Base):

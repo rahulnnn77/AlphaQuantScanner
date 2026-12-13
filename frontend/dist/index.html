@@ -3396,7 +3396,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           <iframe
             ref={iframeRef}
             onLoad={() => syncIframeTheme(getCurLight())}
-            src={`/backtest_lab.html?embedded=1${btShareId ? '&share=' + encodeURIComponent(btShareId) : ''}`}
+            src={`/backtest_lab.html?embedded=1&v=signals1${btShareId ? '&share=' + encodeURIComponent(btShareId) : ''}`}
             title="AlphaQuant Strategy Backtesting Lab"
             scrolling="no"
             className="w-full h-full border-0 block transition-opacity duration-150"
@@ -3431,6 +3431,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       const [mobileNavOpen, setMobileNavOpen] = useState(false);
       const [adminMenuOpen, setAdminMenuOpen] = useState(false);
       const [hpsMenuOpen, setHpsMenuOpen] = useState(false);
+      const [signalsMenuOpen, setSignalsMenuOpen] = useState(false);
       const [globalQuery, setGlobalQuery] = useState('');
       const [globalResults, setGlobalResults] = useState([]);
       const [globalOpen, setGlobalOpen] = useState(false);
@@ -3783,6 +3784,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         setMobileNavOpen(false);
         setAdminMenuOpen(false);
         setHpsMenuOpen(false);
+        setSignalsMenuOpen(false);
       };
 
       return (
@@ -3903,7 +3905,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                 <div className="relative h-full flex items-center shrink-0">
                   <button
                     data-aqm-on={['hps', 'hps_selected', 'hps_mean_reversion'].includes(activeNav) ? '1' : undefined}
-                    onClick={(e) => { e.stopPropagation(); setAdminMenuOpen(false); setHpsMenuOpen(!hpsMenuOpen); }}
+                    onClick={(e) => { e.stopPropagation(); setAdminMenuOpen(false); setSignalsMenuOpen(false); setHpsMenuOpen(!hpsMenuOpen); }}
                     className={`h-full inline-flex items-center space-x-1 border-b-2 whitespace-nowrap transition-colors ${
                       ['hps', 'hps_selected', 'hps_mean_reversion'].includes(activeNav)
                         ? 'border-cyan-400 text-white font-semibold'
@@ -3934,8 +3936,38 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                   )}
                 </div>
 
+                {/* Strategy Signals Dropdown: NIFTY Weekly Position / Saved Strategies */}
+                <div className="relative h-full flex items-center shrink-0">
+                  <button
+                    data-aqm-on={['weekly_position', 'strategy_signals'].includes(activeNav) ? '1' : undefined}
+                    onClick={(e) => { e.stopPropagation(); setAdminMenuOpen(false); setHpsMenuOpen(false); setSignalsMenuOpen(!signalsMenuOpen); }}
+                    className={`h-full inline-flex items-center space-x-1 border-b-2 whitespace-nowrap transition-colors ${
+                      ['weekly_position', 'strategy_signals'].includes(activeNav)
+                        ? 'border-cyan-400 text-white font-semibold'
+                        : 'border-transparent text-slate-400 hover:text-slate-200 font-medium'
+                    }`}
+                  >
+                    <span>{activeNav === 'weekly_position' ? 'NIFTY Weekly' : activeNav === 'strategy_signals' ? 'Saved Strategies' : 'Strategy Signals'}</span>
+                    <span className="text-[10px] opacity-60">▾</span>
+                  </button>
+                  {signalsMenuOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setSignalsMenuOpen(false)} />
+                      <div className="absolute left-0 top-[calc(100%+4px)] w-52 bg-[#0E1420] border border-white/[0.1] rounded-lg shadow-2xl p-1.5 z-50 flex flex-col space-y-0.5 text-[12.5px]">
+                        <button onClick={() => handleSelectNav('weekly_position')} className={`w-full flex items-center justify-between px-3 py-2 rounded-md transition-colors ${activeNav === 'weekly_position' ? 'bg-white/[0.08] text-white font-semibold' : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'}`}>
+                          <span>NIFTY Weekly Position</span>
+                          {activeNav === 'weekly_position' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>}
+                        </button>
+                        <button onClick={() => handleSelectNav('strategy_signals')} className={`w-full flex items-center justify-between px-3 py-2 rounded-md transition-colors ${activeNav === 'strategy_signals' ? 'bg-white/[0.08] text-white font-semibold' : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'}`}>
+                          <span>Saved Strategies</span>
+                          {activeNav === 'strategy_signals' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+
                 {[
-                  ['weekly_position', 'Weekly Position'],
                   ['backtest', 'Strategy Backtest'],
                   ['watchlist', 'Watchlist'],
                 ].map(([key, label]) => (
@@ -4226,6 +4258,17 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                   </button>
 
                   <button
+                    onClick={() => handleSelectNav('strategy_signals')}
+                    className={`apple-nav-pill w-full flex items-center px-3.5 py-2.5 rounded-lg font-medium ${
+                      activeNav === 'strategy_signals'
+                        ? 'aq-nav-active-pill'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
+                    }`}
+                  >
+                    <span>Strategy Signals</span>
+                  </button>
+
+                  <button
                     onClick={() => handleSelectNav('backtest')}
                     className={`apple-nav-pill w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg font-medium ${
                       activeNav === 'backtest'
@@ -4409,6 +4452,9 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                   )}
                   {activeNav === 'weekly_position' && (
                     <WeeklyPositionSection />
+                  )}
+                  {activeNav === 'strategy_signals' && (
+                    <StrategySignalsSection onSelectStock={setSelectedStock} onOpenBacktest={() => handleSelectNav('backtest')} />
                   )}
                   {activeNav === 'backtest' && (
                     <BacktestingLabSection user={user} />
@@ -7532,6 +7578,952 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
     }
 
     // ----------------- WEEKLY POSITION STRATEGY SECTION ----------------- //
+    function StrategyLwChart({ bars, entryLvl, stopLvl, trendline = [], pivots = [], ema63 = [], signalStatus = 'triggered', height = 230 }) {
+      const boxRef = React.useRef(null);
+
+      useEffect(() => {
+        const el = boxRef.current;
+        if (!el || !bars || !bars.length || !window.LightweightCharts) return;
+        el.innerHTML = '';
+        const isLight = localStorage.getItem('aq_chart_theme') === 'light' || document.documentElement.classList.contains('aq-hps-light');
+        const bg = isLight ? '#ffffff' : '#161a20';
+        const txt = isLight ? '#334155' : '#8b95a1';
+        const grid = isLight ? '#f1f5f9' : '#222831';
+        const border = isLight ? '#cbd5e1' : '#39414d';
+        const up = isLight ? '#089981' : '#3ecf7d';
+        const dn = isLight ? '#f23645' : '#ff6b5e';
+
+        let chart = null;
+        let ro = null;
+        try {
+          chart = LightweightCharts.createChart(el, {
+            width: el.clientWidth || 440,
+            height,
+            layout: {
+              background: { type: 'solid', color: bg },
+              textColor: txt,
+              fontSize: 11,
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+            },
+            grid: {
+              vertLines: { color: grid, style: 4 },
+              horzLines: { color: grid, style: 4 },
+            },
+            crosshair: { mode: 0 },
+            rightPriceScale: { borderColor: border },
+            timeScale: { borderColor: border, rightOffset: 3, timeVisible: false },
+            handleScroll: true,
+            handleScale: true,
+          });
+
+          const series = chart.addCandlestickSeries({
+            upColor: up,
+            downColor: dn,
+            borderUpColor: up,
+            borderDownColor: dn,
+            wickUpColor: isLight ? '#089981' : '#8b95a1',
+            wickDownColor: isLight ? '#f23645' : '#8b95a1',
+          });
+
+          const byTime = new Map();
+          bars.forEach(b => {
+            if (b && b.date && Number(b.open) > 0 && Number(b.close) > 0) {
+              byTime.set(String(b.date), {
+                time: String(b.date),
+                open: Number(b.open),
+                high: Number(b.high),
+                low: Number(b.low),
+                close: Number(b.close),
+              });
+            }
+          });
+          const data = Array.from(byTime.values()).sort((a, b) => a.time.localeCompare(b.time));
+          if (data.length) {
+            series.setData(data);
+            const markers = [];
+            (pivots || []).forEach(pv => {
+              if (pv && pv.time && byTime.has(String(pv.time))) {
+                markers.push({
+                  time: String(pv.time),
+                  position: 'aboveBar',
+                  color: '#f59e0b',
+                  shape: 'circle',
+                  text: pv.label || 'P',
+                });
+              }
+            });
+            const lastBar = data[data.length - 1];
+            const isTrig = signalStatus === 'triggered' || signalStatus === 'history';
+            markers.push({
+              time: lastBar.time,
+              position: 'belowBar',
+              color: isTrig ? up : '#f59e0b',
+              shape: isTrig ? 'arrowUp' : 'circle',
+              text: isTrig ? 'BUY' : 'ARMED',
+            });
+            markers.sort((a, b) => a.time.localeCompare(b.time));
+            series.setMarkers(markers);
+          }
+
+          if (Array.isArray(trendline) && trendline.length >= 2) {
+            const tlSeries = chart.addLineSeries({
+              color: '#f59e0b',
+              lineWidth: 2,
+              priceLineVisible: false,
+              lastValueVisible: false,
+            });
+            const tlMap = new Map();
+            trendline.forEach(pt => {
+              if (pt && pt.time && Number(pt.value) > 0) tlMap.set(String(pt.time), { time: String(pt.time), value: Number(pt.value) });
+            });
+            const tlData = Array.from(tlMap.values()).sort((a, b) => a.time.localeCompare(b.time));
+            if (tlData.length >= 2) tlSeries.setData(tlData);
+          }
+
+          if (Array.isArray(ema63) && ema63.length >= 2) {
+            const eSeries = chart.addLineSeries({
+              color: '#38bdf8',
+              lineWidth: 1.5,
+              priceLineVisible: false,
+              lastValueVisible: false,
+            });
+            const eMap = new Map();
+            ema63.forEach(pt => {
+              if (pt && pt.time && Number(pt.value) > 0) eMap.set(String(pt.time), { time: String(pt.time), value: Number(pt.value) });
+            });
+            const eData = Array.from(eMap.values()).sort((a, b) => a.time.localeCompare(b.time));
+            if (eData.length >= 2) eSeries.setData(eData);
+          }
+
+          if (entryLvl > 0) {
+            series.createPriceLine({
+              price: Number(entryLvl),
+              color: up,
+              lineWidth: 1.5,
+              lineStyle: 2,
+              axisLabelVisible: true,
+              title: 'Entry',
+            });
+          }
+          if (stopLvl > 0) {
+            series.createPriceLine({
+              price: Number(stopLvl),
+              color: dn,
+              lineWidth: 1.5,
+              lineStyle: 2,
+              axisLabelVisible: true,
+              title: 'SL',
+            });
+          }
+
+          chart.timeScale().fitContent();
+
+          if (typeof ResizeObserver !== 'undefined') {
+            ro = new ResizeObserver(() => {
+              if (chart && el.clientWidth > 0) chart.applyOptions({ width: el.clientWidth });
+            });
+            ro.observe(el);
+          }
+        } catch (err) {
+          console.error('StrategyLwChart error:', err);
+        }
+        return () => {
+          if (ro) ro.disconnect();
+          if (chart) chart.remove();
+        };
+      }, [bars, entryLvl, stopLvl, trendline, pivots, ema63, signalStatus, height]);
+
+      return (
+        <div
+          ref={boxRef}
+          onClick={(e) => e.stopPropagation()}
+          style={{ width: '100%', height: `${height}px` }}
+          className="rounded-lg overflow-hidden"
+        />
+      );
+    }
+
+    function StrategyAlertsSubView({ strategy, scan, history, loading, selectedSig, onSelectSig, listTab, onListTab, onSendNow, sendStatus, sending, onSelectStock }) {
+      const [candles, setCandles] = useState([]);
+      const [heroOverlay, setHeroOverlay] = useState({ trendline: [], trendline_pivots: [], ema63: [] });
+      const [hoveredCandle, setHoveredCandle] = useState(null);
+      const [displayMode, setDisplayMode] = useState('table'); // 'table' | 'charts'
+      const [batchCandles, setBatchCandles] = useState({});
+      const [batchOverlays, setBatchOverlays] = useState({});
+      const [batchLoading, setBatchLoading] = useState(false);
+
+      const trigList = scan?.triggered || [];
+      const watchList = scan?.watchlist || [];
+      const activeList = listTab === 'triggered' ? trigList : listTab === 'watchlist' ? watchList : history;
+      const curRow = selectedSig || trigList[0] || watchList[0] || null;
+      const stratPat = strategy?.config?.entry?.pattern || '52w_high';
+      const stratPk = Number(strategy?.config?.entry?.params?.pivot_k ?? 8);
+
+      useEffect(() => {
+        if (displayMode !== 'charts' || !activeList.length) return;
+        const syms = Array.from(new Set(activeList.map(r => r.symbol).filter(Boolean))).slice(0, 25);
+        if (!syms.length) return;
+        let cancelled = false;
+        setBatchLoading(true);
+        api.get(`/backtest/signals/candles-batch?symbols=${encodeURIComponent(syms.join(','))}&bars=60&pattern=${encodeURIComponent(stratPat)}&pivot_k=${stratPk}`)
+          .then(res => {
+            if (!cancelled) {
+              setBatchCandles(res.data?.candles_by_symbol || {});
+              setBatchOverlays(res.data?.overlays_by_symbol || {});
+            }
+          })
+          .catch(() => {})
+          .finally(() => { if (!cancelled) setBatchLoading(false); });
+        return () => { cancelled = true; };
+      }, [displayMode, listTab, scan, history, stratPat, stratPk]);
+
+      useEffect(() => {
+        if (!curRow || !curRow.symbol) {
+          setCandles([]);
+          setHeroOverlay({ trendline: [], trendline_pivots: [], ema63: [] });
+          return;
+        }
+        let cancelled = false;
+        api.get(`/backtest/signals/candles?symbol=${encodeURIComponent(curRow.symbol)}&bars=45&pattern=${encodeURIComponent(stratPat)}&pivot_k=${stratPk}`)
+          .then(res => {
+            if (!cancelled) {
+              setCandles(res.data?.candles || []);
+              setHeroOverlay({
+                trendline: res.data?.trendline || [],
+                trendline_pivots: res.data?.trendline_pivots || [],
+                ema63: res.data?.ema63 || [],
+              });
+              setHoveredCandle(null);
+            }
+          })
+          .catch(() => {
+            if (!cancelled) {
+              setCandles([]);
+              setHeroOverlay({ trendline: [], trendline_pivots: [], ema63: [] });
+            }
+          });
+        return () => { cancelled = true; };
+      }, [curRow?.symbol, stratPat, stratPk]);
+
+      const fmtP = (v) => (v === null || v === undefined || isNaN(Number(v)))
+        ? '—'
+        : Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      const slPct = Number(strategy?.config?.exit?.stop_loss_pct || 0);
+      const trailMa = strategy?.config?.exit?.trailing_ma || 'none';
+      const trailPct = Number(strategy?.config?.exit?.trailing_stop_pct || 20);
+      const trailLabel = trailMa === 'trailing_pct'
+        ? `${trailPct}% Trail`
+        : trailMa === 'none'
+        ? 'SL Only'
+        : trailMa.replace('_', ' ').toUpperCase();
+
+      const entryPattern = strategy?.config?.entry?.pattern || '52w_high';
+      const entryFill = strategy?.config?.entry?.fill === 'buy_stop' ? 'Buy Stop' : 'Next Open';
+      const lbDays = Number(strategy?.config?.entry?.params?.lookback_days ?? 252);
+      const pivotK = Number(strategy?.config?.entry?.params?.pivot_k ?? 5);
+      const patternTag = entryPattern === '52w_high'
+        ? (lbDays === 0 ? 'ATH Breakout' : lbDays === 252 ? '52W High' : `${lbDays}D High`)
+        : entryPattern === 'hps_alpha'
+        ? 'HPS Alpha'
+        : entryPattern === 'trendline_breakout'
+        ? `Trendline (k=${pivotK})`
+        : 'Custom Screen';
+
+      const buildSvg = () => {
+        if (!candles.length || !curRow) return null;
+        const entryLvl = Number(curRow.trigger_price || curRow.close || 0);
+        const stopLvl = Number(curRow.stop_loss_price || 0);
+        const allP = [entryLvl, stopLvl].filter(v => v > 0);
+        candles.forEach(b => allP.push(b.high, b.low));
+        const rawMin = Math.min(...allP);
+        const rawMax = Math.max(...allP);
+        const span = Math.max(rawMax - rawMin, entryLvl * 0.02, 1);
+        const pad = span * 0.14;
+        const minP = rawMin - pad;
+        const maxP = rawMax + pad;
+        const spanP = maxP - minP;
+
+        const W = 960, H = 360, padL = 24, padR = 104, padT = 24, padB = 34;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const yOf = (p) => padT + ((maxP - p) / spanP) * plotH;
+        const stepX = plotW / Math.max(candles.length, 1);
+        const candleW = Math.max(6, Math.min(18, stepX * 0.56));
+        const ticks = [];
+        for (let i = 0; i <= 4; i++) {
+          const val = minP + (spanP * i) / 4;
+          ticks.push({ price: val, y: yOf(val) });
+        }
+        return {
+          W, H, padL, padR, padT, padB, plotW, plotH, yOf, stepX, candleW, ticks,
+          entryY: entryLvl > 0 ? yOf(entryLvl) : null,
+          stopY: stopLvl > 0 ? yOf(stopLvl) : null,
+          entryLvl, stopLvl
+        };
+      };
+
+      const openFullChartFor = (row) => {
+        if (!onSelectStock || !row) return;
+        const ov = (curRow && curRow.symbol === row.symbol && heroOverlay.trendline?.length)
+          ? heroOverlay
+          : (batchOverlays[row.symbol] || {});
+        onSelectStock({
+          symbol: row.symbol,
+          name: row.symbol,
+          ltp: row.close,
+          change_pct: row.change_pct || 0,
+          strategyOverlay: {
+            patternTag,
+            entryLvl: Number(row.trigger_price || row.close || 0),
+            stopLvl: Number(row.stop_loss_price || 0),
+            signalStatus: listTab,
+            trendline: ov.trendline || [],
+            pivots: ov.trendline_pivots || [],
+          },
+        });
+      };
+
+      const ch = buildSvg();
+      const hoverC = hoveredCandle || (candles.length ? candles[candles.length - 1] : null);
+
+      if (loading && !scan) {
+        return <div className="py-24 text-center text-sm text-slate-500">Scanning live Nifty F&amp;O signals...</div>;
+      }
+
+      return (
+        <div className="space-y-8">
+          {/* 2. Essential Metrics Strip — Pure Typography (Exact Weekly Position Style) */}
+          {curRow ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 py-2">
+              <div className="apple-metric-item apple-stagger-1">
+                <div className="text-xs font-medium text-slate-400">{curRow.symbol}</div>
+                <div className="text-2xl font-semibold text-white tabular-nums tracking-tight mt-1">
+                  {fmtP(curRow.close)}
+                </div>
+                <div className={`text-xs font-medium tabular-nums mt-1 ${(curRow.change_pct || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  {curRow.change_pct !== undefined ? `${curRow.change_pct >= 0 ? '+' : ''}${Number(curRow.change_pct).toFixed(2)}% today` : (curRow.date || '')}
+                </div>
+              </div>
+
+              <div className="apple-metric-item apple-stagger-2">
+                <div className="text-xs font-medium text-slate-400">Entry Alert</div>
+                <div className="text-2xl font-semibold text-emerald-400 tabular-nums tracking-tight mt-1">
+                  {fmtP(curRow.trigger_price || curRow.close)}
+                </div>
+                <div className="text-xs text-slate-400 mt-1">
+                  {curRow.distance_pct > 0 ? `Armed · +${Number(curRow.distance_pct).toFixed(2)}% away` : (curRow.action || 'Triggered')}
+                </div>
+              </div>
+
+              <div className="apple-metric-item apple-stagger-3">
+                <div className="text-xs font-medium text-slate-400">Exit Alert (Initial SL)</div>
+                <div className="text-2xl font-semibold text-rose-400 tabular-nums tracking-tight mt-1">
+                  {curRow.stop_loss_price > 0 ? fmtP(curRow.stop_loss_price) : '—'}
+                </div>
+                <div className="text-xs text-slate-400 mt-1">
+                  {slPct > 0 ? `Protected Level (-${slPct}%)` : 'No fixed SL'}
+                </div>
+              </div>
+
+              <div className="apple-metric-item apple-stagger-4">
+                <div className="text-xs font-medium text-slate-400">Trend &amp; Trailing</div>
+                <div className="text-2xl font-semibold text-white tabular-nums tracking-tight mt-1">
+                  {curRow.rs_63d !== undefined ? `${curRow.rs_63d >= 0 ? '+' : ''}${Number(curRow.rs_63d).toFixed(1)}%` : trailLabel}
+                </div>
+                <div className="text-xs text-slate-400 tabular-nums mt-1">
+                  {curRow.adx_14 !== undefined ? `RS 63D · ADX ${Number(curRow.adx_14).toFixed(1)} · ${trailLabel}` : trailLabel}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="py-8 text-sm text-slate-400">
+              No Nifty F&amp;O stocks triggered or approached trigger levels for this strategy today.
+            </div>
+          )}
+
+          {/* 3. Clean Candlestick Chart Canvas (Exact Weekly Position Style) */}
+          {ch && curRow && (
+            <div className="rounded-2xl bg-[#0D121D] border border-white/[0.06] p-6 apple-chart-surface">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+                <div className="flex items-center space-x-3">
+                  <div className="text-sm font-medium text-slate-200">
+                    Price &amp; Trigger Levels — <span className="text-white font-semibold">{curRow.symbol}</span>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/10 border border-sky-500/25 text-sky-300">
+                    {patternTag} · {entryFill}
+                  </span>
+                  {onSelectStock && (
+                    <button
+                      type="button"
+                      onClick={() => openFullChartFor(curRow)}
+                      className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-slate-200 transition-colors"
+                    >
+                      Open Full Chart
+                    </button>
+                  )}
+                </div>
+                {hoverC && (
+                  <div className="flex items-center space-x-4 text-xs text-slate-400 tabular-nums">
+                    <span className="text-slate-200 font-medium">{hoverC.date}</span>
+                    <span>O <strong className="text-white font-medium">{fmtP(hoverC.open)}</strong></span>
+                    <span>H <strong className="text-white font-medium">{fmtP(hoverC.high)}</strong></span>
+                    <span>L <strong className="text-white font-medium">{fmtP(hoverC.low)}</strong></span>
+                    <span>C <strong className="text-white font-medium">{fmtP(hoverC.close)}</strong></span>
+                  </div>
+                )}
+              </div>
+
+              <div className="overflow-x-auto">
+                <svg
+                  viewBox={`0 0 ${ch.W} ${ch.H}`}
+                  className="w-full h-[340px] select-none"
+                  onMouseLeave={() => setHoveredCandle(null)}
+                >
+                  {ch.ticks.map((t, idx) => (
+                    <g key={idx}>
+                      <line x1={ch.padL} x2={ch.W - ch.padR} y1={t.y} y2={t.y} stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
+                      <text x={ch.W - ch.padR + 12} y={t.y + 3} fill="#64748B" fontSize="10.5" fontFamily="-apple-system, BlinkMacSystemFont, SF Mono, monospace">
+                        {fmtP(t.price)}
+                      </text>
+                    </g>
+                  ))}
+
+                  {ch.entryY !== null && ch.stopY !== null && (
+                    <rect
+                      x={ch.padL}
+                      y={Math.min(ch.entryY, ch.stopY)}
+                      width={ch.plotW}
+                      height={Math.max(2, Math.abs(ch.stopY - ch.entryY))}
+                      fill="#10B981"
+                      fillOpacity="0.06"
+                    />
+                  )}
+
+                  {ch.entryY !== null && (
+                    <g>
+                      <line x1={ch.padL} x2={ch.W - ch.padR} y1={ch.entryY} y2={ch.entryY} stroke="#10B981" strokeOpacity="0.75" strokeWidth="1.2" strokeDasharray="4 4" />
+                      <text x={ch.W - ch.padR + 12} y={ch.entryY + 3} fill="#10B981" fontSize="10.5" fontWeight="600" fontFamily="-apple-system, BlinkMacSystemFont, SF Mono, monospace">
+                        {fmtP(ch.entryLvl)}
+                      </text>
+                    </g>
+                  )}
+
+                  {ch.stopY !== null && (
+                    <g>
+                      <line x1={ch.padL} x2={ch.W - ch.padR} y1={ch.stopY} y2={ch.stopY} stroke="#F43F5E" strokeOpacity="0.75" strokeWidth="1.2" strokeDasharray="4 4" />
+                      <text x={ch.W - ch.padR + 12} y={ch.stopY + 3} fill="#F43F5E" fontSize="10.5" fontWeight="600" fontFamily="-apple-system, BlinkMacSystemFont, SF Mono, monospace">
+                        {fmtP(ch.stopLvl)}
+                      </text>
+                    </g>
+                  )}
+
+                  {/* Causal Falling Resistance Trendline Overlay (Amber) */}
+                  {heroOverlay.trendline && heroOverlay.trendline.length >= 2 && (() => {
+                    const idxMap = new Map(candles.map((b, i) => [b.date, i]));
+                    const pts = heroOverlay.trendline
+                      .filter(pt => idxMap.has(pt.time))
+                      .map(pt => `${ch.padL + idxMap.get(pt.time) * ch.stepX + ch.stepX / 2},${ch.yOf(pt.value)}`);
+                    if (pts.length < 2) return null;
+                    return (
+                      <g>
+                        <polyline points={pts.join(' ')} fill="none" stroke="#F59E0B" strokeWidth="2" />
+                        {(heroOverlay.trendline_pivots || []).map((pv, pi) => {
+                          if (!idxMap.has(pv.time)) return null;
+                          const px = ch.padL + idxMap.get(pv.time) * ch.stepX + ch.stepX / 2;
+                          const py = ch.yOf(pv.price);
+                          return (
+                            <g key={pi}>
+                              <circle cx={px} cy={py} r="4" fill="#F59E0B" />
+                              <text x={px} y={py - 7} textAnchor="middle" fill="#F59E0B" fontSize="9" fontWeight="700" fontFamily="monospace">{pv.label}</text>
+                            </g>
+                          );
+                        })}
+                      </g>
+                    );
+                  })()}
+
+                  {/* 63-EMA HPS Alpha Line Overlay (Sky Blue) */}
+                  {heroOverlay.ema63 && heroOverlay.ema63.length >= 2 && (() => {
+                    const idxMap = new Map(candles.map((b, i) => [b.date, i]));
+                    const pts = heroOverlay.ema63
+                      .filter(pt => idxMap.has(pt.time))
+                      .map(pt => `${ch.padL + idxMap.get(pt.time) * ch.stepX + ch.stepX / 2},${ch.yOf(pt.value)}`);
+                    if (pts.length < 2) return null;
+                    return <polyline points={pts.join(' ')} fill="none" stroke="#38BDF8" strokeWidth="1.6" strokeOpacity="0.9" />;
+                  })()}
+
+                  {candles.map((b, i) => {
+                    const cx = ch.padL + i * ch.stepX + ch.stepX / 2;
+                    const up = b.close >= b.open;
+                    const col = up ? '#10B981' : '#F43F5E';
+                    const top = ch.yOf(Math.max(b.open, b.close));
+                    const bot = ch.yOf(Math.min(b.open, b.close));
+                    const bh = Math.max(2, bot - top);
+                    const isLast = i === candles.length - 1;
+                    const isTrig = listTab === 'triggered' || listTab === 'history';
+                    const sigCol = isTrig ? '#10B981' : '#F59E0B';
+                    const sigY = Math.min(ch.H - 18, ch.yOf(b.low) + 16);
+                    return (
+                      <g key={b.date || i} onMouseEnter={() => setHoveredCandle(b)} className="cursor-crosshair">
+                        <rect x={cx - ch.stepX / 2} y={ch.padT} width={ch.stepX} height={ch.plotH} fill="transparent" />
+                        <line x1={cx} x2={cx} y1={ch.yOf(b.high)} y2={ch.yOf(b.low)} stroke={col} strokeWidth="1.4" />
+                        <rect x={cx - ch.candleW / 2} y={top} width={ch.candleW} height={bh} rx="1.5" fill={col} />
+                        {isLast && (
+                          <g>
+                            <polygon points={`${cx},${sigY - 10} ${cx - 5},${sigY - 2} ${cx + 5},${sigY - 2}`} fill={sigCol} />
+                            <rect x={cx - 20} y={sigY} width="40" height="14" rx="4" fill={sigCol} />
+                            <text x={cx} y={sigY + 10} textAnchor="middle" fill="#0B0F17" fontSize="8.5" fontWeight="800" fontFamily="-apple-system, BlinkMacSystemFont, SF Mono, monospace">
+                              {isTrig ? 'BUY' : 'ARMED'}
+                            </text>
+                          </g>
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
+            </div>
+          )}
+
+          {/* 4. Minimal Signals & History Table */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center space-x-5 text-xs font-medium">
+                <button
+                  type="button"
+                  onClick={() => onListTab('triggered')}
+                  className={`pb-1.5 border-b-2 transition-colors ${listTab === 'triggered' ? 'border-white text-white' : 'border-transparent text-slate-400 hover:text-slate-200'}`}
+                >
+                  Triggered Buy Signals ({trigList.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onListTab('watchlist')}
+                  className={`pb-1.5 border-b-2 transition-colors ${listTab === 'watchlist' ? 'border-white text-white' : 'border-transparent text-slate-400 hover:text-slate-200'}`}
+                >
+                  Buy-Stop / GTT Armed ({watchList.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onListTab('history')}
+                  className={`pb-1.5 border-b-2 transition-colors ${listTab === 'history' ? 'border-white text-white' : 'border-transparent text-slate-400 hover:text-slate-200'}`}
+                >
+                  Past Alerts ({history.length})
+                </button>
+              </div>
+
+              <div className="flex items-center space-x-3">
+                <div className="inline-flex rounded-full bg-white/[0.04] border border-white/[0.08] p-0.5 text-[11px] font-medium">
+                  <button
+                    type="button"
+                    onClick={() => setDisplayMode('table')}
+                    className={`px-3 py-1 rounded-full transition-colors ${displayMode === 'table' ? 'bg-white text-slate-950' : 'text-slate-400 hover:text-white'}`}
+                  >
+                    Table View
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDisplayMode('charts')}
+                    className={`px-3 py-1 rounded-full transition-colors ${displayMode === 'charts' ? 'bg-white text-slate-950' : 'text-slate-400 hover:text-white'}`}
+                  >
+                    Charts Grid
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onSendNow}
+                  disabled={sending}
+                  className="text-xs font-medium text-sky-400 hover:text-sky-300 disabled:opacity-50 transition-colors"
+                >
+                  {sending ? 'Sending...' : 'Send Telegram / Email Alert Now'}
+                </button>
+              </div>
+            </div>
+
+            {sendStatus && (
+              <div className="text-xs font-mono text-emerald-400">{sendStatus}</div>
+            )}
+
+            {displayMode === 'charts' ? (
+              batchLoading && !Object.keys(batchCandles).length ? (
+                <div className="py-12 text-center text-xs text-slate-500">Loading charts for all signals...</div>
+              ) : activeList.length ? (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {activeList.slice(0, 25).map((r, idx) => {
+                    const isSel = curRow && curRow.symbol === r.symbol;
+                    const bars = batchCandles[r.symbol] || [];
+                    const entryLvl = Number(r.trigger_price || r.close || 0);
+                    const stopLvl = Number(r.stop_loss_price || 0);
+                    return (
+                      <div
+                        key={`card-${r.symbol}-${r.date || idx}`}
+                        onClick={() => onSelectSig(r)}
+                        className={`cursor-pointer rounded-2xl bg-[#0D121D] border p-4 transition-colors ${isSel ? 'border-white/30' : 'border-white/[0.06] hover:border-white/20'}`}
+                      >
+                        <div className="flex items-start justify-between gap-2 mb-2.5">
+                          <div>
+                            <div className="flex items-center flex-wrap gap-1.5">
+                              <span className="text-sm font-semibold text-white">{r.symbol}</span>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-sky-500/10 border border-sky-500/25 text-sky-300">
+                                {patternTag}
+                              </span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${listTab === 'triggered' ? 'bg-emerald-500/10 text-emerald-400' : listTab === 'watchlist' ? 'bg-amber-500/10 text-amber-300' : 'bg-white/[0.06] text-slate-300'}`}>
+                                {listTab === 'triggered' ? 'Buy Active' : listTab === 'watchlist' ? `+${Number(r.distance_pct || 0).toFixed(2)}%` : r.date}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-400 mt-0.5">{r.action || 'Logged at 16:15 IST'}</div>
+                          </div>
+                          <div className="text-right font-mono tabular-nums">
+                            <div className="text-sm font-semibold text-white">{fmtP(r.close)}</div>
+                            {r.change_pct !== undefined && (
+                              <div className={`text-[11px] ${r.change_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                {r.change_pct >= 0 ? '+' : ''}{Number(r.change_pct).toFixed(1)}%
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="my-1">
+                          {bars.length ? (
+                            <StrategyLwChart
+                              bars={bars}
+                              entryLvl={entryLvl}
+                              stopLvl={stopLvl}
+                              trendline={(batchOverlays[r.symbol] || {}).trendline || []}
+                              pivots={(batchOverlays[r.symbol] || {}).trendline_pivots || []}
+                              ema63={(batchOverlays[r.symbol] || {}).ema63 || []}
+                              signalStatus={listTab}
+                              height={235}
+                            />
+                          ) : (
+                            <div className="h-[235px] flex items-center justify-center text-[11px] text-slate-500">Loading chart...</div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2.5 mt-1.5 border-t border-white/[0.06] text-[11px] font-mono tabular-nums text-slate-400">
+                          <span>Entry <strong className="text-emerald-400">{fmtP(entryLvl)}</strong></span>
+                          <span>SL <strong className="text-rose-400">{stopLvl > 0 ? fmtP(stopLvl) : '—'}</strong></span>
+                          {r.rs_63d !== undefined && <span>RS <strong className="text-slate-200">{r.rs_63d >= 0 ? '+' : ''}{Number(r.rs_63d).toFixed(1)}%</strong></span>}
+                          {onSelectStock && (
+                            <button
+                              type="button"
+                              onClick={(ev) => { ev.stopPropagation(); openFullChartFor(r); }}
+                              className="px-2.5 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.14] text-slate-200 font-sans font-medium transition-colors"
+                            >
+                              Expand
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-[#0D121D] border border-white/[0.06] py-10 text-center text-xs text-slate-500">
+                  No Nifty F&amp;O stocks in this list right now.
+                </div>
+              )
+            ) : (
+            <div className="rounded-2xl bg-[#0D121D] border border-white/[0.06] overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="border-b border-white/[0.06] text-slate-400">
+                    <tr>
+                      <th className="px-4 py-3 font-medium">Stock</th>
+                      <th className="px-4 py-3 font-medium">Strategy</th>
+                      <th className="px-4 py-3 font-medium">{listTab === 'history' ? 'Date' : 'Status'}</th>
+                      <th className="px-4 py-3 font-medium text-right">LTP / Close</th>
+                      <th className="px-4 py-3 font-medium text-right">Entry Level</th>
+                      <th className="px-4 py-3 font-medium text-right">Stop Loss</th>
+                      <th className="px-4 py-3 font-medium text-right">{listTab === 'history' ? 'Type' : 'RS 63D'}</th>
+                      <th className="px-4 py-3 font-medium">Action</th>
+                      <th className="px-4 py-3 font-medium text-right">Chart</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.05]">
+                    {activeList.length ? activeList.map((r, idx) => {
+                      const isSel = curRow && curRow.symbol === r.symbol;
+                      return (
+                        <tr
+                          key={`${r.symbol}-${r.date || idx}`}
+                          onClick={() => onSelectSig(r)}
+                          className={`cursor-pointer transition-colors ${isSel ? 'bg-white/[0.05]' : 'hover:bg-white/[0.03]'}`}
+                        >
+                          <td className="px-4 py-3 font-semibold text-white">{r.symbol}</td>
+                          <td className="px-4 py-3">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/10 border border-sky-500/25 text-sky-300">
+                              {patternTag}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            {listTab === 'history' ? (
+                              <span className="font-mono text-slate-300">{r.date}</span>
+                            ) : (
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${listTab === 'triggered' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-300'}`}>
+                                {listTab === 'triggered' ? 'Buy Active' : `+${Number(r.distance_pct || 0).toFixed(2)}% away`}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-200">{fmtP(r.close)}</td>
+                          <td className="px-4 py-3 text-right font-mono tabular-nums text-emerald-400 font-medium">{fmtP(r.trigger_price || r.close)}</td>
+                          <td className="px-4 py-3 text-right font-mono tabular-nums text-rose-400">{r.stop_loss_price > 0 ? fmtP(r.stop_loss_price) : '—'}</td>
+                          <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-300">
+                            {listTab === 'history' ? (r.signal_kind || 'ALERT') : `${(r.rs_63d || 0) >= 0 ? '+' : ''}${Number(r.rs_63d || 0).toFixed(1)}%`}
+                          </td>
+                          <td className="px-4 py-3 text-slate-400">{r.action || 'Logged at 16:15 IST'}</td>
+                          <td className="px-4 py-3 text-right">
+                            {onSelectStock && (
+                              <button
+                                type="button"
+                                onClick={(ev) => { ev.stopPropagation(); openFullChartFor(r); }}
+                                className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.1] text-slate-200 transition-colors"
+                              >
+                                View Chart
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    }) : (
+                      <tr>
+                        <td colSpan="9" className="px-4 py-8 text-center text-slate-500">
+                          {listTab === 'history' ? 'No past daily alerts logged yet for this strategy.' : 'No Nifty F&O stocks in this list right now.'}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    function StrategySignalsSection({ onSelectStock, onOpenBacktest }) {
+      const [savedStrats, setSavedStrats] = useState([]);
+      const [stratsLoaded, setStratsLoaded] = useState(false);
+      const [selectedId, setSelectedId] = useState('');
+      const [stratScan, setStratScan] = useState(null);
+      const [stratHistory, setStratHistory] = useState([]);
+      const [stratLoading, setStratLoading] = useState(false);
+      const [selectedSig, setSelectedSig] = useState(null);
+      const [sigListTab, setSigListTab] = useState('triggered');
+      const [sendStatus, setSendStatus] = useState('');
+      const [sendingAlert, setSendingAlert] = useState(false);
+
+      const activeSavedStrat = savedStrats.find(s => String(s.id) === String(selectedId)) || savedStrats[0] || null;
+
+      const loadStrategySignals = async (strat) => {
+        if (!strat) return;
+        setStratLoading(true);
+        setSendStatus('');
+        try {
+          const [scanRes, histRes] = await Promise.all([
+            api.post('/backtest/signals/scan', strat.config),
+            api.get(`/backtest/signals/history?strategy_id=${strat.id}&days=14`).catch(() => ({ data: { items: [] } })),
+          ]);
+          setStratScan(scanRes.data);
+          setStratHistory(histRes.data?.items || []);
+          const firstRow = (scanRes.data?.triggered || [])[0] || (scanRes.data?.watchlist || [])[0] || null;
+          setSelectedSig(firstRow);
+        } catch (err) {
+          console.error('Failed to scan strategy signals:', err);
+        } finally {
+          setStratLoading(false);
+        }
+      };
+
+      useEffect(() => {
+        let cancelled = false;
+        api.get('/backtest/strategies')
+          .then(res => {
+            if (cancelled) return;
+            const list = Array.isArray(res.data) ? res.data : [];
+            setSavedStrats(list);
+            if (list.length) {
+              const preferred = list.find(s => s.alert_enabled) || list[0];
+              setSelectedId(String(preferred.id));
+            }
+          })
+          .catch(() => {})
+          .finally(() => { if (!cancelled) setStratsLoaded(true); });
+        return () => { cancelled = true; };
+      }, []);
+
+      useEffect(() => {
+        if (activeSavedStrat) {
+          setSigListTab('triggered');
+          loadStrategySignals(activeSavedStrat);
+        }
+      }, [activeSavedStrat?.id]);
+
+      const toggleActiveStratAlert = async () => {
+        if (!activeSavedStrat) return;
+        const next = !activeSavedStrat.alert_enabled;
+        try {
+          const res = await api.patch(`/backtest/strategies/${activeSavedStrat.id}`, { alert_enabled: next });
+          setSavedStrats(prev => prev.map(s => s.id === activeSavedStrat.id ? res.data : s));
+          setSendStatus(next ? 'Daily 4:15 PM IST Telegram + Email alerts enabled.' : 'Daily alerts paused for this strategy.');
+        } catch (_) {
+          setSendStatus('Could not update alert status.');
+        }
+      };
+
+      const sendActiveStratAlertNow = async () => {
+        if (!activeSavedStrat) return;
+        setSendingAlert(true);
+        setSendStatus('');
+        try {
+          const res = await api.post(`/backtest/strategies/${activeSavedStrat.id}/test-alert`);
+          if (res.data?.scan) setStratScan(res.data.scan);
+          const d = res.data?.delivery || {};
+          const parts = [];
+          if (d.telegram_sent) parts.push('Telegram sent');
+          else if (d.telegram_error) parts.push('Telegram: ' + d.telegram_error);
+          if (d.email_queued) parts.push('Email queued');
+          setSendStatus(parts.length ? parts.join(' · ') : 'Alert checked.');
+        } catch (_) {
+          setSendStatus('Failed to send alert.');
+        } finally {
+          setSendingAlert(false);
+        }
+      };
+
+      const stratTrigCount = (stratScan?.triggered || []).length;
+      const stratWatchCount = (stratScan?.watchlist || []).length;
+      const statusText = stratTrigCount > 0
+        ? `${stratTrigCount} Buy Signal${stratTrigCount === 1 ? '' : 's'}`
+        : stratWatchCount > 0
+        ? `${stratWatchCount} Armed`
+        : 'Monitoring';
+      const pillClass = stratTrigCount > 0
+        ? 'bg-emerald-500/10 text-emerald-400'
+        : stratWatchCount > 0
+        ? 'bg-amber-500/10 text-amber-300'
+        : 'bg-white/[0.06] text-slate-300';
+      const dotClass = stratTrigCount > 0 ? 'bg-emerald-400' : stratWatchCount > 0 ? 'bg-amber-400' : 'bg-slate-400';
+
+      const patternPill = (() => {
+        if (!activeSavedStrat) return null;
+        const ep = activeSavedStrat.config?.entry?.pattern || '52w_high';
+        const lb = Number(activeSavedStrat.config?.entry?.params?.lookback_days ?? 252);
+        const pk = Number(activeSavedStrat.config?.entry?.params?.pivot_k ?? 5);
+        const fill = activeSavedStrat.config?.entry?.fill === 'buy_stop' ? 'Buy Stop' : 'Next Open';
+        const lbl = ep === '52w_high' ? (lb === 0 ? 'ATH Breakout' : lb === 252 ? '52W High' : `${lb}D High`)
+          : ep === 'hps_alpha' ? 'HPS Alpha'
+          : ep === 'trendline_breakout' ? `Trendline (k=${pk})`
+          : 'Custom Screen';
+        return `${lbl} · ${fill}`;
+      })();
+
+      return (
+        <section className="max-w-6xl mx-auto py-4 px-2 space-y-8 select-none">
+          {/* Minimal Apple-Style Header */}
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-white/[0.07]">
+            <div>
+              <div className="flex items-center flex-wrap gap-2.5">
+                <h1 className="text-3xl font-semibold text-white tracking-tight">
+                  Strategy Signals
+                </h1>
+                {patternPill && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-500/10 border border-sky-500/25 text-sky-300">
+                    {patternPill}
+                  </span>
+                )}
+                {activeSavedStrat && (
+                  <span className={`inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ${pillClass}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`}></span>
+                    <span>{statusText}</span>
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-slate-400 mt-1">
+                {activeSavedStrat
+                  ? `Nifty F&O · ${activeSavedStrat.name} · Daily 4:15 PM IST`
+                  : 'Saved Backtester Strategies · Live Nifty F&O Signals'}
+              </p>
+            </div>
+
+            {activeSavedStrat && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <select
+                  value={String(activeSavedStrat.id)}
+                  onChange={(e) => setSelectedId(e.target.value)}
+                  className="bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] rounded-full px-4 py-2 text-xs font-medium text-slate-200 focus:outline-none transition-colors cursor-pointer"
+                >
+                  {savedStrats.map(s => (
+                    <option key={s.id} value={String(s.id)} className="bg-[#0B0F17] text-white">
+                      {s.alert_enabled ? '[ON] ' : ''}{s.name}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={toggleActiveStratAlert}
+                  className={`px-4 py-2 rounded-full text-xs font-medium border transition-colors ${
+                    activeSavedStrat.alert_enabled
+                      ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/20'
+                      : 'bg-white/[0.04] border-white/[0.08] text-slate-300 hover:bg-white/[0.08]'
+                  }`}
+                >
+                  {activeSavedStrat.alert_enabled ? 'Alerts: ON (4:15 PM)' : 'Alerts: OFF'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => loadStrategySignals(activeSavedStrat)}
+                  disabled={stratLoading}
+                  className="px-4 py-2 rounded-full text-xs font-medium bg-white text-slate-950 hover:bg-slate-200 disabled:opacity-50 transition-colors"
+                >
+                  {stratLoading ? 'Scanning...' : 'Refresh'}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {!stratsLoaded ? (
+            <div className="py-24 text-center text-sm text-slate-500">Loading saved strategies...</div>
+          ) : !activeSavedStrat ? (
+            <div className="rounded-2xl bg-[#0D121D] border border-white/[0.06] py-16 px-6 text-center space-y-3">
+              <div className="text-base font-semibold text-white">No saved strategies yet</div>
+              <p className="text-xs text-slate-400 max-w-md mx-auto">
+                Save any strategy in Strategy Backtest to see live Nifty F&amp;O buy signals, interactive Watchlist-style charts, and receive daily 4:15 PM IST Telegram &amp; Email alerts here.
+              </p>
+              {onOpenBacktest && (
+                <button
+                  type="button"
+                  onClick={onOpenBacktest}
+                  className="mt-2 px-4 py-2 rounded-full text-xs font-medium bg-white text-slate-950 hover:bg-slate-200 transition-colors"
+                >
+                  Open Strategy Backtest
+                </button>
+              )}
+            </div>
+          ) : (
+            <StrategyAlertsSubView
+              strategy={activeSavedStrat}
+              scan={stratScan}
+              history={stratHistory}
+              loading={stratLoading}
+              selectedSig={selectedSig}
+              onSelectSig={setSelectedSig}
+              listTab={sigListTab}
+              onListTab={setSigListTab}
+              onSendNow={sendActiveStratAlertNow}
+              sendStatus={sendStatus}
+              sending={sendingAlert}
+              onSelectStock={onSelectStock}
+            />
+          )}
+        </section>
+      );
+    }
+
     function WeeklyPositionSection() {
       const [data, setData] = useState(null);
       const [loading, setLoading] = useState(true);
@@ -13140,6 +14132,30 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             title: stock.levelLine.title || 'Level'
           });
         }
+        // Draw Strategy Signal Entry / SL price lines when opened from Strategy Signals
+        if (stock && stock.strategyOverlay) {
+          const ov = stock.strategyOverlay;
+          if (ov.entryLvl > 0) {
+            candles.createPriceLine({
+              price: Number(ov.entryLvl),
+              color: isLightInit ? '#089981' : '#3ecf7d',
+              lineWidth: 1.5,
+              lineStyle: 2,
+              axisLabelVisible: true,
+              title: ov.patternTag || 'Entry'
+            });
+          }
+          if (ov.stopLvl > 0) {
+            candles.createPriceLine({
+              price: Number(ov.stopLvl),
+              color: isLightInit ? '#f23645' : '#ff6b5e',
+              lineWidth: 1.5,
+              lineStyle: 2,
+              axisLabelVisible: true,
+              title: 'SL'
+            });
+          }
+        }
 
         // Attach Native ISeriesPrimitive Drawing Engine (zero-lag, pans/zooms in sync with candles)
         const symKey = `aq_drawings_v2_${getAqUserKey()}_${stock.symbol}`;
@@ -13772,6 +14788,52 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             const hvSet = new Set(hvMarks.map(m => m.i));
 
             candles.setData(data.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
+            // Overlay Strategy Signals Trendline, P1/P2 Pivots, and BUY/ARMED marker in full chart
+            if (stock && stock.strategyOverlay && data.length) {
+              try {
+                const ov = stock.strategyOverlay;
+                const dKey = (t) => typeof t === 'number' ? new Date(t * 1000).toISOString().slice(0, 10) : String(t).slice(0, 10);
+                const dateToTime = new Map();
+                data.forEach(b => dateToTime.set(dKey(b.time), b.time));
+                const isTrig = ov.signalStatus === 'triggered' || ov.signalStatus === 'history';
+                const markers = [];
+                (ov.pivots || []).forEach(pv => {
+                  const t = dateToTime.get(String(pv.time).slice(0, 10));
+                  if (t !== undefined) {
+                    markers.push({ time: t, position: 'aboveBar', color: '#f59e0b', shape: 'circle', text: pv.label || 'P' });
+                  }
+                });
+                const lastBar = data[data.length - 1];
+                markers.push({
+                  time: lastBar.time,
+                  position: 'belowBar',
+                  color: isTrig ? '#10B981' : '#f59e0b',
+                  shape: isTrig ? 'arrowUp' : 'circle',
+                  text: isTrig ? `BUY (${ov.patternTag || 'Signal'})` : `ARMED (${ov.patternTag || 'Signal'})`,
+                });
+                markers.sort((a, b) => (a.time > b.time ? 1 : a.time < b.time ? -1 : 0));
+                candles.setMarkers(markers);
+
+                if (Array.isArray(ov.trendline) && ov.trendline.length >= 2) {
+                  const tlPts = [];
+                  ov.trendline.forEach(pt => {
+                    const t = dateToTime.get(String(pt.time).slice(0, 10));
+                    if (t !== undefined && Number(pt.value) > 0) tlPts.push({ time: t, value: Number(pt.value) });
+                  });
+                  if (tlPts.length >= 2) {
+                    const tlLine = chart.addLineSeries({
+                      color: '#f59e0b',
+                      lineWidth: 2,
+                      priceLineVisible: false,
+                      lastValueVisible: false,
+                    });
+                    tlLine.setData(tlPts);
+                  }
+                }
+              } catch (ovErr) {
+                console.warn('strategyOverlay render error:', ovErr);
+              }
+            }
             eng.setCandles(data);
             vol.setData(data.map((c, idx) => {
               const isUp = c.close >= c.open;

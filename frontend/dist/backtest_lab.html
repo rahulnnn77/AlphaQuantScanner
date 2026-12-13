@@ -1428,6 +1428,77 @@
       cursor: pointer;
     }
     .opt-load-btn:hover { background: var(--accent); color: #fff; }
+
+    /* ================= LIVE SIGNALS & STRATEGY ALERTS ================= */
+    .bt-sig-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .sig-alert-btn {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--bg-sub);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .sig-alert-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .sig-alert-btn.on {
+      background: var(--green-bg);
+      color: var(--green);
+      border-color: var(--green-border);
+    }
+    .sig-scan-btn {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .sig-scan-btn:hover { background: var(--accent); color: #fff; }
+    .sig-card {
+      display: none;
+      margin-bottom: 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--accent-border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-card);
+    }
+    .sig-card.open { display: block; }
+    .sig-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .sig-sec-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-secondary);
+      margin: 10px 0 6px;
+    }
   </style>
 </head>
 <body>
@@ -1653,6 +1724,10 @@
             <option value="">Your saved strategies</option>
           </select>
           <button type="button" class="btn-outline" id="myStratDel" onclick="deleteSavedStrategy()" disabled>Delete</button>
+        </div>
+        <div class="bt-sig-actions">
+          <button type="button" class="sig-alert-btn" id="myStratAlertBtn" onclick="toggleStrategyAlert()" disabled title="Send daily 4:15 PM IST Telegram + Email signals for this saved strategy">Alerts: OFF</button>
+          <button type="button" class="sig-scan-btn" id="btnScanSignals" onclick="scanLiveSignals()">Today's Signals (F&amp;O)</button>
         </div>
 
         <!-- BOX 1: WHEN TO BUY -->
@@ -2049,6 +2124,23 @@
 
       <!-- RIGHT COLUMN: RESULTS DASHBOARD -->
       <section class="bt-right">
+        <!-- LIVE NIFTY F&O SIGNALS PANEL -->
+        <section class="sig-card" id="liveSignalsCard" aria-label="Today's Live Signals">
+          <div class="sig-card-head">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:var(--ink)" id="sigCardTitle">Today's Live Nifty F&amp;O Signals</div>
+              <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted)" id="sigCardMeta">Scanning...</div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <button type="button" class="btn-outline" id="btnSendTestAlert" onclick="sendStrategyTestAlert()" style="display:none">Send Alert Now</button>
+              <button type="button" class="btn-outline" onclick="scanLiveSignals()">Refresh</button>
+              <button type="button" class="btn-outline" onclick="$('liveSignalsCard').classList.remove('open');postHeight();">Close</button>
+            </div>
+          </div>
+          <div id="sigTestStatus" style="display:none;margin-bottom:8px;font-family:var(--font-mono);font-size:11.5px"></div>
+          <div id="sigCardBody"></div>
+        </section>
+
         <!-- HERO + 10 KPI CARDS -->
         <div class="bt-res">
           <div class="bt-share-banner" id="shareBanner" hidden></div>
@@ -3132,14 +3224,34 @@
 
     function actMsg(html) { $('actMsg').innerHTML = html; postHeight(); }
 
+    function syncStrategyAlertBtn() {
+      const st = selectedStrategy();
+      const btn = $('myStratAlertBtn');
+      const testBtn = $('btnSendTestAlert');
+      if (!btn) return;
+      if (!st) {
+        btn.disabled = true;
+        btn.classList.remove('on');
+        btn.textContent = 'Alerts: OFF';
+        if (testBtn) testBtn.style.display = 'none';
+        return;
+      }
+      btn.disabled = false;
+      const on = Boolean(st.alert_enabled);
+      btn.classList.toggle('on', on);
+      btn.textContent = on ? 'Daily Alerts: ON (4:15 PM)' : 'Daily Alerts: OFF';
+      if (testBtn) testBtn.style.display = 'inline-flex';
+    }
+
     async function loadSavedStrategies(selectId) {
       try { savedStrategies = await apiJson('/api/v1/backtest/strategies'); } catch (e) { savedStrategies = []; }
       const sel = $('myStratSel');
       const head = savedStrategies.length ? `Your saved strategies (${savedStrategies.length})` : 'No saved strategies yet';
       sel.innerHTML = `<option value="">${head}</option>` +
-        savedStrategies.map(x => `<option value="${x.id}">${escHtml(x.name)}</option>`).join('');
+        savedStrategies.map(x => `<option value="${x.id}">${x.alert_enabled ? '[ON] ' : ''}${escHtml(x.name)}</option>`).join('');
       if (selectId) sel.value = String(selectId);
       $('myStratDel').disabled = !sel.value;
+      syncStrategyAlertBtn();
     }
 
     function selectedStrategy() {
@@ -3149,10 +3261,136 @@
     function loadSavedStrategy() {
       const st = selectedStrategy();
       $('myStratDel').disabled = !st;
+      syncStrategyAlertBtn();
       if (!st) return;
       applyConfigToForm(st.config);
       actMsg(`Loaded “${escHtml(st.name)}”.`);
       runBacktest();
+    }
+
+    async function toggleStrategyAlert() {
+      const st = selectedStrategy();
+      if (!st) return;
+      const next = !st.alert_enabled;
+      const btn = $('myStratAlertBtn');
+      btn.disabled = true;
+      try {
+        const updated = await apiJson(`/api/v1/backtest/strategies/${st.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ alert_enabled: next }),
+        });
+        st.alert_enabled = updated.alert_enabled;
+        await loadSavedStrategies(st.id);
+        actMsg(next
+          ? `Daily 4:15 PM IST Nifty F&O alerts enabled for “${escHtml(st.name)}”.`
+          : `Daily alerts turned off for “${escHtml(st.name)}”.`
+        );
+      } catch (e) {
+        actMsg('Could not update alert setting: ' + escHtml(e.message));
+        syncStrategyAlertBtn();
+      }
+    }
+
+    async function scanLiveSignals() {
+      const card = $('liveSignalsCard');
+      const body = $('sigCardBody');
+      const meta = $('sigCardMeta');
+      const btn = $('btnScanSignals');
+      const st = selectedStrategy();
+      $('sigCardTitle').textContent = st ? `Today's Nifty F&O Signals — ${st.name}` : "Today's Live Nifty F&O Signals";
+      $('sigTestStatus').style.display = 'none';
+      card.classList.add('open');
+      meta.textContent = 'Scanning live Nifty F&O market data...';
+      body.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:8px 0">Fetching latest OHLC &amp; indicators...</div>';
+      btn.disabled = true;
+      postHeight();
+      try {
+        const data = await apiJson('/api/v1/backtest/signals/scan', {
+          method: 'POST',
+          body: JSON.stringify(readConfigFromForm()),
+        });
+        renderLiveSignals(data);
+      } catch (e) {
+        meta.textContent = 'Scan failed';
+        body.innerHTML = `<div style="font-size:12px;color:var(--red)">${escHtml(e.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+        syncStrategyAlertBtn();
+        postHeight();
+      }
+    }
+
+    function renderLiveSignals(data) {
+      const trig = data.triggered || [];
+      const watch = data.watchlist || [];
+      $('sigCardMeta').textContent = `As of ${data.as_of || ''} · Scanned ${data.scanned_count || 0} Nifty F&O stocks · ${trig.length} buy signal${trig.length === 1 ? '' : 's'}, ${watch.length} near trigger`;
+
+      const mkTable = (items, isWatch) => {
+        if (!items.length) {
+          return `<div style="font-size:12px;color:var(--muted);padding:4px 0">${isWatch ? 'No stocks within 3.5% of trigger level right now.' : 'No Nifty F&O stocks triggered a fresh buy signal on the latest bar.'}</div>`;
+        }
+        const rows = items.map(c => `
+          <tr>
+            <td style="font-family:var(--font-mono);font-weight:700;color:var(--ink)">${escHtml(c.symbol)}</td>
+            <td style="font-family:var(--font-mono)">₹${Number(c.close).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
+            <td style="font-family:var(--font-mono);color:${c.change_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${c.change_pct >= 0 ? '+' : ''}${c.change_pct.toFixed(1)}%</td>
+            <td style="font-family:var(--font-mono);font-weight:700;color:var(--accent)">₹${Number(c.trigger_price).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}${isWatch ? ` (+${c.distance_pct.toFixed(1)}%)` : ''}</td>
+            <td style="font-family:var(--font-mono);color:var(--red)">${c.stop_loss_price > 0 ? '₹' + Number(c.stop_loss_price).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}) : '—'}</td>
+            <td style="font-family:var(--font-mono)">${c.rs_63d >= 0 ? '+' : ''}${c.rs_63d.toFixed(1)}%</td>
+            <td style="font-family:var(--font-mono)">${c.adx_14.toFixed(1)}</td>
+            <td style="font-family:var(--font-mono)">${c.vol_ratio.toFixed(1)}x</td>
+            <td style="font-size:11px;color:var(--ink-secondary)">${escHtml(c.action)}</td>
+          </tr>
+        `).join('');
+        return `
+          <div style="overflow-x:auto;border:1px solid var(--line-soft);border-radius:8px">
+            <table class="aq-table" style="font-size:11.5px">
+              <thead>
+                <tr>
+                  <th>Symbol</th><th>Close</th><th>Day %</th><th>${isWatch ? 'Buy-Stop Trigger' : 'Signal Level'}</th><th>Initial SL</th><th>RS 63D</th><th>ADX</th><th>Vol</th><th>Action</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        `;
+      };
+
+      const noteHtml = data.note ? `<div style="margin-top:8px;font-size:11px;color:var(--muted)">${escHtml(data.note)}</div>` : '';
+      $('sigCardBody').innerHTML =
+        `<div class="sig-sec-title">Triggered Buy Signals (${trig.length})</div>` +
+        mkTable(trig, false) +
+        `<div class="sig-sec-title">Buy-Stop / GTT Watchlist — Within 3.5% of Trigger (${watch.length})</div>` +
+        mkTable(watch, true) +
+        noteHtml;
+    }
+
+    async function sendStrategyTestAlert() {
+      const st = selectedStrategy();
+      if (!st) return;
+      const statusEl = $('sigTestStatus');
+      const btn = $('btnSendTestAlert');
+      btn.disabled = true;
+      statusEl.style.display = 'block';
+      statusEl.style.color = 'var(--muted)';
+      statusEl.textContent = 'Sending alert to your Telegram / Email...';
+      try {
+        const res = await apiJson(`/api/v1/backtest/strategies/${st.id}/test-alert`, { method: 'POST' });
+        if (res.scan) renderLiveSignals(res.scan);
+        const d = res.delivery || {};
+        const parts = [];
+        if (d.telegram_sent) parts.push('Telegram sent');
+        else if (d.telegram_error) parts.push('Telegram: ' + d.telegram_error);
+        if (d.email_queued) parts.push('Email queued');
+        statusEl.style.color = d.sent ? 'var(--green)' : 'var(--amber)';
+        statusEl.textContent = parts.length ? parts.join(' · ') : 'No delivery channels configured.';
+      } catch (e) {
+        statusEl.style.color = 'var(--red)';
+        statusEl.textContent = 'Alert failed: ' + e.message;
+      } finally {
+        btn.disabled = false;
+        postHeight();
+      }
     }
 
     async function deleteSavedStrategy() {

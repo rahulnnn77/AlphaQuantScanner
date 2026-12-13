@@ -129,8 +129,25 @@ async def start_dhan_health_monitor():
             )
             await asyncio.sleep(10 if in_market else 60)
 
+    async def _strategy_alert_loop():
+        from app.services.backtest_signals import ensure_strategy_alert_columns, run_daily_strategy_alerts_once
+        from app.core.database import SessionLocal
+        try:
+            _db = SessionLocal()
+            ensure_strategy_alert_columns(_db)
+            _db.close()
+        except Exception:
+            pass
+        while True:
+            try:
+                await asyncio.to_thread(run_daily_strategy_alerts_once)
+            except Exception:
+                pass
+            await asyncio.sleep(300)  # Check every 5 minutes; fires once per trading day >= 16:15 IST
+
     asyncio.create_task(_monitor_loop())
     asyncio.create_task(_alert_monitor_loop())
+    asyncio.create_task(_strategy_alert_loop())
 
 # CORS setup
 app.add_middleware(
