@@ -1125,30 +1125,11 @@
       }
     }
   }
-  function refreshStart() {
-    if (!on() || !main || !main.isConnected) return;
-    var list = numerics(main, true), keys = keysFor(list);
-    snap = new Map(); keys.forEach(function (k, n) { var st = track.get(n); snap.set(k, parseNum(st ? st.target : n.data)); });
-    winUntil = now() + 10000;
-    list.forEach(function (n) {
-      var st = begin(n, { hold: true, holdMax: 900, dur: 480, dir: 0, origNum: parseNum((track.get(n) || {}).target || n.data) });
-      if (st) st.x = xDelay(n);
-    });
-  }
+  function refreshStart() { /* disabled: no number-scrambling/tickering animation */ }
   AQM.refresh = refreshStart;
-  document.addEventListener('click', function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('button') : null;
-    if (!b || !main || !main.contains(b)) return;
-    if (/\b(refresh|sync)\b/i.test((b.textContent || '') + ' ' + (b.getAttribute('title') || ''))) refreshStart();
-  }, true);
   function attachMain() {
-    var m = document.getElementById('apple-main-viewport');
-    if (m === main && (m || !mo)) return;
     if (mo) { mo.disconnect(); mo = null; }
-    main = m; track.clear(); snap = null; winUntil = 0;
-    if (!m || !window.MutationObserver) return;
-    mo = new MutationObserver(onMut);
-    mo.observe(m, { subtree: true, childList: true, characterData: true, characterDataOldValue: true });
+    main = null; track.clear(); snap = null; winUntil = 0;
   }
   AQM.attach = attachMain;
 })();
@@ -10418,15 +10399,9 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d ? <path d={d} /> : children}</svg>
     );
 
-    // Price cell that flashes green / red when the value ticks
+    // Clean static price cell (no tickering / flashing animation)
     function CdTick({ v, children, className = '' }) {
-      const prev = React.useRef(v);
-      const [fl, setFl] = useState({ k: 0, dir: '' });
-      useEffect(() => {
-        if (v != null && prev.current != null && v !== prev.current) setFl(f => ({ k: f.k + 1, dir: v > prev.current ? 'cd-fl-up' : 'cd-fl-dn' }));
-        prev.current = v;
-      }, [v]);
-      return <span key={fl.k} className={`${className} ${fl.dir}`} style={{ borderRadius: 2, padding: '1px 2px', margin: '-1px -2px' }}>{children}</span>;
+      return <span className={className}>{children}</span>;
     }
 
     function CdRange({ label, lo, hi, v, note }) {

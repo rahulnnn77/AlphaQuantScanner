@@ -23,6 +23,102 @@ _SEARCH_CACHE: Dict[str, Dict[str, Any]] = {}
 _HISTORY_CACHE: Dict[str, Dict[str, Any]] = {}
 _FO_DHAN_MAP_CACHE: Optional[Dict[str, Any]] = None
 _DHAN_AUTH_BAD: Dict[str, Any] = {"token": "", "until": 0.0}
+_DHAN_FO_LIVE_CACHE: Dict[str, Any] = {"ts": 0.0, "data": {}}
+
+
+def _get_fo_dhan_map() -> Dict[str, Any]:
+    global _FO_DHAN_MAP_CACHE
+    if _FO_DHAN_MAP_CACHE is None:
+        import os, json
+        fo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "fo_dhan_map.json")
+        try:
+            with open(fo_path, "r") as f:
+                _FO_DHAN_MAP_CACHE = json.load(f)
+        except Exception:
+            _FO_DHAN_MAP_CACHE = {}
+    return _FO_DHAN_MAP_CACHE
+
+
+def _get_dhan_fo_live_quotes() -> Dict[str, Dict[str, float]]:
+    """
+    Fetches live Dhan OHLC/LTP strictly for the 212 Nifty F&O stocks in ONE single batched HTTP call.
+    Cached for 4s during market hours (60s off-hours) so F&O prices stay live with minimal server load.
+    Non-F&O stocks are intentionally excluded.
+    """
+    now_ts = time_mod.time()
+    ttl = 4.0 if ScreenerEngine.is_market_open() else 60.0
+    if _DHAN_FO_LIVE_CACHE["data"] and (now_ts - _DHAN_FO_LIVE_CACHE["ts"]) < ttl:
+        return _DHAN_FO_LIVE_CACHE["data"]
+
+    try:
+        from app.services.session_manager import session_manager
+        d_tok = session_manager.get_token()
+        d_cid = session_manager.get_client_id()
+    except Exception:
+        return {}
+
+    if not d_tok or not d_cid:
+        return {}
+    if _DHAN_AUTH_BAD["token"] == d_tok and now_ts < _DHAN_AUTH_BAD["until"]:
+        return {}
+
+    fo_map = _get_fo_dhan_map()
+    if not fo_map:
+        return {}
+
+    id_to_sym: Dict[int, str] = {}
+    for sym, info in fo_map.items():
+        if isinstance(info, dict) and info.get("security_id"):
+            try:
+                id_to_sym[int(info["security_id"])] = sym.upper()
+            except Exception:
+                pass
+    if not id_to_sym:
+        return {}
+
+    live_out: Dict[str, Dict[str, float]] = {}
+    try:
+        resp = requests.post(
+            "https://api.dhan.co/v2/marketfeed/ohlc",
+            headers={"access-token": d_tok, "client-id": str(d_cid), "Content-Type": "application/json"},
+            json={"NSE_EQ": list(id_to_sym.keys())},
+            timeout=2.5,
+        )
+        if resp.status_code == 401:
+            _DHAN_AUTH_BAD["token"] = d_tok
+            _DHAN_AUTH_BAD["until"] = now_ts + 60.0
+            return {}
+        if resp.status_code == 200:
+            eq_data = resp.json().get("data", {}).get("NSE_EQ", {}) or {}
+            for sec_id_key, item in eq_data.items():
+                if not isinstance(item, dict):
+                    continue
+                try:
+                    sym = id_to_sym.get(int(sec_id_key))
+                except Exception:
+                    sym = None
+                if not sym:
+                    continue
+                lp = item.get("last_price")
+                if lp is None or float(lp) <= 0:
+                    continue
+                ltp = round(float(lp), 2)
+                ohlc = item.get("ohlc") if isinstance(item.get("ohlc"), dict) else {}
+                prev_c = ohlc.get("close")
+                entry: Dict[str, float] = {"ltp": ltp}
+                if prev_c is not None and float(prev_c) > 0:
+                    pc = float(prev_c)
+                    entry["prev_close"] = round(pc, 2)
+                    entry["change"] = round(ltp - pc, 2)
+                    entry["change_pct"] = round(((ltp - pc) / pc) * 100.0, 2)
+                live_out[sym] = entry
+    except Exception as e:
+        logger.warning(f"Dhan F&O live batch fetch error: {e}")
+
+    if live_out:
+        _DHAN_FO_LIVE_CACHE["ts"] = now_ts
+        _DHAN_FO_LIVE_CACHE["data"] = live_out
+    return live_out or _DHAN_FO_LIVE_CACHE.get("data", {})
 
 TIMEFRAME_KEYS = ["1D", "1W", "1M", "3M", "6M", "YTD", "1Y"]
 
@@ -377,8 +473,8 @@ def _fetch_batch_quotes_and_benchmarks(stock_tickers: List[str]) -> Dict[str, Di
         except Exception as e:
             logger.warning(f"Watchlist batch quote fetch error: {e}")
 
-    # Overlay live Dhan quotes if present in ScreenerEngine
-    dhan_quotes = getattr(ScreenerEngine, "_last_eq_quotes", {}) or {}
+    # Overlay live Dhan quotes strictly for Nifty F&O stocks (4s cache during market hours)
+    dhan_fo = _get_dhan_fo_live_quotes()
     out: Dict[str, Dict[str, Any]] = {}
     for t in all_tickers:
         exch, sym = t.split(":", 1) if ":" in t else ("NSE", t)
@@ -386,9 +482,10 @@ def _fetch_batch_quotes_and_benchmarks(stock_tickers: List[str]) -> Dict[str, Di
         if not base:
             continue
         perf_copy = dict(base.get("perf") or {})
-        if sym in dhan_quotes and dhan_quotes[sym] > 0:
-            live_p = round(float(dhan_quotes[sym]), 2)
-            prev_c = base.get("prev_close") or base.get("ltp") or live_p
+        fo_q = dhan_fo.get(sym.upper())
+        if fo_q and fo_q.get("ltp", 0) > 0:
+            live_p = fo_q["ltp"]
+            prev_c = fo_q.get("prev_close") or base.get("prev_close") or base.get("ltp") or live_p
             base["ltp"] = live_p
             if prev_c and prev_c > 0:
                 base["change"] = round(live_p - prev_c, 2)
@@ -1600,36 +1697,55 @@ def get_screener_live(req: _LiveReq, current_user: User = Depends(get_current_us
     ttl = 30.0 if ScreenerEngine.is_market_open() else 300.0
     c = _LIVE_SCREENER_CACHE
     if c["key"] == key and (now_ts - c["ts"]) < ttl and c["data"]:
-        return {"status": "success", "market_open": ScreenerEngine.is_market_open(), "ts": c["ts"], "data": c["data"]}
-    out: Dict[str, Any] = {}
-    cols = ["close", "change", "High.All", "price_52_week_high", "price_52_week_low",
-            "EMA20", "EMA50", "EMA200", "RSI", "relative_volume_10d_calc",
-            "Perf.1M", "Perf.3M", "Perf.6M", "Perf.Y"]
-    try:
-        resp = requests.post(
-            "https://scanner.tradingview.com/india/scan",
-            json={"symbols": {"tickers": [f"NSE:{s}" for s in syms], "query": {"types": []}}, "columns": cols},
-            timeout=10,
-        )
-        if resp.status_code == 200:
-            for row in resp.json().get("data", []):
-                sym = row.get("s", "").split(":")[-1]
-                d = row.get("d", [])
-                if not sym or len(d) < len(cols):
-                    continue
-                f = lambda v: round(float(v), 2) if v is not None else None
-                out[sym] = {
-                    "ltp": f(d[0]), "change_pct": f(d[1]), "ath": f(d[2]), "h52": f(d[3]), "l52": f(d[4]),
-                    "e21": f(d[5]), "e50": f(d[6]), "e200": f(d[7]), "rsi": f(d[8]), "vol_x": f(d[9]),
-                    "p1m": f(d[10]), "p3m": f(d[11]), "p6m": f(d[12]), "p12m": f(d[13]),
-                }
-    except Exception as e:
-        logger.warning(f"Live screener fetch failed: {e}")
-    if out:
-        _LIVE_SCREENER_CACHE.update({"ts": now_ts, "key": key, "data": out})
+        base_data = c["data"]
     else:
-        out = c["data"]
-    return {"status": "success", "market_open": ScreenerEngine.is_market_open(), "ts": now_ts, "data": out}
+        out: Dict[str, Any] = {}
+        cols = ["close", "change", "High.All", "price_52_week_high", "price_52_week_low",
+                "EMA20", "EMA50", "EMA200", "RSI", "relative_volume_10d_calc",
+                "Perf.1M", "Perf.3M", "Perf.6M", "Perf.Y"]
+        try:
+            resp = requests.post(
+                "https://scanner.tradingview.com/india/scan",
+                json={"symbols": {"tickers": [f"NSE:{s}" for s in syms], "query": {"types": []}}, "columns": cols},
+                timeout=10,
+            )
+            if resp.status_code == 200:
+                for row in resp.json().get("data", []):
+                    sym = row.get("s", "").split(":")[-1]
+                    d = row.get("d", [])
+                    if not sym or len(d) < len(cols):
+                        continue
+                    f = lambda v: round(float(v), 2) if v is not None else None
+                    out[sym] = {
+                        "ltp": f(d[0]), "change_pct": f(d[1]), "ath": f(d[2]), "h52": f(d[3]), "l52": f(d[4]),
+                        "e21": f(d[5]), "e50": f(d[6]), "e200": f(d[7]), "rsi": f(d[8]), "vol_x": f(d[9]),
+                        "p1m": f(d[10]), "p3m": f(d[11]), "p6m": f(d[12]), "p12m": f(d[13]),
+                    }
+        except Exception as e:
+            logger.warning(f"Live screener fetch failed: {e}")
+        if out:
+            _LIVE_SCREENER_CACHE.update({"ts": now_ts, "key": key, "data": out})
+            base_data = out
+        else:
+            base_data = c["data"]
+
+    # Always overlay fresh 4s live Dhan LTP & %chg strictly for the 212 F&O stocks
+    dhan_fo = _get_dhan_fo_live_quotes()
+    if dhan_fo and base_data:
+        merged = {}
+        for sym, row in base_data.items():
+            fo_q = dhan_fo.get(sym)
+            if fo_q and fo_q.get("ltp"):
+                updated = dict(row)
+                updated["ltp"] = fo_q["ltp"]
+                if "change_pct" in fo_q:
+                    updated["change_pct"] = fo_q["change_pct"]
+                merged[sym] = updated
+            else:
+                merged[sym] = row
+        return {"status": "success", "market_open": ScreenerEngine.is_market_open(), "ts": now_ts, "data": merged}
+
+    return {"status": "success", "market_open": ScreenerEngine.is_market_open(), "ts": c["ts"] or now_ts, "data": base_data}
 
 
 # ----------------- PER-USER CHART DRAWINGS PERSISTENCE ----------------- #
