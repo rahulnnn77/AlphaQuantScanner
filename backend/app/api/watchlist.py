@@ -1603,13 +1603,19 @@ def get_stock_chart_history(
     except Exception:
         pass
 
-    if live_ltp is None and isinstance(quote, dict) and quote.get("ltp"):
+    if live_ltp is None and isinstance(quote, dict) and quote.get("ltp") and sym not in CUSTOM_SECTOR_BASKETS:
         try:
             q_lp = float(quote.get("ltp"))
             if q_lp > 0:
                 live_ltp = round(q_lp, 2)
         except Exception:
             pass
+
+    # Guard against ETF-vs-Index scale mismatch (e.g. PHARMABEES ETF ₹31 vs ^CNXPHARMA index 30,259)
+    if live_ltp is not None and candles:
+        ref_close = float(candles[-1].get("close") or 0)
+        if ref_close > 0 and abs(live_ltp - ref_close) / ref_close > 0.35:
+            live_ltp = None
 
     if live_ltp is not None and live_ltp > 0:
         if isinstance(quote, dict):
