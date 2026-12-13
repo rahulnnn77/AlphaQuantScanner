@@ -1121,12 +1121,49 @@
     @media (max-width: 680px) { .walk-story { grid-template-columns: 1fr; } }
     .modal-chart-wrap {
       width: 100%;
-      height: 430px;
+      height: 440px;
       position: relative;
-      border: 1px solid var(--line-soft);
+      border: 1px solid var(--line);
       border-radius: 10px;
       overflow: hidden;
+      background: #161a20;
     }
+    html.aq-bt-light .modal-chart-wrap {
+      background: #ffffff;
+    }
+    .modal-ohlc-bar {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      right: 68px;
+      z-index: 4;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.35;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(22, 26, 32, 0.82);
+      color: #8b95a1;
+      backdrop-filter: blur(4px);
+    }
+    html.aq-bt-light .modal-ohlc-bar {
+      background: rgba(255, 255, 255, 0.88);
+      color: #475569;
+      border: 1px solid rgba(203, 213, 225, 0.6);
+    }
+    .modal-ohlc-bar .kv { display: inline-flex; align-items: baseline; gap: 3px; }
+    .modal-ohlc-bar .k { opacity: 0.72; font-weight: 600; }
+    .modal-ohlc-bar .v { font-weight: 700; color: #e2e8f0; font-variant-numeric: tabular-nums; }
+    html.aq-bt-light .modal-ohlc-bar .v { color: #0f172a; }
+    .modal-ohlc-bar .v.up { color: #3ecf7d; }
+    .modal-ohlc-bar .v.dn { color: #ff6b5e; }
+    html.aq-bt-light .modal-ohlc-bar .v.up { color: #089981; }
+    html.aq-bt-light .modal-ohlc-bar .v.dn { color: #f23645; }
     .modal-loading {
       position: absolute;
       inset: 0;
@@ -1168,8 +1205,7 @@
     <!-- HEADER -->
     <header class="bt-header">
       <div>
-        <div class="bt-eyebrow"><span class="bt-dot"></span>AlphaQuant Strategy Lab</div>
-        <h1>Technical Pattern Backtester</h1>
+        <h1>Backtester</h1>
         <p>Test "What If" stock setups across real historical Nifty F&amp;O stocks (2020–2026) with brokerage &amp; taxes included.</p>
       </div>
       <div class="bt-header-meta">
@@ -1851,7 +1887,8 @@
       <div class="modal-audit" id="modalAudit"></div>
       <div class="modal-body">
         <ol class="walk-story" id="modalStory" aria-label="What happened in this trade"></ol>
-        <div class="modal-chart-wrap">
+        <div class="modal-chart-wrap" id="modalChartBox">
+          <div class="modal-ohlc-bar" id="modalOhlcBar"></div>
           <div class="modal-loading" id="modalLoading">Loading trade candles...</div>
           <div id="modalChartEl" style="width:100%;height:100%"></div>
         </div>
@@ -1920,7 +1957,7 @@
     let timerHandle = null;
     let eqLogScale = true;
     let eqCurve = [], eqStart = 0, eqDragging = false, eqGeom = null;
-    let eqChart = null, ddChart = null, modalChart = null;
+    let eqChart = null, ddChart = null, modalChart = null, modalCandleSeries = null;
     let modalTradeIdx = -1;
     let savedStrategies = [];
     let viewingShare = null;          // the share being viewed, until the user runs anything
@@ -1960,11 +1997,50 @@
       };
     }
 
+    function watchlistChartThemeOptions() {
+      const light = isLightMode();
+      return {
+        layout: {
+          background: { type: 'solid', color: light ? '#ffffff' : '#161a20' },
+          textColor: light ? '#334155' : '#8b95a1',
+          fontSize: 11,
+          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+        },
+        grid: {
+          vertLines: { color: light ? '#f1f5f9' : '#222831', style: LightweightCharts.LineStyle.SparseDotted },
+          horzLines: { color: light ? '#f1f5f9' : '#222831', style: LightweightCharts.LineStyle.SparseDotted }
+        },
+        rightPriceScale: {
+          borderColor: light ? '#cbd5e1' : '#39414d',
+          scaleMargins: { top: 0.11, bottom: 0.25 }
+        },
+        timeScale: {
+          borderColor: light ? '#cbd5e1' : '#39414d',
+          rightOffset: 4,
+          timeVisible: false,
+          secondsVisible: false
+        }
+      };
+    }
+
+    function watchlistCandleStyle() {
+      const light = isLightMode();
+      return {
+        upColor: light ? '#089981' : '#3ecf7d',
+        downColor: light ? '#f23645' : '#ff6b5e',
+        borderUpColor: light ? '#089981' : '#3ecf7d',
+        borderDownColor: light ? '#f23645' : '#ff6b5e',
+        wickUpColor: light ? '#089981' : '#8b95a1',
+        wickDownColor: light ? '#f23645' : '#8b95a1'
+      };
+    }
+
     function rethemeCharts() {
       const opts = chartThemeOptions();
       if (eqChart) eqChart.applyOptions(opts);
       if (ddChart) ddChart.applyOptions(opts);
-      if (modalChart) modalChart.applyOptions(opts);
+      if (modalChart) modalChart.applyOptions(watchlistChartThemeOptions());
+      if (modalCandleSeries) modalCandleSeries.applyOptions(watchlistCandleStyle());
     }
 
     function postHeight() {
@@ -3586,7 +3662,23 @@
       modalTradeIdx = idx;
       const t = filteredTrades[idx];
 
-      $('tradeModal').classList.add('open');
+      const modalEl = $('tradeModal');
+      const cardEl = modalEl.querySelector('.modal-card');
+      modalEl.classList.add('open');
+      try {
+        if (window.frameElement && cardEl) {
+          const fr = window.frameElement.getBoundingClientRect();
+          const topOffset = Math.max(18, Math.round(-fr.top + 24));
+          modalEl.style.alignItems = 'flex-start';
+          cardEl.style.margin = `${topOffset}px auto 24px auto`;
+        } else if (cardEl) {
+          modalEl.style.alignItems = '';
+          cardEl.style.margin = 'auto';
+        }
+      } catch (e) {}
+      if (cardEl && typeof cardEl.scrollIntoView === 'function') {
+        setTimeout(() => { try { cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }, 40);
+      }
       $('modalSub').textContent = `${t.security_key || ''} · ${exitLabel(t.is_open ? 'OPEN' : t.exit_reason)}`;
       $('modalTitle').textContent = `${t.symbol} · ${fdate(t.entry_date)} to ${t.is_open ? 'still open' : fdate(t.exit_date)}`;
       $('walkPos').textContent = `Trade ${idx + 1} of ${filteredTrades.length}`;
@@ -3623,54 +3715,69 @@
       if (idx + 1 < filteredTrades.length) fetchTradeChart(filteredTrades[idx + 1]).catch(() => {});
     }
 
+    function fmtVolShort(v) {
+      const n = Number(v || 0);
+      if (n >= 1e7) return (n / 1e7).toFixed(2) + 'Cr';
+      if (n >= 1e5) return (n / 1e5).toFixed(2) + 'L';
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+      return String(Math.round(n));
+    }
+
     function renderModalChart(t, data, overlayMa) {
       const el = $('modalChartEl');
+      const ohlcBar = $('modalOhlcBar');
       const candles = data.candles || [];
       if (!window.LightweightCharts || !candles.length) {
+        if (ohlcBar) ohlcBar.innerHTML = '';
         $('modalLoading').textContent = 'No candle data available for this trade window.';
         $('modalLoading').style.display = 'flex';
         return;
       }
 
-      const opts = chartThemeOptions();
+      const light = isLightMode();
+      const opts = watchlistChartThemeOptions();
       modalChart = LightweightCharts.createChart(el, {
         ...opts,
         width: el.clientWidth || 980,
-        height: 430,
+        height: 440,
         crosshair: { mode: 0 }
       });
 
-      const candleSeries = modalChart.addCandlestickSeries({
-        upColor: '#10B981', downColor: '#F43F5E',
-        borderUpColor: '#10B981', borderDownColor: '#F43F5E',
-        wickUpColor: '#10B981', wickDownColor: '#F43F5E'
-      });
+      const candleSeries = modalChart.addCandlestickSeries(watchlistCandleStyle());
+      modalCandleSeries = candleSeries;
       candleSeries.setData(candles.map(c => ({
         time: c.time, open: c.open, high: c.high, low: c.low, close: c.close
       })));
 
-      // Volume histogram on bottom 18%
+      // Volume histogram on bottom 18% (exact Watchlist styling)
       const volSeries = modalChart.addHistogramSeries({
         priceFormat: { type: 'volume' },
         priceScaleId: ''
       });
       volSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+      const volUp = light ? 'rgba(8, 153, 129, 0.26)' : 'rgba(62, 207, 125, 0.25)';
+      const volDn = light ? 'rgba(242, 54, 69, 0.26)' : 'rgba(255, 107, 94, 0.25)';
       volSeries.setData(candles.map(c => ({
         time: c.time,
         value: c.volume || 0,
-        color: c.close >= c.open ? 'rgba(16,185,129,0.28)' : 'rgba(244,63,94,0.28)'
+        color: c.close >= c.open ? volUp : volDn
       })));
 
       const legendItems = ['Candles + Volume'];
       const overlays = data.overlays || {};
+      const maByTime = new Map();
+      const sma200ByTime = new Map();
+      const maLabel = overlayMa ? overlayMa.toUpperCase().replace('_', ' ') : '';
 
       // Trailing MA overlay
       if (Array.isArray(overlays[overlayMa]) && overlays[overlayMa].length) {
+        const maColor = light ? '#0284c7' : '#22D3EE';
         const maSeries = modalChart.addLineSeries({
-          color: '#22D3EE', lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false
+          color: maColor, lineWidth: 1.6, priceLineVisible: false, lastValueVisible: false
         });
         maSeries.setData(overlays[overlayMa]);
-        legendItems.push(`<span style="color:#22D3EE">${overlayMa.toUpperCase().replace('_',' ')}</span>`);
+        overlays[overlayMa].forEach(pt => maByTime.set(pt.time, pt.value));
+        legendItems.push(`<span style="color:${maColor}">${maLabel}</span>`);
       }
 
       // 200 SMA overlay
@@ -3679,8 +3786,41 @@
           color: '#94A3B8', lineWidth: 1.2, lineStyle: LightweightCharts.LineStyle.Dotted, priceLineVisible: false, lastValueVisible: false
         });
         smaSeries.setData(overlays.sma_200);
+        overlays.sma_200.forEach(pt => sma200ByTime.set(pt.time, pt.value));
         legendItems.push('<span style="color:#94A3B8">200 SMA</span>');
       }
+
+      // Live Crosshair OHLCV + MA readout bar
+      const byTime = new Map();
+      candles.forEach((c, i) => byTime.set(c.time, { c, prev: i > 0 ? candles[i - 1].close : c.open }));
+      const renderOhlc = (barTime) => {
+        if (!ohlcBar) return;
+        const rec = byTime.get(barTime);
+        if (!rec) return;
+        const c = rec.c;
+        const chgPct = rec.prev ? ((c.close - rec.prev) / rec.prev) * 100 : 0;
+        const cls = c.close >= c.open ? 'up' : 'dn';
+        const maVal = maByTime.get(c.time);
+        const s200Val = sma200ByTime.get(c.time);
+        const maHtml = maVal !== undefined
+          ? `<span class="kv"><span class="k" style="color:${light ? '#0284c7' : '#22D3EE'}">${maLabel}</span><span class="v">${Number(maVal).toFixed(2)}</span></span>` : '';
+        const s200Html = s200Val !== undefined
+          ? `<span class="kv"><span class="k">200SMA</span><span class="v">${Number(s200Val).toFixed(2)}</span></span>` : '';
+        ohlcBar.innerHTML =
+          `<span class="kv"><span class="v">${fdate(c.time)}</span></span>` +
+          `<span class="kv"><span class="k">O</span><span class="v ${cls}">${Number(c.open).toFixed(2)}</span></span>` +
+          `<span class="kv"><span class="k">H</span><span class="v ${cls}">${Number(c.high).toFixed(2)}</span></span>` +
+          `<span class="kv"><span class="k">L</span><span class="v ${cls}">${Number(c.low).toFixed(2)}</span></span>` +
+          `<span class="kv"><span class="k">C</span><span class="v ${cls}">${Number(c.close).toFixed(2)} (${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%)</span></span>` +
+          `<span class="kv"><span class="k">Vol</span><span class="v">${fmtVolShort(c.volume)}</span></span>` +
+          maHtml + s200Html;
+      };
+      const defaultBarTime = byTime.has(t.entry_date) ? t.entry_date : candles[candles.length - 1].time;
+      renderOhlc(defaultBarTime);
+      modalChart.subscribeCrosshairMove(param => {
+        if (param && param.time && byTime.has(param.time)) renderOhlc(param.time);
+        else renderOhlc(defaultBarTime);
+      });
 
       // Pattern Meta Overlays
       const pm = t.pattern_meta || {};
@@ -3689,19 +3829,19 @@
       if (pm.initial_sl) {
         candleSeries.createPriceLine({
           price: Number(pm.initial_sl),
-          color: '#FB7185',
+          color: light ? '#f23645' : '#ff6b5e',
           lineWidth: 1,
           lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
           title: 'Init SL'
         });
-        legendItems.push('<span style="color:#FB7185">Dashed: Initial SL</span>');
+        legendItems.push(`<span style="color:${light ? '#f23645' : '#ff6b5e'}">Dashed: Initial SL</span>`);
       }
 
       const fsl = (t.path || {}).final_sl;
       if (fsl && pm.initial_sl && fsl > Number(pm.initial_sl) + 0.005) {
         candleSeries.createPriceLine({
-          price: Number(fsl), color: '#FB7185', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted,
+          price: Number(fsl), color: light ? '#f23645' : '#ff6b5e', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted,
           axisLabelVisible: true, title: 'Stop moved'
         });
       }
@@ -3715,32 +3855,33 @@
           tlPoints.push({ time: t.signal_date, value: Number(pm.breakout_level) });
         }
         const tlSeries = modalChart.addLineSeries({
-          color: '#FBBF24', lineWidth: 2.2, priceLineVisible: false, lastValueVisible: false
+          color: '#F59E0B', lineWidth: 2.2, priceLineVisible: false, lastValueVisible: false
         });
         tlSeries.setData(tlPoints);
-        markers.push({ time: pm.p1_date, position: 'aboveBar', color: '#FBBF24', shape: 'circle', text: 'P1' });
-        markers.push({ time: pm.p2_date, position: 'aboveBar', color: '#FBBF24', shape: 'circle', text: 'P2' });
-        legendItems.push('<span style="color:#FBBF24">Amber Line: Causal Resistance Trendline</span>');
+        markers.push({ time: pm.p1_date, position: 'aboveBar', color: '#F59E0B', shape: 'circle', text: 'P1' });
+        markers.push({ time: pm.p2_date, position: 'aboveBar', color: '#F59E0B', shape: 'circle', text: 'P2' });
+        legendItems.push('<span style="color:#F59E0B">Amber Line: Resistance Trendline</span>');
       } else if (pm.breakout_level) {
         candleSeries.createPriceLine({
           price: Number(pm.breakout_level),
-          color: '#FBBF24',
+          color: '#F59E0B',
           lineWidth: 1.4,
           lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
           title: pm.type === '52w_high' ? 'Prior High' : 'Breakout'
         });
-        legendItems.push('<span style="color:#FBBF24">Amber Dashed: Breakout Level</span>');
+        legendItems.push('<span style="color:#F59E0B">Amber Dashed: Breakout Level</span>');
       }
 
       if (t.signal_date && t.signal_date !== t.entry_date) {
-        markers.push({ time: t.signal_date, position: 'belowBar', color: '#22D3EE', shape: 'circle', text: 'SIG' });
+        markers.push({ time: t.signal_date, position: 'belowBar', color: light ? '#0284c7' : '#22D3EE', shape: 'circle', text: 'SIG' });
       }
       if (t.entry_date) {
-        markers.push({ time: t.entry_date, position: 'belowBar', color: '#10B981', shape: 'arrowUp', text: `BUY ${Number(t.entry_price).toFixed(1)}` });
+        markers.push({ time: t.entry_date, position: 'belowBar', color: light ? '#089981' : '#3ecf7d', shape: 'arrowUp', text: `BUY ${Number(t.entry_price).toFixed(1)}` });
       }
       if (t.exit_date && !t.is_open) {
-        markers.push({ time: t.exit_date, position: 'aboveBar', color: t.net_pnl >= 0 ? '#10B981' : '#FB7185', shape: 'arrowDown', text: `EXIT ${Number(t.exit_price).toFixed(1)}` });
+        const exCol = t.net_pnl >= 0 ? (light ? '#089981' : '#3ecf7d') : (light ? '#f23645' : '#ff6b5e');
+        markers.push({ time: t.exit_date, position: 'aboveBar', color: exCol, shape: 'arrowDown', text: `EXIT ${Number(t.exit_price).toFixed(1)}` });
       }
       markers.sort((a, b) => String(a.time).localeCompare(String(b.time)));
       candleSeries.setMarkers(markers);
@@ -3756,7 +3897,7 @@
 
     function closeTradeModal() {
       $('tradeModal').classList.remove('open');
-      if (modalChart) { modalChart.remove(); modalChart = null; }
+      if (modalChart) { modalChart.remove(); modalChart = null; modalCandleSeries = null; }
     }
 
     /* ================= WIRING & LISTENERS ================= */
