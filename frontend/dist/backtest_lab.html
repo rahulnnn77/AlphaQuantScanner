@@ -1767,11 +1767,23 @@
           <div class="f-row">
             <span class="f-lbl">Trailing Exit</span>
             <select id="cfgTrailMa" class="aq-select">
+              <option value="ema_10">10-Day Line (Very Fast Trail)</option>
               <option value="ema_21" selected>21-Day Line (Fast Trail)</option>
               <option value="ema_50">50-Day Line (Medium Trail)</option>
               <option value="ema_63">63-Day HPS Line (Trend Trail)</option>
+              <option value="trailing_pct">Trailing Stop (% from Peak)</option>
               <option value="none">None (SL / Target only)</option>
             </select>
+          </div>
+          <div class="f-row" id="trailStopPctRow" style="display:none">
+            <div>
+              <span class="f-lbl">Trailing Stop (%)</span>
+              <span class="f-sub">Exit if stock falls this % from its highest close</span>
+            </div>
+            <div class="f-ctrl">
+              <input type="number" id="cfgTrailStopPct" class="aq-input aq-input-num" value="20" min="1" max="50" step="1" />
+              <span class="f-sub">%</span>
+            </div>
           </div>
         </div>
 
@@ -2784,6 +2796,8 @@
         if (Array.from(tm.options).some(o => o.value === x.trailing_ma)) tm.value = x.trailing_ma;
         else tm.value = 'ema_21';
       }
+      if (x.trailing_stop_pct !== undefined) $('cfgTrailStopPct').value = x.trailing_stop_pct;
+      if ($('trailStopPctRow')) $('trailStopPctRow').style.display = ($('cfgTrailMa').value === 'trailing_pct') ? 'flex' : 'none';
       if (x.max_hold_days !== undefined) $('cfgMaxHold').value = x.max_hold_days;
       if (x.move_sl_to_be_at_pct !== undefined) $('cfgBePct').value = x.move_sl_to_be_at_pct;
       if (x.skip_gap_up_pct !== undefined) $('cfgSkipGap').value = x.skip_gap_up_pct;
@@ -2860,6 +2874,7 @@
           stop_loss_mode: $('cfgSlMode').value || 'intraday_low',
           target_pct: parseFloat($('cfgTarget').value) || 0,
           trailing_ma: $('cfgTrailMa').value,
+          trailing_stop_pct: parseFloat($('cfgTrailStopPct').value) || 10.0,
           max_hold_days: parseInt($('cfgMaxHold').value, 10) || 0,
           move_sl_to_be_at_pct: parseFloat($('cfgBePct').value) || 0,
           skip_gap_up_pct: parseFloat($('cfgSkipGap').value) || 0,
@@ -2990,9 +3005,11 @@
       const sellParts = [`drops <strong>${c.exit.stop_loss_pct}%</strong>`];
       if (c.exit.target_pct > 0) sellParts.push(`hits <strong>+${c.exit.target_pct}%</strong> target`);
       const trailNames = {
+        'ema_10': 'closes below its <strong>10-day line</strong>',
         'ema_21': 'closes below its <strong>21-day line</strong>',
         'ema_50': 'closes below its <strong>50-day line</strong>',
-        'ema_63': 'closes below its <strong>63-day HPS line</strong>'
+        'ema_63': 'closes below its <strong>63-day HPS line</strong>',
+        'trailing_pct': `drops <strong>${c.exit.trailing_stop_pct}%</strong> from its peak`
       };
       if (trailNames[c.exit.trailing_ma]) sellParts.push(trailNames[c.exit.trailing_ma]);
 
@@ -4408,6 +4425,9 @@
 
       $('cfgSizing').addEventListener('change', () => {
         $('riskPctRow').style.display = $('cfgSizing').value === 'risk_pct' ? 'flex' : 'none';
+      });
+      $('cfgTrailMa').addEventListener('change', () => {
+        $('trailStopPctRow').style.display = $('cfgTrailMa').value === 'trailing_pct' ? 'flex' : 'none';
       });
       // Registered before the generic listener below, so the summary sees the corrected anchor
       $('cfgEntryFill').addEventListener('change', syncFillOptions);
