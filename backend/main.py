@@ -1,13 +1,14 @@
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from app.core.config import settings
 from app.core.database import Base, engine, SessionLocal
 from app.core.security import get_password_hash
 from app.models.entities import User, ScreenerRule, TelegramSettings, Watchlist, WatchlistStock, AccessRequest, AuditLog
-from app.api import auth, users, screener, profile, telegram, watchlist
+from app.api import auth, users, screener, profile, telegram, watchlist, backtest
 
 # Initialize Database tables
 Base.metadata.create_all(bind=engine)
@@ -139,6 +140,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # Include API Routers
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentication"])
@@ -147,6 +149,7 @@ app.include_router(screener.router, prefix="/api/v1/screener", tags=["Screener E
 app.include_router(profile.router, prefix="/api/v1/profile", tags=["Dhan Profile"])
 app.include_router(telegram.router, prefix="/api/v1/telegram", tags=["Telegram Alerts"])
 app.include_router(watchlist.router, prefix="/api/v1/watchlists", tags=["Personal Watchlists"])
+app.include_router(backtest.router, prefix="/api/v1/backtest", tags=["Pattern Backtester"])
 
 @app.get("/health")
 def health_check():

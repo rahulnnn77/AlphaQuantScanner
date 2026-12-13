@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, JSON, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, JSON, ForeignKey, UniqueConstraint, LargeBinary
 from datetime import datetime
 from app.core.database import Base
 
@@ -122,3 +122,57 @@ class UserActivitySession(Base):
     __table_args__ = (
         UniqueConstraint('user_id', 'session_date', name='uq_user_session_date'),
     )
+
+
+# ---------------------------------------------------------------- Strategy Backtest (Phase 3)
+# Kept in the database, not process memory: the API runs as 2 uvicorn workers, and a poll or a
+# share link can land on either one.
+
+class BacktestStrategy(Base):
+    """A user's saved backtest settings."""
+    __tablename__ = "backtest_strategies"
+    __table_args__ = (UniqueConstraint("user_id", "name", name="uq_backtest_strategy_user_name"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(80), nullable=False)
+    config = Column(JSON, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class BacktestShare(Base):
+    """A frozen result behind a share link. The stored result is replayed as-is, so the numbers under
+    a link never change after the nightly data build or an engine upgrade."""
+    __tablename__ = "backtest_shares"
+
+    id = Column(String(24), primary_key=True)  # unguessable URL token
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(120), nullable=True)
+    config = Column(JSON, nullable=False)
+    config_hash = Column(String(64), nullable=False, index=True)
+    dataset_version = Column(String(80), nullable=False)
+    engine_version = Column(String(40), nullable=False)
+    result_gz = Column(LargeBinary, nullable=False)
+    views = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class BacktestJob(Base):
+    """A background robustness check. Progress is written here so any worker can answer a poll."""
+    __tablename__ = "backtest_jobs"
+
+    id = Column(String(32), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(20), nullable=False, default="robustness")
+    config = Column(JSON, nullable=False)
+    config_hash = Column(String(64), nullable=False, index=True)  # includes data + engine version
+    status = Column(String(12), nullable=False, default="queued")  # queued / running / done / failed
+    stage = Column(String(80), nullable=True)
+    progress = Column(Integer, default=0, nullable=False)
+    total = Column(Integer, default=0, nullable=False)
+    result = Column(Text, nullable=True)  # JSON
+    error = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+    finished_at = Column(DateTime, nullable=True)

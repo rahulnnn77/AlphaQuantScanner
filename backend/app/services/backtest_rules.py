@@ -1,0 +1,298 @@
+"""
+Plain-language rules, written from the run config.
+
+The results page shows these next to the numbers, so a reader can see exactly what was tested.
+Each sentence describes what the engine actually does (backtest_engine.py), not what a setting's
+name suggests: e.g. the "SMA 50" settings use the 50-day EMA, and the text says so.
+
+tests/test_backtest_results.py walks every field of the schema and fails if changing one does not
+change this text, so a new setting can't ship without being described here.
+"""
+from typing import Any, Dict, List
+
+from app.schemas.backtest import BacktestRunRequest
+
+BUY_COST_PCT = 0.1188   # keep in step with NSE_BUY_COST_RATE in backtest_engine.py
+SELL_COST_PCT = 0.1038  # keep in step with NSE_SELL_COST_RATE
+FUT_BUY_COST_PCT = 0.0041   # FUT_BUY_COST_RATE
+FUT_SELL_COST_PCT = 0.0221  # FUT_SELL_COST_RATE
+FUT_ROLL_SPREAD_PCT = 0.05  # FUT_ROLL_SPREAD
+
+_UNIVERSE = {
+    "NIFTY_FO_PIT": ("F&O", "that day's F&O stocks"),
+    "TOP500_PIT": ("the Top 500", "that day's Top 500"),
+}
+_MA_TEXT = {
+    "ABOVE_SMA20": "closes above its 20-day SMA",
+    "ABOVE_EMA50": "closes above its 50-day EMA",
+    "GOLDEN_CROSS": "its 20-day SMA is above its 50-day EMA",
+}
+_BREAKOUT_TEXT = {
+    "DAY_HIGH": "closes within 0.5% of the day's high",
+    "52W_HIGH": "closes above its 1-year high",
+}
+
+
+def _range(lo, hi, unit: str, pre: str = "") -> str:
+    if lo is not None and hi is not None:
+        return f"between {pre}{_num(lo)}{unit} and {pre}{_num(hi)}{unit}"
+    if lo is not None:
+        return f"at least {pre}{_num(lo)}{unit}"
+    return f"at most {pre}{_num(hi)}{unit}"
+
+
+def screen_conditions(scr) -> List[str]:
+    """The screen's set conditions as plain phrases, in the scanner's order."""
+    out: List[str] = []
+    if scr.min_price is not None or scr.max_price is not None:
+        out.append("price " + _range(scr.min_price, scr.max_price, "", "₹"))
+    if scr.min_change_pct is not None or scr.max_change_pct is not None:
+        out.append("the day's change " + _range(scr.min_change_pct, scr.max_change_pct, "%"))
+    if scr.min_volume_ratio is not None:
+        out.append(f"volume at least {_num(scr.min_volume_ratio)}× its 10-day average")
+    if scr.rsi_min is not None or scr.rsi_max is not None:
+        out.append("RSI(14) " + _range(scr.rsi_min, scr.rsi_max, ""))
+    if scr.moving_average in _MA_TEXT:
+        out.append(_MA_TEXT[scr.moving_average])
+    if scr.breakout in _BREAKOUT_TEXT:
+        out.append(_BREAKOUT_TEXT[scr.breakout])
+    return out
+
+
+def _num(v: float) -> str:
+    """12 -> '12', 1.5 -> '1.5', 0.005 -> '0.005'."""
+    return f"{v:.4f}".rstrip("0").rstrip(".")
+
+
+def _rupees_short(v: float) -> str:
+    if v >= 1e7:
+        return f"₹{_num(round(v / 1e7, 2))} Cr"
+    if v >= 1e5:
+        return f"₹{_num(round(v / 1e5, 2))} L"
+    return f"₹{int(round(v)):,}"
+
+
+def _lookback_name(days: int) -> str:
+    return {0: "all-time high", 252: "1-year high", 126: "6-month high", 63: "3-month high"}.get(days, f"{days}-day high")
+
+
+_RANK_TEXT = {
+    "rs_63d": ("Strongest 3-month performers first", "Ranked by 63-day return against NIFTY 50."),
+    "adx_14": ("Strongest trends first", "Ranked by ADX(14), Wilder's trend-strength measure."),
+    "vol_ratio": ("Biggest volume surges first", "Ranked by signal-day volume over its 20-day average."),
+    "turnover": ("Most liquid stocks first", "Ranked by median daily turnover over the prior 20 sessions."),
+}
+
+_TRAIL_TEXT = {
+    "ema_10": ("Closes under its 10-day EMA", ""),
+    "ema_21": ("Closes under its 21-day EMA", ""),
+    "ema_50": ("Closes under its 50-day EMA", ""),
+    "sma_50": ("Closes under its 50-day average", " The engine uses the 50-day EMA for this setting."),
+    "ema_63": ("Closes under its 63-day EMA", ""),
+    "hps_alpha": ("Closes under its HPS Alpha line", " The HPS Alpha line is the 63-day EMA."),
+}
+
+
+def _rule(title: str, detail: str) -> Dict[str, str]:
+    return {"title": title, "detail": detail}
+
+
+def describe_rules(req: BacktestRunRequest) -> List[Dict[str, Any]]:
+    """Sections of {title, detail} rules for the given config, in reading order."""
+    en, ep, flt, ex, pf = req.entry, req.entry.params, req.filters, req.exit, req.portfolio
+    buy_stop = en.fill == "buy_stop"
+    slip = _num(pf.slippage_pct)
+
+    # ---------------------------------------------------------------- when to buy
+    buy: List[Dict[str, str]] = []
+    buf = f" by at least {_num(ep.breakout_buffer_pct)}%" if ep.breakout_buffer_pct > 0 else ""
+    if en.pattern == "52w_high":
+        name = _lookback_name(ep.lookback_days)
+        span = ("the highest high in its whole history before that day, including pre-2020 highs"
+                if ep.lookback_days == 0 else f"the highest high of the previous {ep.lookback_days} trading days")
+        if buy_stop:
+            buy.append(_rule(f"Trades above its {name}{buf}",
+                             f"The level is {span}{buf}, so it is known before the market opens. "
+                             "The day before, the stock closed at or below that level."))
+        else:
+            buy.append(_rule(f"Closes above its {name}{buf}",
+                             f"The day's close beats {span}{buf}. The day before, it had not, "
+                             "so only fresh breakouts count."))
+    elif en.pattern == "trendline_breakout":
+        k = ep.pivot_left if ep.pivot_left in (3, 5, 8) else ep.pivot_k
+        buy.append(_rule(
+            f"Closes above a falling trendline{buf}",
+            f"The line joins falling swing highs, each confirmed {k} bars after it formed, so there is no hindsight. "
+            f"It spans {ep.min_span_bars}–{ep.max_span_bars} bars, touches the highs at least {ep.min_touches} times, "
+            "and no earlier close went more than 0.5% above it. The breakout day is a green candle that closes above the line "
+            "after closing at or below it the day before."))
+    elif en.pattern == "hps_alpha":
+        if buy_stop:
+            buy.append(_rule("Trades above its HPS Alpha line",
+                             "The level is yesterday's 63-day EMA, so it is known before the open. "
+                             "The day before, the stock closed at or below it."))
+        else:
+            buy.append(_rule("Closes above its HPS Alpha line",
+                             "Closes above its 63-day EMA after closing at or below it the day before."))
+    elif en.pattern == "custom_screen":
+        conds = screen_conditions(en.screen)
+        name = en.screen.name.strip()
+        buy.append(_rule(
+            f"Passes your screen “{name}”" if name else "Passes your screen",
+            ("On the close: " + "; ".join(conds) + ". " if conds else "No conditions set. ")
+            + "It signals on the first day all of these hold, after at least one failed the day before."))
+    else:  # defender_bullish
+        buy.append(_rule("Wide-range indecision candle",
+                         f"The day's high is at least {_num(ep.min_range_pct)}% above its low, the body is under "
+                         "30% of the range, both wicks are under half of it, and it closes at or above the open."))
+
+    gap = (f" Skipped if it opens more than {_num(ex.skip_gap_up_pct)}% above "
+           + ("the level." if buy_stop else "the signal-day close.")) if ex.skip_gap_up_pct > 0 else " No limit on gap-up opens."
+    if buy_stop:
+        buy.append(_rule("Buys with a stop order at that level",
+                         "The order fills when the day's high reaches the level: at the level, or at the open "
+                         f"if it opens above it, plus {slip}% slippage." + gap))
+    else:
+        buy.append(_rule("Buys at the next morning's open",
+                         "The signal is only known after the 3:30 pm close, so the earliest real fill is the "
+                         f"next open, plus {slip}% slippage." + gap))
+
+    # ---------------------------------------------------------------- only if
+    when = "on the day before the breakout" if buy_stop else "on the signal day"
+    uni_name, uni_peers = _UNIVERSE[req.universe]
+    if req.universe == "TOP500_PIT":
+        only: List[Dict[str, str]] = [_rule(
+            "It was in the Top 500 that day",
+            "Each month, listed companies are ranked by median daily traded value over the previous ~6 months "
+            "(126 sessions), using only data from before that month. It approximates the Nifty 500; stocks that "
+            "later dropped out or delisted are still in the test.")]
+    else:
+        only = [_rule(
+            "It was in F&O that day",
+            "Membership comes from NSE's F&O bhavcopy for that month, so stocks that later left F&O, "
+            "merged or delisted are still in the test.")]
+    if flt.min_price > 0:
+        only.append(_rule(f"Price at least ₹{_num(flt.min_price)}",
+                          f"Uses the actual traded close {when}, not the split-adjusted price."))
+    if flt.min_avg_turnover_cr > 0:
+        only.append(_rule(f"At least ₹{_num(flt.min_avg_turnover_cr)} Cr traded a day",
+                          "Median daily turnover over the 20 sessions before the signal."))
+    if flt.above_sma200:
+        only.append(_rule("Above its 200-day average", f"Close above the 200-day simple moving average {when}."))
+    if flt.sma50_above_sma200:
+        only.append(_rule("50-day average above the 200-day",
+                          "The engine compares the 50-day EMA with the 200-day SMA."))
+    min_rs = max(flt.min_rs_rank, 50.0 if flt.rs_vs_nifty_positive else 0.0)
+    if min_rs > 0:
+        top = _num(100 - min_rs)
+        only.append(_rule(f"Top {top}% for 3-month strength",
+                          f"63-day return against NIFTY 50, ranked among {uni_peers} "
+                          f"(percentile {_num(min_rs)} or better)."))
+    if flt.min_vol_ratio_20d > 0:
+        if buy_stop:
+            only.append(_rule("Volume filter not applied",
+                              f"Set to {_num(flt.min_vol_ratio_20d)}× normal, but a buy-stop fills during the "
+                              "breakout day, before that day's volume is known."))
+        else:
+            vol_title = ("Volume at least its 20-day average" if flt.min_vol_ratio_20d == 1.0
+                         else f"Volume at least {_num(flt.min_vol_ratio_20d)}× normal")
+            only.append(_rule(vol_title,
+                              "Signal-day volume against the average of the 20 sessions before it."))
+    if flt.min_adx_14 > 0:
+        only.append(_rule(f"ADX(14) at least {_num(flt.min_adx_14)}",
+                          f"Wilder's trend-strength measure {when}."))
+
+    # ---------------------------------------------------------------- when to sell
+    sell: List[Dict[str, str]] = []
+    anchor = {"entry": "the buy price", "breakout_level": "the breakout level",
+              "signal_close": "the signal-day close"}[ex.stop_anchor]
+    by_close = ex.stop_loss_mode == "close"
+    check = ("Checked on the daily close; sold at the next morning's open."
+             if by_close else
+             "Checked against the day's low and sold at the stop price. If it opens below the stop, "
+             "the fill is the open.")
+    if ex.stop_loss_pct > 0:
+        sell.append(_rule(f"{_num(ex.stop_loss_pct)}% below {anchor}", check))
+    else:
+        sell.append(_rule("No stop-loss", "Losing trades are only closed by the other rules below."))
+    if ex.target_pct > 0:
+        sell.append(_rule(f"Takes profit at +{_num(ex.target_pct)}%",
+                          "Checked on the daily close; sold at the next morning's open." if by_close else
+                          "Sold when the day's high reaches it. If both the stop and the target fall inside "
+                          "one day's range, the stop is assumed to hit first."))
+    if ex.trailing_ma == "trailing_pct":
+        sell.append(_rule(f"Falls {_num(ex.trailing_stop_pct)}% from its peak",
+                          f"The stop ratchets up to {_num(ex.trailing_stop_pct)}% below the highest high since "
+                          "the buy, and is checked like the stop-loss."))
+    elif ex.trailing_ma in _TRAIL_TEXT:
+        title, extra = _TRAIL_TEXT[ex.trailing_ma]
+        sell.append(_rule(title, "Checked on the close; sold at the next morning's open." + extra))
+    if ex.move_sl_to_be_at_pct > 0:
+        sell.append(_rule(f"Stop to breakeven at +{_num(ex.move_sl_to_be_at_pct)}%",
+                          f"Once a close is {_num(ex.move_sl_to_be_at_pct)}% above the buy price, "
+                          "the stop moves up to the buy price."))
+    if ex.max_hold_days > 0:
+        sell.append(_rule(f"Sold after {ex.max_hold_days} trading days",
+                          "Counted from the buy; sold at the next morning's open."))
+    if ex.exit_on_universe_drop:
+        sell.append(_rule(f"Sold if it leaves {uni_name}", "Checked on each trading day; sold at the next morning's open."))
+    sell.append(_rule("Delisted or merged: sold at its last close",
+                      "Exits wait while a stock is locked at lower circuit. Trades still open at the end are "
+                      "valued at the last close, with no exit charges."))
+
+    # ---------------------------------------------------------------- your account
+    acct: List[Dict[str, str]] = []
+    slot_pct = _num(round(100.0 / pf.max_positions, 2))
+    cap_txt = f"at most {_num(pf.max_alloc_pct)}% of the account in one stock"
+    if pf.sizing_mode == "risk_pct":
+        acct.append(_rule(f"{_rupees_short(pf.initial_capital)} · {pf.max_positions} stocks at a time",
+                          f"Each trade risks {_num(pf.risk_per_trade_pct)}% of the account between the buy price "
+                          f"and the stop, capped at {slot_pct}% of the account per stock and {cap_txt}."))
+    else:
+        acct.append(_rule(f"{_rupees_short(pf.initial_capital)} · {pf.max_positions} stocks at a time",
+                          f"Equal money per stock: {slot_pct}% of the account (1/{pf.max_positions}), "
+                          f"with {cap_txt}."))
+    if pf.max_turnover_pct > 0:
+        acct.append(_rule(f"At most {_num(pf.max_turnover_pct)}% of a day's turnover",
+                          "Each position is capped at this share of the stock's median daily turnover over "
+                          "the 20 sessions before the buy."))
+    if pf.instrument == "futures":
+        lev = _num(pf.leverage)
+        acct.append(_rule(
+            "Stock futures, in whole lots" + (f" · {lev}× exposure" if pf.leverage > 1 else ""),
+            (f"Each position is worth {lev}× the money above. " if pf.leverage > 1 else
+             "Each position is worth the money above, rounded down to whole lots. ")
+            + f"{_num(pf.margin_pct)}% of its value is held as margin, and a stock whose lot is worth more "
+            "than its share is skipped. Prices follow the cash market."))
+        acct.append(_rule(
+            f"Carry of {_num(pf.carry_pct)}% a year, rolled monthly",
+            "Carry is charged daily on open positions, for the premium futures trade at over cash. At each month "
+            f"end, positions roll to the next contract for both legs' charges plus {_num(FUT_ROLL_SPREAD_PCT)}%. "
+            "A stock with no contract next month is sold at that month's last close. If the account no longer "
+            "covers the margin, the biggest positions are sold at the next open."))
+    if pf.cash_interest_pct > 0:
+        acct.append(_rule(
+            f"Idle cash earns {_num(pf.cash_interest_pct)}% a year",
+            "Credited daily, as if parked in a liquid fund: "
+            + ("the account's value above the margin held." if pf.instrument == "futures"
+               else "the cash not invested in shares.")))
+    rank_title, rank_detail = _RANK_TEXT[flt.rank_by]
+    acct.append(_rule(rank_title, "When more signals arrive than free slots or cash. " + rank_detail))
+    if pf.include_statutory_costs and pf.instrument == "futures":
+        acct.append(_rule("STT, stamp duty, exchange fees, GST",
+                          f"Futures charges of {_num(FUT_BUY_COST_PCT)}% on buys and {_num(FUT_SELL_COST_PCT)}% "
+                          f"on sells (STT at 0.02%), plus {slip}% slippage each side."))
+    elif pf.include_statutory_costs:
+        acct.append(_rule("STT, stamp duty, exchange fees, GST",
+                          f"Delivery charges of {_num(BUY_COST_PCT)}% on buys and {_num(SELL_COST_PCT)}% on sells, "
+                          f"plus {slip}% slippage each side."))
+    else:
+        acct.append(_rule("No taxes or charges",
+                          f"Statutory charges are left out; {slip}% slippage each side is still applied."))
+
+    return [
+        {"section": "When to buy", "rules": buy},
+        {"section": "Only if", "rules": only},
+        {"section": "When to sell", "rules": sell},
+        {"section": "Your account", "rules": acct},
+    ]

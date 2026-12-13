@@ -3077,6 +3077,10 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       const [notifyErr, setNotifyErr] = useState('');
       const [frameHeight, setFrameHeight] = useState(1650);
       const [frameReady, setFrameReady] = useState(false);
+      // A shared backtest link (/?bt_share=<id>) opens that frozen result inside the lab
+      const [btShareId] = useState(() => {
+        try { return new URLSearchParams(window.location.search).get('bt_share') || ''; } catch (e) { return ''; }
+      });
       const iframeRef = React.useRef(null);
 
       const handleNotifySubmit = (e) => {
@@ -3392,7 +3396,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           <iframe
             ref={iframeRef}
             onLoad={() => syncIframeTheme(getCurLight())}
-            src="/backtest_preview.html?embedded=1&v=11"
+            src={`/backtest_lab.html?embedded=1${btShareId ? '&share=' + encodeURIComponent(btShareId) : ''}`}
             title="AlphaQuant Strategy Backtesting Lab"
             scrolling="no"
             className="w-full h-full border-0 block transition-opacity duration-150"
@@ -3410,7 +3414,16 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         const saved = localStorage.getItem('alphaquant_user');
         return saved ? JSON.parse(saved) : null;
       });
-      const [activeNav, setActiveNav] = useState('breadth');
+      const [activeNav, setActiveNav] = useState(() => {
+        // Shared backtest links land on the Strategy Backtest tab (after sign-in if needed)
+        try {
+          if (new URLSearchParams(window.location.search).get('bt_share')) {
+            if (!localStorage.getItem('alphaquant_user')) sessionStorage.setItem('aq_post_login_nav', 'backtest');
+            return 'backtest';
+          }
+        } catch (e) {}
+        return 'breadth';
+      });
       const [brokerSession, setBrokerSession] = useState({ authenticated: false, client_id: null, market_open: false, loading: true });
       const [telegramActive, setTelegramActive] = useState(true);
       const [selectedStock, setSelectedStock] = useState(null);

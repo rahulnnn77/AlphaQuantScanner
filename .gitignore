@@ -52,3 +52,7 @@ backend/scratch/
 backend/temp/
 .DS_Store
 Thumbs.db
+
+backend/data/backtest_bundle/
+backtest_data/
+*.db
