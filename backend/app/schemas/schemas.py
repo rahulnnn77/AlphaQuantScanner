@@ -61,9 +61,20 @@ class UserResponse(BaseModel):
     created_at: datetime
     telegram_chat_id: Optional[str] = None
     telegram_alerts_enabled: Optional[bool] = True
+    backtest_access_status: Optional[str] = "NONE"
+    backtest_requested_at: Optional[datetime] = None
+    backtest_request_note: Optional[str] = None
     
     class Config:
         from_attributes = True
+
+
+class BacktestAccessDecisionRequest(BaseModel):
+    status: str  # 'APPROVED', 'REJECTED', 'NONE'
+
+
+class BacktestAccessRequestCreate(BaseModel):
+    note: Optional[str] = None
 
 # Public Registration Schemas
 class UserRegisterRequest(BaseModel):

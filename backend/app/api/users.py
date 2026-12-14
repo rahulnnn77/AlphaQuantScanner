@@ -10,7 +10,8 @@ from app.schemas.schemas import (
     UserUpdateRequest,
     UserResponse,
     AccessRequestResponse,
-    AccessDecisionRequest
+    AccessDecisionRequest,
+    BacktestAccessDecisionRequest,
 )
 from app.api.deps import require_admin, get_current_user
 
@@ -73,6 +74,37 @@ def update_user(user_id: int, req: UserUpdateRequest, admin: User = Depends(requ
     if req.password:
         user.hashed_password = get_password_hash(req.password)
         
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.patch("/{user_id}/backtest-access", response_model=UserResponse)
+def update_user_backtest_access(
+    user_id: int,
+    req: BacktestAccessDecisionRequest,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Admin-only: Approve, Reject, or Revoke Backtesting Tool access for a user."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    new_status = (req.status or "").strip().upper()
+    if new_status not in ("APPROVED", "REJECTED", "NONE"):
+        raise HTTPException(status_code=422, detail="status must be APPROVED, REJECTED, or NONE")
+
+    user.backtest_access_status = new_status
+    db.add(
+        AuditLog(
+            admin_username=admin.username,
+            action=f"BACKTEST_ACCESS_{new_status}",
+            target_user_id=user.id,
+            target_username=user.username,
+            details=f"Admin set backtest tool access to {new_status} for {user.username}",
+            timestamp=datetime.utcnow(),
+        )
+    )
     db.commit()
     db.refresh(user)
     return user

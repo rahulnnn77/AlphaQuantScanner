@@ -32,9 +32,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_admin
+from app.api.deps import get_current_user, require_admin, require_backtest_access
 from app.core.database import get_db
 from app.models.entities import BacktestShare, BacktestStrategy, User
+from app.schemas.schemas import BacktestAccessRequestCreate
 from app.schemas.backtest import (
     AdminOptimizeRequest,
     BacktestPresetsResponse,
@@ -79,8 +80,53 @@ def _cache_set(key: str, gz_bytes: bytes) -> None:
         _GZIP_CACHE.popitem(last=False)
 
 
+@router.get("/access-status")
+def get_backtest_access_status(current_user: User = Depends(get_current_user)):
+    """Returns whether the current user has Backtesting Tool access or a pending request."""
+    is_admin = current_user.role == "admin"
+    st = "APPROVED" if is_admin else (getattr(current_user, "backtest_access_status", "NONE") or "NONE").upper()
+    req_at = getattr(current_user, "backtest_requested_at", None)
+    return {
+        "has_access": is_admin or st == "APPROVED",
+        "status": st,
+        "is_admin": is_admin,
+        "requested_at": req_at.isoformat() + "Z" if req_at else None,
+        "note": getattr(current_user, "backtest_request_note", None),
+    }
+
+
+@router.post("/access-request")
+def submit_backtest_access_request(
+    body: BacktestAccessRequestCreate = BacktestAccessRequestCreate(),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Submits a user request for Backtesting Tool access (reviewed by Admin)."""
+    if current_user.role == "admin":
+        return {"has_access": True, "status": "APPROVED", "message": "Admin already has full access."}
+    user = db.query(User).filter(User.id == current_user.id).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    cur_st = (getattr(user, "backtest_access_status", "NONE") or "NONE").upper()
+    if cur_st == "APPROVED":
+        return {"has_access": True, "status": "APPROVED", "message": "Backtesting access is already approved."}
+    user.backtest_access_status = "PENDING"
+    user.backtest_requested_at = datetime.utcnow()
+    if body and body.note is not None:
+        user.backtest_request_note = body.note.strip()[:400] or None
+    db.commit()
+    db.refresh(user)
+    return {
+        "has_access": False,
+        "status": "PENDING",
+        "requested_at": user.backtest_requested_at.isoformat() + "Z",
+        "note": user.backtest_request_note,
+        "message": "Your request for Backtesting Tool access has been submitted for admin approval.",
+    }
+
+
 @router.get("/presets", response_model=BacktestPresetsResponse)
-def list_backtest_presets(current_user: User = Depends(get_current_user)):
+def list_backtest_presets(current_user: User = Depends(require_backtest_access)):
     """Returns dataset metadata and curated 1-click 'What If' strategy presets."""
     payload = get_presets_payload()
     return {**payload, "is_admin": current_user.role == "admin"}
@@ -131,7 +177,7 @@ async def _result_gz(payload: BacktestRunRequest) -> bytes:
 @router.post("/run")
 async def execute_backtest(
     payload: BacktestRunRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_backtest_access),
 ):
     """
     Runs a survivorship-bias-free Point-in-Time Nifty F&O backtest over 2020-2026.
@@ -149,7 +195,7 @@ def fetch_trade_chart(
     pad_before: int = Query(90, ge=10, le=300),
     pad_after: int = Query(30, ge=5, le=150),
     overlay_ma: str = Query("ema_21", description="Overlay MA: ema_10, ema_21, ema_50, ema_63"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_backtest_access),
 ):
     """Stateless O(1) candlestick + MA slice from mmapped bundle for Trade Replay Modal."""
     try:
@@ -172,7 +218,7 @@ def fetch_trade_chart(
 @router.post("/robustness", response_model=JobStatusResponse)
 def queue_robustness(
     payload: BacktestRunRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_backtest_access),
     db: Session = Depends(get_db),
 ):
     """Queues the robustness check (split halves, nearby settings, random picks, rolling alpha)."""
@@ -247,7 +293,7 @@ def _own_strategy(db: Session, user: User, strategy_id: int) -> BacktestStrategy
 
 
 @router.get("/strategies", response_model=List[StrategyOut])
-def list_strategies(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_strategies(current_user: User = Depends(require_backtest_access), db: Session = Depends(get_db)):
     backtest_signals.ensure_strategy_alert_columns(db)
     rows = (db.query(BacktestStrategy).filter(BacktestStrategy.user_id == current_user.id)
             .order_by(BacktestStrategy.updated_at.desc()).all())
@@ -255,7 +301,7 @@ def list_strategies(current_user: User = Depends(get_current_user), db: Session 
 
 
 @router.post("/strategies", response_model=StrategyOut, status_code=201)
-def save_strategy(body: StrategySaveRequest, current_user: User = Depends(get_current_user),
+def save_strategy(body: StrategySaveRequest, current_user: User = Depends(require_backtest_access),
                   db: Session = Depends(get_db)):
     """Saves settings under a name. Saving an existing name overwrites it."""
     backtest_signals.ensure_strategy_alert_columns(db)
@@ -288,7 +334,7 @@ def save_strategy(body: StrategySaveRequest, current_user: User = Depends(get_cu
 
 @router.patch("/strategies/{strategy_id}", response_model=StrategyOut)
 def update_strategy(strategy_id: int, body: StrategyUpdateRequest,
-                    current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+                    current_user: User = Depends(require_backtest_access), db: Session = Depends(get_db)):
     backtest_signals.ensure_strategy_alert_columns(db)
     row = _own_strategy(db, current_user, strategy_id)
     if body.name is not None:
@@ -314,7 +360,7 @@ def update_strategy(strategy_id: int, body: StrategyUpdateRequest,
 @router.post("/signals/scan")
 def scan_live_strategy_signals(
     payload: BacktestRunRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_backtest_access),
 ):
     """On-demand live/EOD Nifty F&O signal scan for the current strategy settings."""
     try:

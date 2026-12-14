@@ -89,7 +89,7 @@ def test_run_optimization_ranks_and_validates_split_halves():
 def test_admin_optimize_endpoint_blocks_non_admin():
     from main import app
 
-    viewer = User(id=999991, username="viewer_test", role="viewer", status="APPROVED")
+    viewer = User(id=999991, username="viewer_test", role="viewer", status="APPROVED", backtest_access_status="APPROVED")
     app.dependency_overrides[get_current_user] = lambda: viewer
     try:
         client = TestClient(app)

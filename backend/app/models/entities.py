@@ -20,6 +20,9 @@ class User(Base):
     last_login = Column(DateTime, nullable=True)
     telegram_chat_id = Column(String(100), nullable=True)
     telegram_alerts_enabled = Column(Boolean, default=True)
+    backtest_access_status = Column(String(20), default="NONE", nullable=False)  # 'NONE', 'PENDING', 'APPROVED', 'REJECTED'
+    backtest_requested_at = Column(DateTime, nullable=True)
+    backtest_request_note = Column(Text, nullable=True)
 
 class AccessRequest(Base):
     __tablename__ = "access_requests"

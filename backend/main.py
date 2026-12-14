@@ -14,8 +14,10 @@ from app.api import auth, users, screener, profile, telegram, watchlist, backtes
 Base.metadata.create_all(bind=engine)
 
 def seed_initial_data():
+    from app.api.deps import ensure_backtest_access_columns
     db = SessionLocal()
     try:
+        ensure_backtest_access_columns(db)
         # Grandfather existing users to APPROVED status
         try:
             db.query(User).filter(User.status == None).update({"status": "APPROVED"})
