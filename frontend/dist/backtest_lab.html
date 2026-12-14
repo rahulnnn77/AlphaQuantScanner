@@ -2051,16 +2051,16 @@
           <div class="sbtcard-h"><span>1. Rank &amp; Rotate</span></div>
           <div class="rot-presets" id="rotPresets">
             <button type="button" class="rot-preset" data-preset="best">
-              <b>Best return</b><span>Top 500 · 20 stocks · long momentum · near 52w high</span><em>36.5% a year · worst drop −38%</em>
+              <b>Best return</b><span>Top 500 · 20 stocks · 10-day + 125-day momentum · near 52w high</span><em>44.1% a year · worst drop −37%</em>
             </button>
             <button type="button" class="rot-preset" data-preset="steady">
-              <b>Steadiest</b><span>F&amp;O · 10 stocks · balanced momentum</span><em>30.3% a year · worst drop −29%</em>
+              <b>F&amp;O momentum</b><span>F&amp;O · 12 stocks · 20-day-led momentum · RSI 50/40 · near 52w high</span><em>34.1% a year · worst drop −25%</em>
             </button>
             <button type="button" class="rot-preset" data-preset="safe">
-              <b>Smallest drops</b><span>F&amp;O · 20 stocks · Nifty above 200-day avg</span><em>25.0% a year · worst drop −24%</em>
+              <b>Smallest drops</b><span>F&amp;O · 20 stocks · Nifty above 200-day avg</span><em>27.4% a year · worst drop −24%</em>
             </button>
           </div>
-          <div class="f-sub" style="margin:-2px 0 8px">Tested Jun 2020 – Dec 2026 with charges and slippage; the best of many settings tested, so expect less in practice.</div>
+          <div class="f-sub" style="margin:-2px 0 8px">Tested Jun 2020 – Dec 2026 with charges and slippage; the best of about 5,000 settings tested, and the 2020 rebound lifts every result, so expect less in practice.</div>
           <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;line-height:1.45">
             On the last trading day of each rebalance month, every stock gets a momentum score from its recent returns.
             The top scorers are bought at the next open; holdings that slip down the ranks are sold.
@@ -2203,6 +2203,7 @@
             <div class="seg-row" id="posSegs">
               <button type="button" class="seg-btn" data-pos="5">5</button>
               <button type="button" class="seg-btn on" data-pos="10">10</button>
+              <button type="button" class="seg-btn" data-pos="12">12</button>
               <button type="button" class="seg-btn" data-pos="15">15</button>
               <button type="button" class="seg-btn" data-pos="20">20</button>
             </div>
@@ -4139,11 +4140,12 @@
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
     }
 
-    // Settings from the Dec 2026 grid test (768 combinations); results quoted on the buttons
+    // Settings from the Dec 2026 search (~5,000 combinations, checked on 2020-23 vs 2023-26); results quoted on the buttons
     const ROT_PRESETS = {
-      best:   { uni: 'TOP500_PIT',   n: 20, w: [0, 20, 40, 40],  keep: 40, nearHigh: 25, regime: 'none' },
-      steady: { uni: 'NIFTY_FO_PIT', n: 10, w: [10, 40, 40, 10], keep: 20, nearHigh: 0,  regime: 'none' },
-      safe:   { uni: 'NIFTY_FO_PIT', n: 20, w: [10, 40, 40, 10], keep: 40, nearHigh: 25, regime: 'nifty_above_sma200' }
+      best:   { uni: 'TOP500_PIT',   n: 20, w: [60, 10, 0, 30],  keep: 40, nearHigh: 15, regime: 'none' },
+      // F&O-only search (~9,250 runs): best return per unit of risk, steady across 2020-23 and 2023-26
+      steady: { uni: 'NIFTY_FO_PIT', n: 12, w: [20, 50, 20, 10], keep: 24, nearHigh: 25, regime: 'none', rsi: [14, 50, 40] },
+      safe:   { uni: 'NIFTY_FO_PIT', n: 20, w: [30, 10, 50, 10], keep: 40, nearHigh: 25, regime: 'nifty_above_sma200' }
     };
 
     function applyRotationPreset(key) {
@@ -4157,7 +4159,8 @@
       $('rotExitRank').value = p.keep;
       $('rotStop').value = 0;
       $('rotMaxAlloc').value = 20;
-      $('rotRsiPeriod').value = 7; $('rotRsiBuy').value = 0; $('rotRsiSell').value = 0;
+      const rsi = p.rsi || [7, 0, 0];
+      $('rotRsiPeriod').value = rsi[0]; $('rotRsiBuy').value = rsi[1]; $('rotRsiSell').value = rsi[2];
       $('rotNearHigh').value = p.nearHigh;
       $('rotDaysMin').value = 0; $('rotDaysMax').value = 0;
       $('rotAbove200').checked = false;

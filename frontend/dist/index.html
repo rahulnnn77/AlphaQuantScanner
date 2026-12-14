@@ -3445,7 +3445,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           <iframe
             ref={iframeRef}
             onLoad={() => syncIframeTheme(getCurLight())}
-            src={`/backtest_lab.html?embedded=1&v=rot2${btShareId ? '&share=' + encodeURIComponent(btShareId) : ''}`}
+            src={`/backtest_lab.html?embedded=1&v=rot4${btShareId ? '&share=' + encodeURIComponent(btShareId) : ''}`}
             title="AlphaQuant Strategy Backtesting Lab"
             scrolling="no"
             className="w-full h-full border-0 block transition-opacity duration-150"
