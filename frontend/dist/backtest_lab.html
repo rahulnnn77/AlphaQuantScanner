@@ -1551,6 +1551,10 @@
               <button type="button" class="opt-chip on" data-val="52w_high">52W High</button>
               <button type="button" class="opt-chip" data-val="trendline_breakout">Trendline</button>
               <button type="button" class="opt-chip" data-val="hps_alpha">HPS Alpha</button>
+              <button type="button" class="opt-chip" data-val="ema_pullback">EMA Pullback</button>
+              <button type="button" class="opt-chip" data-val="vcp_breakout">VCP</button>
+              <button type="button" class="opt-chip" data-val="supertrend_flip">Supertrend</button>
+              <button type="button" class="opt-chip" data-val="bb_squeeze">BB Squeeze</button>
             </div>
           </div>
           <div>
@@ -1627,6 +1631,8 @@
               <button type="button" class="opt-chip on" data-val="ema_50">EMA 50</button>
               <button type="button" class="opt-chip on" data-val="ema_63">EMA 63</button>
               <button type="button" class="opt-chip" data-val="trailing_pct">Trail %</button>
+              <button type="button" class="opt-chip" data-val="atr_chandelier">ATR Trail</button>
+              <button type="button" class="opt-chip" data-val="supertrend_10_3">Supertrend</button>
               <button type="button" class="opt-chip" data-val="none">None</button>
             </div>
           </div>
@@ -1735,10 +1741,14 @@
           <div class="sbtcard-h">
             <span>1. When to Buy</span>
           </div>
-          <div class="seg-row" id="patternSegs" style="margin-bottom:8px">
+          <div class="seg-row" id="patternSegs" style="margin-bottom:8px;flex-wrap:wrap">
             <button type="button" class="seg-btn on" data-pattern="52w_high">52-Week High</button>
             <button type="button" class="seg-btn" data-pattern="trendline_breakout">Trendline</button>
             <button type="button" class="seg-btn" data-pattern="hps_alpha">HPS Alpha</button>
+            <button type="button" class="seg-btn" data-pattern="ema_pullback">EMA Pullback</button>
+            <button type="button" class="seg-btn" data-pattern="vcp_breakout">VCP Breakout</button>
+            <button type="button" class="seg-btn" data-pattern="supertrend_flip">Supertrend</button>
+            <button type="button" class="seg-btn" data-pattern="bb_squeeze">BB Squeeze</button>
             <button type="button" class="seg-btn" data-pattern="custom_screen">Custom Screen</button>
           </div>
           <div id="setupPlainDesc" style="font-size:11.5px;color:var(--muted);margin-bottom:8px;line-height:1.45">
@@ -1804,6 +1814,28 @@
             </div>
           </div>
 
+          <!-- Simple toggle for EMA Pullback -->
+          <div id="simple_ema_pullback" class="f-row" style="display:none">
+            <span class="f-lbl">Pullback Moving Average</span>
+            <select id="cfgPullbackMa" class="aq-select">
+              <option value="ema_10">10-Day EMA (Fast)</option>
+              <option value="ema_21" selected>21-Day EMA (Swing)</option>
+              <option value="ema_50">50-Day EMA (Positional)</option>
+            </select>
+          </div>
+
+          <!-- Simple toggle for VCP Breakout -->
+          <div id="simple_vcp_breakout" class="f-row" style="display:none">
+            <div>
+              <span class="f-lbl">Max VCP Tightness (%)</span>
+              <span class="f-sub">10D range as % of 50D range (lower = tighter coil)</span>
+            </div>
+            <div class="f-ctrl">
+              <input type="number" id="cfgVcpTightness" class="aq-input aq-input-num" value="55" min="25" max="90" step="5" />
+              <span class="f-sub">%</span>
+            </div>
+          </div>
+
           <div class="f-row">
             <label class="f-lbl" for="cfgAboveSma200">Uptrend only (above 200-day average)</label>
             <input type="checkbox" id="cfgAboveSma200" class="aq-check" checked />
@@ -1811,6 +1843,18 @@
           <div class="f-row">
             <label class="f-lbl" for="cfgStrongVol">Strong volume (above normal 20-day avg)</label>
             <input type="checkbox" id="cfgStrongVol" class="aq-check" checked />
+          </div>
+          <div class="f-row">
+            <label class="f-lbl" for="cfgStage2Template">Minervini Stage-2 Template</label>
+            <input type="checkbox" id="cfgStage2Template" class="aq-check" />
+          </div>
+          <div class="f-row">
+            <span class="f-lbl">Market Regime (NIFTY 50)</span>
+            <select id="cfgNiftyRegime" class="aq-select">
+              <option value="none" selected>Off (Trade all markets)</option>
+              <option value="above_sma200">NIFTY &gt; 200 SMA (Bull only)</option>
+              <option value="above_ema50">NIFTY &gt; 50 EMA (Strict Bull)</option>
+            </select>
           </div>
         </div>
 
@@ -1847,6 +1891,8 @@
               <option value="ema_50">50-Day Line (Medium Trail)</option>
               <option value="ema_63">63-Day HPS Line (Trend Trail)</option>
               <option value="trailing_pct">Trailing Stop (% from Peak)</option>
+              <option value="atr_chandelier">ATR Chandelier (N×ATR from Peak)</option>
+              <option value="supertrend_10_3">Supertrend (10,3) Bearish Flip</option>
               <option value="none">None (SL / Target only)</option>
             </select>
           </div>
@@ -1857,6 +1903,26 @@
             </div>
             <div class="f-ctrl">
               <input type="number" id="cfgTrailStopPct" class="aq-input aq-input-num" value="20" min="1" max="50" step="1" />
+              <span class="f-sub">%</span>
+            </div>
+          </div>
+          <div class="f-row" id="atrMultRow" style="display:none">
+            <div>
+              <span class="f-lbl">ATR Multiplier</span>
+              <span class="f-sub">Trail N × ATR(14) below highest high</span>
+            </div>
+            <div class="f-ctrl">
+              <input type="number" id="cfgAtrMult" class="aq-input aq-input-num" value="3.0" min="1.0" max="6.0" step="0.5" />
+              <span class="f-sub">×</span>
+            </div>
+          </div>
+          <div class="f-row">
+            <div>
+              <span class="f-lbl">Partial Profit Book (%)</span>
+              <span class="f-sub">Book half at +X% and trail the rest (0 = off)</span>
+            </div>
+            <div class="f-ctrl">
+              <input type="number" id="cfgPartialBookPct" class="aq-input aq-input-num" value="0" min="0" max="200" step="5" />
               <span class="f-sub">%</span>
             </div>
           </div>
@@ -2621,11 +2687,14 @@
       return m ? `${m[2]}-day ${m[1].toUpperCase()}` : c.toUpperCase();
     }
     // Short labels for the table and filters; the codes stay in CSV exports.
+    var partialBookQtyPct = 50;   // share of the position booked early; kept from a loaded config
+
     function exitLabel(r) {
       const map = {
         STOP_LOSS: 'Stop hit', STOP_LOSS_GAP: 'Gapped below stop', STOP_LOSS_CLOSE: 'Closed below stop',
         TARGET: 'Target hit', TARGET_GAP: 'Gapped above target', TARGET_CLOSE: 'Closed above target',
-        MAX_HOLD: 'Max hold', UNIVERSE_DROP: 'Left F&O', DELISTED_OR_MERGED: 'Delisted / merged', OPEN: 'Still open'
+        MAX_HOLD: 'Max hold', UNIVERSE_DROP: 'Left F&O', DELISTED_OR_MERGED: 'Delisted / merged', OPEN: 'Still open',
+        TRAIL_SUPERTREND_10_3: 'Supertrend flipped'
       };
       if (map[r]) return map[r];
       if (/^TRAIL_/.test(r || '')) return 'Under ' + maName(r.slice(6));
@@ -2749,6 +2818,84 @@
           <polygon points="314,34 309,26 319,26" fill="var(--red)"/>
           <text x="302" y="21" fill="var(--red)" font-family="var(--font-mono)" font-size="10" font-weight="700">SELL</text>
         `;
+      } else if (pattern === 'ema_pullback') {
+        const bars = [
+          {x:22,o:96,c:84,h:80,l:99},{x:40,o:84,c:72,h:68,l:87},{x:58,o:72,c:60,h:55,l:75},
+          {x:76,o:60,c:50,h:46,l:63},{x:94,o:51,c:58,h:49,l:62},{x:112,o:58,c:66,h:56,l:70},
+          {x:130,o:66,c:74,h:64,l:78},{x:148,o:74,c:62,h:58,l:77,hi:true},
+          {x:166,o:62,c:50,h:46,l:64,hi:true},{x:184,o:50,c:42,h:38,l:53},{x:202,o:43,c:34,h:30,l:46},
+          {x:220,o:35,c:28,h:23,l:38},{x:238,o:29,c:35,h:26,l:38},{x:256,o:35,c:24,h:19,l:37},
+          {x:274,o:25,c:36,h:22,l:40},{x:292,o:37,c:56,h:35,l:60,sell:true}
+        ];
+        body = `
+          <path d="M 14 98 Q 100 80 166 70 T 274 44 T 340 48" fill="none" stroke="var(--accent)" stroke-width="1.9"/>
+          <text x="14" y="114" fill="var(--accent)" font-family="var(--font-mono)" font-size="9.5" font-weight="700">Rising EMA Support</text>
+          <circle cx="148" cy="74" r="4" fill="none" stroke="var(--amber)" stroke-width="1.6"/>
+          <text x="108" y="92" fill="var(--amber)" font-family="var(--font-mono)" font-size="9" font-weight="700">Touch &amp; Bounce</text>
+          ${svgCandles(bars)}
+          <polygon points="166,68 161,76 171,76" fill="var(--green)"/>
+          <text x="142" y="124" fill="var(--green)" font-family="var(--font-mono)" font-size="10" font-weight="700">BUY (Next Open)</text>
+          <polygon points="292,32 287,24 297,24" fill="var(--red)"/>
+          <text x="280" y="19" fill="var(--red)" font-family="var(--font-mono)" font-size="10" font-weight="700">SELL</text>
+        `;
+      } else if (pattern === 'vcp_breakout') {
+        const bars = [
+          {x:22,o:94,c:62,h:58,l:98},{x:40,o:62,c:88,h:58,l:92},{x:58,o:88,c:64,h:60,l:90},
+          {x:76,o:64,c:80,h:61,l:83},{x:94,o:80,c:66,h:62,l:82},{x:112,o:66,c:74,h:63,l:76},
+          {x:130,o:74,c:66,h:63,l:75},{x:148,o:66,c:70,h:64,l:72},
+          {x:166,o:68,c:48,h:44,l:70,hi:true},{x:184,o:48,c:38,h:34,l:50,hi:true},
+          {x:202,o:39,c:44,h:36,l:47},{x:220,o:43,c:30,h:26,l:45},{x:238,o:31,c:24,h:20,l:34},
+          {x:256,o:25,c:32,h:22,l:36},{x:274,o:33,c:44,h:30,l:48},{x:292,o:44,c:62,h:42,l:66,sell:true}
+        ];
+        body = `
+          <line x1="20" y1="60" x2="180" y2="60" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <text x="22" y="54" fill="var(--amber)" font-family="var(--font-mono)" font-size="9.5" font-weight="700">20D Pivot High</text>
+          <path d="M 22 96 L 154 73" fill="none" stroke="var(--accent)" stroke-width="1.4" stroke-dasharray="3 3"/>
+          <text x="26" y="108" fill="var(--accent)" font-family="var(--font-mono)" font-size="9" font-weight="600">Tightening Volatility (VCP)</text>
+          ${svgCandles(bars)}
+          <polygon points="184,56 179,64 189,64" fill="var(--green)"/>
+          <text x="158" y="122" fill="var(--green)" font-family="var(--font-mono)" font-size="10" font-weight="700">BUY (Next Open)</text>
+          <polygon points="292,32 287,24 297,24" fill="var(--red)"/>
+          <text x="280" y="19" fill="var(--red)" font-family="var(--font-mono)" font-size="10" font-weight="700">SELL</text>
+        `;
+      } else if (pattern === 'supertrend_flip') {
+        const bars = [
+          {x:24,o:58,c:70,h:54,l:74},{x:44,o:70,c:82,h:68,l:86},{x:64,o:82,c:90,h:78,l:94},
+          {x:84,o:90,c:84,h:80,l:93},{x:104,o:84,c:74,h:70,l:86},{x:124,o:74,c:56,h:52,l:76,hi:true},
+          {x:144,o:56,c:46,h:42,l:59,hi:true},{x:164,o:47,c:52,h:44,l:56},{x:184,o:52,c:38,h:34,l:54},
+          {x:204,o:39,c:30,h:26,l:42},{x:224,o:31,c:38,h:28,l:42},{x:244,o:38,c:28,h:24,l:40},
+          {x:264,o:29,c:44,h:27,l:48},{x:284,o:44,c:64,h:42,l:68,sell:true}
+        ];
+        body = `
+          <path d="M 16 46 L 64 58 L 116 64" fill="none" stroke="var(--red)" stroke-width="2"/>
+          <text x="18" y="39" fill="var(--red)" font-family="var(--font-mono)" font-size="9" font-weight="700">Bearish ST</text>
+          <path d="M 124 84 L 184 70 L 244 54 L 278 54" fill="none" stroke="var(--green)" stroke-width="2"/>
+          <text x="172" y="88" fill="var(--green)" font-family="var(--font-mono)" font-size="9" font-weight="700">Bullish Supertrend (10,3)</text>
+          ${svgCandles(bars)}
+          <polygon points="144,64 139,72 149,72" fill="var(--green)"/>
+          <text x="116" y="122" fill="var(--green)" font-family="var(--font-mono)" font-size="10" font-weight="700">BUY (Flip +1)</text>
+          <polygon points="284,34 279,26 289,26" fill="var(--red)"/>
+          <text x="272" y="21" fill="var(--red)" font-family="var(--font-mono)" font-size="10" font-weight="700">SELL</text>
+        `;
+      } else if (pattern === 'bb_squeeze') {
+        const bars = [
+          {x:24,o:74,c:66,h:62,l:78},{x:42,o:66,c:72,h:63,l:75},{x:60,o:72,c:68,h:65,l:74},
+          {x:78,o:68,c:71,h:66,l:73},{x:96,o:71,c:68,h:66,l:72},{x:114,o:68,c:70,h:66,l:72},
+          {x:132,o:70,c:67,h:65,l:71},{x:150,o:67,c:48,h:44,l:69,hi:true},
+          {x:168,o:48,c:38,h:34,l:51,hi:true},{x:186,o:39,c:44,h:36,l:47},{x:204,o:43,c:30,h:26,l:45},
+          {x:222,o:31,c:24,h:20,l:34},{x:240,o:25,c:34,h:22,l:38},{x:258,o:35,c:44,h:32,l:48},
+          {x:276,o:44,c:62,h:42,l:66,sell:true}
+        ];
+        body = `
+          <path d="M 16 56 Q 90 61 140 62 Q 170 40 230 22" fill="none" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <path d="M 16 84 Q 90 78 140 77 Q 170 84 230 88" fill="none" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <text x="32" y="51" fill="var(--amber)" font-family="var(--font-mono)" font-size="9" font-weight="700">Squeeze Inside Keltner</text>
+          ${svgCandles(bars)}
+          <polygon points="168,56 163,64 173,64" fill="var(--green)"/>
+          <text x="142" y="122" fill="var(--green)" font-family="var(--font-mono)" font-size="10" font-weight="700">BUY (Upper Band)</text>
+          <polygon points="276,34 271,26 281,26" fill="var(--red)"/>
+          <text x="264" y="21" fill="var(--red)" font-family="var(--font-mono)" font-size="10" font-weight="700">SELL</text>
+        `;
       } else {
         const bars = [
           {x:22,o:94,c:100,h:90,l:104},{x:38,o:100,c:92,h:88,l:103},{x:54,o:92,c:98,h:89,l:102},
@@ -2782,6 +2929,8 @@
       });
       $('simple_52w_high').style.display = (pattern === '52w_high') ? 'flex' : 'none';
       $('simple_trendline_breakout').style.display = (pattern === 'trendline_breakout') ? 'flex' : 'none';
+      if ($('simple_ema_pullback')) $('simple_ema_pullback').style.display = (pattern === 'ema_pullback') ? 'flex' : 'none';
+      if ($('simple_vcp_breakout')) $('simple_vcp_breakout').style.display = (pattern === 'vcp_breakout') ? 'flex' : 'none';
       $('simple_custom_screen').style.display = (pattern === 'custom_screen') ? 'block' : 'none';
       $('setupVizBox').style.display = (pattern === 'custom_screen') ? 'none' : '';
       if (pattern === 'custom_screen') loadScannerRules();
@@ -2790,12 +2939,20 @@
         '52w_high': '52-Week High',
         'trendline_breakout': 'Trendline',
         'hps_alpha': 'HPS Alpha',
+        'ema_pullback': 'EMA Pullback',
+        'vcp_breakout': 'VCP Breakout',
+        'supertrend_flip': 'Supertrend (10,3)',
+        'bb_squeeze': 'BB Squeeze',
         'custom_screen': 'Custom Screen'
       };
       const descs = {
         '52w_high': 'Buys stocks breaking out to a fresh 1-year or all-time high.',
         'trendline_breakout': 'Buys stocks breaking above a falling resistance trendline.',
         'hps_alpha': 'Buys stocks crossing freshly above the 63-day HPS Alpha line.',
+        'ema_pullback': 'Buys uptrending stocks (50 EMA > 200 SMA) pulling back to an EMA and bouncing with a green candle.',
+        'vcp_breakout': 'Minervini VCP: buys stocks coiling in a tight 10-day range before breaking out to a fresh 20-day high.',
+        'supertrend_flip': 'Buys stocks the day daily Supertrend (10, 3) flips from bearish to bullish.',
+        'bb_squeeze': 'TTM-style squeeze: buys stocks breaking above the upper Bollinger Band after compressing inside Keltner Channels.',
         'custom_screen': 'Buys stocks on the day they start passing a screen built from the live scanner\'s filters.'
       };
       $('activePatternBadge').textContent = labels[pattern] || pattern;
@@ -2852,6 +3009,8 @@
       if (ep.min_touches !== undefined) $('cfgMinTouches').value = String(ep.min_touches);
       if (ep.min_span_bars !== undefined) $('cfgMinSpan').value = ep.min_span_bars;
       $('cfgMaxSpan').value = (ep.max_span_bars !== undefined) ? ep.max_span_bars : 120;
+      if ($('cfgPullbackMa')) $('cfgPullbackMa').value = ep.pullback_ma || 'ema_21';
+      if ($('cfgVcpTightness')) $('cfgVcpTightness').value = (ep.vcp_max_tightness !== undefined) ? Math.round(ep.vcp_max_tightness * 100) : 55;
 
       $('cfgUniverse').value = cfg.universe || 'NIFTY_FO_PIT';
       const sc = e.screen || {};
@@ -2870,6 +3029,8 @@
       if (f.min_avg_turnover_cr !== undefined) $('cfgMinTurnover').value = f.min_avg_turnover_cr;
       if (f.above_sma200 !== undefined) $('cfgAboveSma200').checked = Boolean(f.above_sma200);
       if (f.sma50_above_sma200 !== undefined) $('cfgSma50Above200').checked = Boolean(f.sma50_above_sma200);
+      if ($('cfgStage2Template')) $('cfgStage2Template').checked = Boolean(f.stage2_template);
+      if ($('cfgNiftyRegime')) $('cfgNiftyRegime').value = f.nifty_regime || 'none';
       if (f.min_vol_ratio_20d !== undefined) {
         $('cfgMinVolRatio').value = f.min_vol_ratio_20d;
         $('cfgStrongVol').checked = Number(f.min_vol_ratio_20d) > 0;
@@ -2890,6 +3051,10 @@
       }
       if (x.trailing_stop_pct !== undefined) $('cfgTrailStopPct').value = x.trailing_stop_pct;
       if ($('trailStopPctRow')) $('trailStopPctRow').style.display = ($('cfgTrailMa').value === 'trailing_pct') ? 'flex' : 'none';
+      if ($('cfgAtrMult')) $('cfgAtrMult').value = (x.atr_mult !== undefined) ? x.atr_mult : 3.0;
+      if ($('atrMultRow')) $('atrMultRow').style.display = ($('cfgTrailMa').value === 'atr_chandelier') ? 'flex' : 'none';
+      if ($('cfgPartialBookPct')) $('cfgPartialBookPct').value = (x.partial_book_at_pct !== undefined) ? x.partial_book_at_pct : 0;
+      partialBookQtyPct = (x.partial_book_qty_pct !== undefined) ? Number(x.partial_book_qty_pct) : 50;
       if (x.max_hold_days !== undefined) $('cfgMaxHold').value = x.max_hold_days;
       if (x.move_sl_to_be_at_pct !== undefined) $('cfgBePct').value = x.move_sl_to_be_at_pct;
       if (x.skip_gap_up_pct !== undefined) $('cfgSkipGap').value = x.skip_gap_up_pct;
@@ -2935,6 +3100,11 @@
         entryParams.min_span_bars = parseInt($('cfgMinSpan').value, 10) || 20;
         entryParams.max_span_bars = Math.min(120, Math.max(20, parseInt($('cfgMaxSpan').value, 10) || 120));
         entryParams.breakout_buffer_pct = bufVal;
+      } else if (activePattern === 'ema_pullback') {
+        entryParams.pullback_ma = $('cfgPullbackMa') ? $('cfgPullbackMa').value : 'ema_21';
+      } else if (activePattern === 'vcp_breakout') {
+        const pct = $('cfgVcpTightness') ? (parseFloat($('cfgVcpTightness').value) || 55.0) : 55.0;
+        entryParams.vcp_max_tightness = Math.min(0.95, Math.max(0.15, pct / 100.0));
       }
 
       const volRatio = $('cfgStrongVol').checked ? (parseFloat($('cfgMinVolRatio').value) || 1.5) : 0;
@@ -2955,6 +3125,8 @@
           min_avg_turnover_cr: parseFloat($('cfgMinTurnover').value) || 0,
           above_sma200: $('cfgAboveSma200').checked,
           sma50_above_sma200: $('cfgSma50Above200').checked,
+          stage2_template: $('cfgStage2Template') ? $('cfgStage2Template').checked : false,
+          nifty_regime: $('cfgNiftyRegime') ? $('cfgNiftyRegime').value : 'none',
           min_vol_ratio_20d: volRatio,
           min_adx_14: parseFloat($('cfgMinAdx').value) || 0,
           rs_vs_nifty_positive: $('cfgRsTopHalf').checked,
@@ -2967,6 +3139,9 @@
           target_pct: parseFloat($('cfgTarget').value) || 0,
           trailing_ma: $('cfgTrailMa').value,
           trailing_stop_pct: parseFloat($('cfgTrailStopPct').value) || 10.0,
+          atr_mult: $('cfgAtrMult') ? (parseFloat($('cfgAtrMult').value) || 3.0) : 3.0,
+          partial_book_at_pct: $('cfgPartialBookPct') ? (parseFloat($('cfgPartialBookPct').value) || 0) : 0,
+          partial_book_qty_pct: partialBookQtyPct,
           max_hold_days: parseInt($('cfgMaxHold').value, 10) || 0,
           move_sl_to_be_at_pct: parseFloat($('cfgBePct').value) || 0,
           skip_gap_up_pct: parseFloat($('cfgSkipGap').value) || 0,
@@ -3081,6 +3256,15 @@
         buyPhrase = lb === 0 ? 'break an All-Time High' : (lb === 252 ? 'break a 52-Week High' : `break a ${lb}-day high`);
       } else if (c.entry.pattern === 'trendline_breakout') {
         buyPhrase = 'break above a falling trendline';
+      } else if (c.entry.pattern === 'ema_pullback') {
+        const maLbl = { ema_10: '10-day EMA', ema_21: '21-day EMA', ema_50: '50-day EMA' }[c.entry.params.pullback_ma] || '21-day EMA';
+        buyPhrase = `bounce off their rising ${maLbl}`;
+      } else if (c.entry.pattern === 'vcp_breakout') {
+        buyPhrase = 'break out of a tight VCP coil';
+      } else if (c.entry.pattern === 'supertrend_flip') {
+        buyPhrase = 'flip bullish on Supertrend (10,3)';
+      } else if (c.entry.pattern === 'bb_squeeze') {
+        buyPhrase = 'break out of a Bollinger-Keltner squeeze';
       } else if (c.entry.pattern === 'custom_screen') {
         const nm = (c.entry.screen && c.entry.screen.name) ? `“${escHtml(c.entry.screen.name)}”` : 'your screen';
         buyPhrase = `start passing ${nm}`;
@@ -3089,19 +3273,25 @@
       }
 
       const extras = [];
-      if (c.filters.above_sma200) extras.push('in an uptrend');
+      if (c.filters.stage2_template) extras.push('in Stage-2 uptrend');
+      else if (c.filters.above_sma200) extras.push('in an uptrend');
+      if (c.filters.nifty_regime === 'above_sma200') extras.push('when NIFTY > 200 SMA');
+      else if (c.filters.nifty_regime === 'above_ema50') extras.push('when NIFTY > 50 EMA');
       if (c.filters.min_vol_ratio_20d > 0 && c.entry.fill !== 'buy_stop') extras.push('with strong volume');
       if (c.entry.fill === 'buy_stop') extras.push('using a <strong>buy-stop at the breakout level</strong>');
       const extraTxt = extras.length ? ' ' + extras.join(' ') : '';
 
       const sellParts = [`drops <strong>${c.exit.stop_loss_pct}%</strong>`];
+      if (c.exit.partial_book_at_pct > 0) sellParts.push(`books ${c.exit.partial_book_qty_pct === 50 ? 'half' : c.exit.partial_book_qty_pct + '%'} at <strong>+${c.exit.partial_book_at_pct}%</strong>`);
       if (c.exit.target_pct > 0) sellParts.push(`hits <strong>+${c.exit.target_pct}%</strong> target`);
       const trailNames = {
         'ema_10': 'closes below its <strong>10-day line</strong>',
         'ema_21': 'closes below its <strong>21-day line</strong>',
         'ema_50': 'closes below its <strong>50-day line</strong>',
         'ema_63': 'closes below its <strong>63-day HPS line</strong>',
-        'trailing_pct': `drops <strong>${c.exit.trailing_stop_pct}%</strong> from its peak`
+        'trailing_pct': `drops <strong>${c.exit.trailing_stop_pct}%</strong> from its peak`,
+        'atr_chandelier': `drops <strong>${c.exit.atr_mult}× ATR</strong> from its peak`,
+        'supertrend_10_3': 'flips bearish on <strong>Supertrend (10,3)</strong>'
       };
       if (trailNames[c.exit.trailing_ma]) sellParts.push(trailNames[c.exit.trailing_ma]);
 
@@ -4277,11 +4467,19 @@
         TARGET_CLOSE: 'Closed above its target; sold at the next open',
         MAX_HOLD: `Held the maximum ${x.max_hold_days || ''} days; sold at the next open`,
         UNIVERSE_DROP: 'Left the F&O list; sold at the next open',
-        DELISTED_OR_MERGED: 'Delisted or merged; settled at its last close'
+        DELISTED_OR_MERGED: 'Delisted or merged; settled at its last close',
+        TRAIL_SUPERTREND_10_3: 'Supertrend (10,3) turned bearish on the close; sold at the next open'
       }[r] || (/^TRAIL_/.test(r) ? `Closed under its ${maName(r.slice(6))}; sold at the next open` : r);
+      const pb = t.partial;
+      if (pb) {
+        steps.push({ title: 'Booked part', date: pb.date,
+          text: `Sold ${pb.qty} of ${t.qty} shares at ${fmtPx(pb.price)} (profit-booking order); stop on the rest moved to the buy price.` });
+      }
+      const restPx = pb ? pb.rest_exit_price : t.exit_price;
+      const restTxt = pb ? ` for the other ${pb.rest_qty} shares` : '';
       steps.push(t.is_open
-        ? { title: 'Still open', date: t.exit_date, text: `Valued at the last close, ${fmtPx(t.exit_price)}. No exit charges yet.` }
-        : { title: 'Sold', date: t.exit_date, text: `${why}, ${fmtPx(t.exit_price)} after slippage.` });
+        ? { title: 'Still open', date: t.exit_date, text: `Valued at the last close, ${fmtPx(restPx)}${restTxt}. No exit charges yet.` }
+        : { title: 'Sold', date: t.exit_date, text: `${why}, ${fmtPx(restPx)} after slippage${restTxt}.` });
 
       const cls = t.net_pnl >= 0 ? 'pos' : 'neg';
       steps.push({ title: t.is_open ? 'So far' : 'Result', date: '',
@@ -4356,7 +4554,7 @@
       $('walkNext').disabled = idx >= filteredTrades.length - 1;
       $('modalAudit').innerHTML = `
         <div><div class="audit-lbl">Bought</div><div class="audit-val">${fmtPx(t.entry_price)}</div></div>
-        <div><div class="audit-lbl">${t.is_open ? 'Last close' : 'Sold'}</div><div class="audit-val">${fmtPx(t.exit_price)}</div></div>
+        <div><div class="audit-lbl">${t.partial ? 'Avg exit (2 sales)' : (t.is_open ? 'Last close' : 'Sold')}</div><div class="audit-val">${fmtPx(t.exit_price)}</div></div>
         ${t.futures
           ? `<div><div class="audit-lbl">Futures</div><div class="audit-val">${t.futures.lots} × ${t.futures.lot_size}</div></div>`
           : `<div><div class="audit-lbl">Shares</div><div class="audit-val">${t.qty}</div></div>`}
@@ -4666,6 +4864,7 @@
       });
       $('cfgTrailMa').addEventListener('change', () => {
         $('trailStopPctRow').style.display = $('cfgTrailMa').value === 'trailing_pct' ? 'flex' : 'none';
+        if ($('atrMultRow')) $('atrMultRow').style.display = $('cfgTrailMa').value === 'atr_chandelier' ? 'flex' : 'none';
       });
       // Registered before the generic listener below, so the summary sees the corrected anchor
       $('cfgEntryFill').addEventListener('change', syncFillOptions);

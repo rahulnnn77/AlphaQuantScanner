@@ -90,6 +90,7 @@ _TRAIL_TEXT = {
     "sma_50": ("Closes under its 50-day average", " The engine uses the 50-day EMA for this setting."),
     "ema_63": ("Closes under its 63-day EMA", ""),
     "hps_alpha": ("Closes under its HPS Alpha line", " The HPS Alpha line is the 63-day EMA."),
+    "supertrend_10_3": ("Supertrend (10,3) flips bearish", " Checked on the daily close; sold at the next morning's open."),
 }
 
 
@@ -134,6 +135,23 @@ def describe_rules(req: BacktestRunRequest) -> List[Dict[str, Any]]:
         else:
             buy.append(_rule("Closes above its HPS Alpha line",
                              "Closes above its 63-day EMA after closing at or below it the day before."))
+    elif en.pattern == "ema_pullback":
+        ma_label = {"ema_10": "10-day EMA", "ema_21": "21-day EMA", "ema_50": "50-day EMA"}.get(ep.pullback_ma, "21-day EMA")
+        buy.append(_rule(f"Pullback bounce off {ma_label}",
+                         f"In an uptrend (50-day EMA above 200-day SMA), the day's low touches within 1% of the {ma_label} "
+                         f"and the stock prints a green candle closing back above the {ma_label} and the prior close."))
+    elif en.pattern == "vcp_breakout":
+        buy.append(_rule("VCP volatility contraction breakout",
+                         f"Prior 10-day price range tightened to at most {_num(ep.vcp_max_tightness * 100.0)}% of its 50-day range "
+                         "with drying volume (10-day avg <= 1.05x 20-day avg), and the stock closes above its prior 20-day high "
+                         "after closing at or below it the day before."))
+    elif en.pattern == "supertrend_flip":
+        buy.append(_rule("Supertrend (10,3) flips bullish",
+                         "Daily Supertrend (ATR 10, multiplier 3.0) flips from bearish (-1) to bullish (+1) on the close."))
+    elif en.pattern == "bb_squeeze":
+        buy.append(_rule("Bollinger-Keltner squeeze breakout",
+                         "Bollinger Bands (20, 2.0) were compressed inside Keltner Channels (20, 1.5) in at least one of the prior 3 sessions, "
+                         "and the stock breaks out with a fresh close above the upper Bollinger Band."))
     elif en.pattern == "custom_screen":
         conds = screen_conditions(en.screen)
         name = en.screen.name.strip()
@@ -182,6 +200,17 @@ def describe_rules(req: BacktestRunRequest) -> List[Dict[str, Any]]:
     if flt.sma50_above_sma200:
         only.append(_rule("50-day average above the 200-day",
                           "The engine compares the 50-day EMA with the 200-day SMA."))
+    if flt.stage2_template:
+        only.append(_rule("Minervini Stage-2 Trend Template",
+                          "Close above 50-day EMA and 200-day SMA, 50-day EMA above 200-day SMA, "
+                          "200-day SMA higher than 20 sessions earlier, price within 25% of its 52-week high, "
+                          "and a 3-month RS rank of at least 70."))
+    if flt.nifty_regime == "above_sma200":
+        only.append(_rule("NIFTY 50 above 200-day SMA",
+                          "New entries are paused whenever the NIFTY 50 index is below its 200-day simple moving average."))
+    elif flt.nifty_regime == "above_ema50":
+        only.append(_rule("NIFTY 50 above 50-day EMA",
+                          "New entries are paused whenever the NIFTY 50 index is below its 50-day exponential moving average."))
     min_rs = max(flt.min_rs_rank, 50.0 if flt.rs_vs_nifty_positive else 0.0)
     if min_rs > 0:
         top = _num(100 - min_rs)
@@ -224,9 +253,19 @@ def describe_rules(req: BacktestRunRequest) -> List[Dict[str, Any]]:
         sell.append(_rule(f"Falls {_num(ex.trailing_stop_pct)}% from its peak",
                           f"The stop ratchets up to {_num(ex.trailing_stop_pct)}% below the highest high since "
                           "the buy, and is checked like the stop-loss."))
+    elif ex.trailing_ma == "atr_chandelier":
+        sell.append(_rule(f"ATR Chandelier trail ({_num(ex.atr_mult)}× ATR)",
+                          f"The stop ratchets up to {_num(ex.atr_mult)}× ATR(14) below the highest high since "
+                          "the buy, and is checked like the stop-loss."))
     elif ex.trailing_ma in _TRAIL_TEXT:
         title, extra = _TRAIL_TEXT[ex.trailing_ma]
         sell.append(_rule(title, "Checked on the close; sold at the next morning's open." + extra))
+    if ex.partial_book_at_pct > 0:
+        sell.append(_rule(f"Books {_num(ex.partial_book_qty_pct)}% profit at +{_num(ex.partial_book_at_pct)}%",
+                          f"A resting limit order sells {_num(ex.partial_book_qty_pct)}% of the shares when the day's high reaches "
+                          f"+{_num(ex.partial_book_at_pct)}% above the buy price, moves the stop on the remaining shares to "
+                          "the buy price, and lets the rest trail. Counted as one trade with two exits. "
+                          "Positions of a single share are not split."))
     if ex.move_sl_to_be_at_pct > 0:
         sell.append(_rule(f"Stop to breakeven at +{_num(ex.move_sl_to_be_at_pct)}%",
                           f"Once a close is {_num(ex.move_sl_to_be_at_pct)}% above the buy price, "

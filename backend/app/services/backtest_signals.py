@@ -28,12 +28,14 @@ from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
 from app.models.entities import BacktestStrategy, StrategySignalLog, User
 from app.schemas.backtest import BacktestRunRequest
-from app.services.backtest_engine import BacktestStore, get_store
+from app.services.backtest_engine import STAGE2_MIN_RS, STAGE2_SLOPE_BARS, BacktestStore, get_store
+from app.services import nse_calendar
+from app.services.backtest_indicators import phase2_last_two
 from app.services.telegram_service import TelegramAlertService
 
 logger = logging.getLogger("backtest_signals")
 
-IST = timezone(timedelta(hours=5, minutes=30))
+IST = nse_calendar.IST
 TV_SCAN_URL = "https://scanner.tradingview.com/india/scan"
 TV_COLUMNS = [
     "open",
@@ -59,6 +61,45 @@ TV_COLUMNS = [
 
 _SNAPSHOT_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
 _SNAPSHOT_TTL_SECS = 300.0  # 5 minutes
+_HIST_BARS = 600            # bars of stored history replayed to compute today's ATR / Supertrend / Bollinger exactly
+
+# NSE trading holidays (weekdays). Used to tell whether the stored price history reaches the previous session.
+# Add each new year's list when NSE publishes it.
+# Setups and filters whose live values are rolled forward from the stored history (they need it to be current)
+_HISTORY_PATTERNS = {"hps_alpha", "trendline_breakout", "ema_pullback", "vcp_breakout", "supertrend_flip", "bb_squeeze"}
+
+
+def _is_session(d, extra=None) -> bool:
+    return nse_calendar.is_session(d, extra)
+
+
+def _live_session_date(now_ist: datetime, extra=None):
+    return nse_calendar.live_session_date(now_ist, extra)
+
+
+def bundle_alignment(store: BacktestStore, now_ist: Optional[datetime] = None) -> Dict[str, Any]:
+    """
+    How the stored history lines up with the live session:
+      append   - history ends on the previous session: today's live bar is appended to it
+      same_day - history already includes today's session: live values are compared with the bar before it
+      stale    - one or more sessions are missing: history-based signals would be computed on old data
+    """
+    now_ist = now_ist or datetime.now(IST)
+    known = set(store.meta.get("known_holidays") or ())
+    live = _live_session_date(now_ist, known)
+    last = datetime.fromisoformat(store.dates[-1]).date()
+    if last == live:
+        mode, base_t = "same_day", store.T - 2
+    elif last > live:
+        mode, base_t = "stale", store.T - 1
+    else:
+        d, missing = last + timedelta(days=1), []
+        while d < live:
+            if _is_session(d, known):
+                missing.append(d.isoformat())
+            d += timedelta(days=1)
+        mode, base_t = ("stale" if missing else "append"), store.T - 1
+    return {"mode": mode, "base_t": base_t, "bundle_last_date": store.dates[-1], "live_session_date": live.isoformat()}
 
 
 def ensure_strategy_alert_columns(db: Session) -> None:
@@ -85,16 +126,23 @@ def ensure_strategy_alert_columns(db: Session) -> None:
         logger.warning(f"ensure_strategy_alert_columns skipped: {e}")
 
 
-def _active_fo_symbols_and_refs(store: BacktestStore) -> Tuple[List[str], Dict[str, Dict[str, Any]]]:
+def _active_fo_symbols_and_refs(store: BacktestStore, base_t: Optional[int] = None) -> Tuple[List[str], Dict[str, Dict[str, Any]]]:
     """
     Returns the active Nifty F&O symbol list from the latest bundle bar along with
     per-symbol reference levels from the mmapped arrays (ATH, EMA 63, causal trendline).
     """
     last_t = store.T - 1
-    in_fo_arr = store.arrays.get("in_fo_pit")
-    prior_ath_arr = store.arrays.get("prior_high_ath")
-    ema63_arr = store.arrays.get("ema_63")
-    close_arr = store.arrays.get("adj_close")
+    b = last_t if base_t is None else int(base_t)   # the bar before the live session
+    A = store.arrays
+    in_fo_arr = A.get("in_fo_pit")
+    prior_ath_arr = A.get("prior_high_ath")
+    valid_arr = A["valid"]
+
+    def at(name: str, t: int, col: int) -> float:
+        arr = A.get(name)
+        if arr is None or t < 0:
+            return float("nan")
+        return float(arr[t, col])
 
     symbols: List[str] = []
     refs: Dict[str, Dict[str, Any]] = {}
@@ -109,20 +157,33 @@ def _active_fo_symbols_and_refs(store: BacktestStore) -> Tuple[List[str], Dict[s
             continue
         symbols.append(sym)
 
-        ath_prior = float(prior_ath_arr[last_t, col_idx]) if prior_ath_arr is not None else float("nan")
-        ema63_last = float(ema63_arr[last_t, col_idx]) if ema63_arr is not None else float("nan")
-        close_last = float(close_arr[last_t, col_idx]) if close_arr is not None else float("nan")
+        def z(x: float) -> float:
+            return x if np.isfinite(x) else 0.0
+
+        v_idx = np.flatnonzero(np.asarray(valid_arr[: b + 1, col_idx]) == 1)[-_HIST_BARS:]
+        hist = None
+        if len(v_idx) >= 60:
+            hist = tuple(
+                np.asarray(A[nm][v_idx, col_idx], dtype=np.float64)
+                for nm in ("adj_high", "adj_low", "adj_close", "adj_volume")
+            )
 
         tl_levels: Dict[str, float] = {}
         for pk in (3, 5, 8):
             tl_val = _latest_causal_trendline_level(store, col_idx, pk)
-            if tl_val is not None:
+            if tl_val:
                 tl_levels[str(pk)] = tl_val
 
         refs[sym] = {
-            "store_ath": ath_prior if np.isfinite(ath_prior) else 0.0,
-            "store_ema63": ema63_last if np.isfinite(ema63_last) else 0.0,
-            "store_close": close_last if np.isfinite(close_last) else 0.0,
+            "store_ath": z(at("prior_high_ath", last_t, col_idx)) if prior_ath_arr is not None else 0.0,
+            "store_ema10": z(at("ema_10", b, col_idx)),
+            "store_ema21": z(at("ema_21", b, col_idx)),
+            "store_ema50": z(at("ema_50", b, col_idx)),
+            "store_ema63": z(at("ema_63", b, col_idx)),
+            "store_close": z(at("adj_close", b, col_idx)),
+            # 200-day SMA 20 sessions before the live session (Stage-2 "rising" test)
+            "sma200_back": z(at("sma_200", b + 1 - STAGE2_SLOPE_BARS, col_idx)),
+            "hist": hist,
             "tl_levels": tl_levels,
         }
     return sorted(set(symbols)), refs
@@ -202,14 +263,16 @@ def fetch_fo_live_snapshot(force: bool = False) -> Dict[str, Any]:
         return _SNAPSHOT_CACHE["data"]
 
     store = get_store()
-    symbols, refs = _active_fo_symbols_and_refs(store)
+    align = bundle_alignment(store)
+    symbols, refs = _active_fo_symbols_and_refs(store, align["base_t"])
+    nifty_live = 0.0
     if not symbols:
         return {"as_of": datetime.now(IST).strftime("%Y-%m-%d %H:%M IST"), "count": 0, "rows": []}
 
     rows: List[Dict[str, Any]] = []
     # Single batched call (or chunks of 250 if > 250)
     for start in range(0, len(symbols), 250):
-        chunk = symbols[start : start + 250]
+        chunk = symbols[start : start + 250] + (["NIFTY"] if start == 0 else [])
         resp = requests.post(
             TV_SCAN_URL,
             json={
@@ -229,6 +292,9 @@ def fetch_fo_live_snapshot(force: bool = False) -> Dict[str, Any]:
             if close is None or float(close) <= 0:
                 continue
             close = float(close)
+            if sym == "NIFTY":
+                nifty_live = close
+                continue
             open_p = float(m["open"]) if m.get("open") is not None else close
             high_p = float(m["high"]) if m.get("high") is not None else close
             low_p = float(m["low"]) if m.get("low") is not None else close
@@ -264,6 +330,34 @@ def fetch_fo_live_snapshot(force: bool = False) -> Dict[str, Any]:
                 prev_close = close / (1.0 + change_pct / 100.0) if change_pct != -100.0 else close
                 prev_ema63 = ema63
 
+            # Today's values of the Phase 2 indicators: stored history + today's live bar, same formulas as the bundle
+            p2: Dict[str, Any] = {}
+            ema10 = ema21 = ema50_adj = sma200_adj = 0.0
+            ret_63 = float("nan")
+            hist = ref.get("hist")
+            store_close = float(ref.get("store_close", 0.0))
+            if hist is not None and store_close > 0 and abs(close - store_close) / max(close, 1.0) < 0.35:
+                h_h, h_l, h_c, h_v = hist
+                p2 = phase2_last_two(
+                    np.append(h_h, high_p), np.append(h_l, low_p), np.append(h_c, close), np.append(h_v, vol)
+                )
+
+                def roll(prev: float, span: int) -> float:
+                    k = 2.0 / (span + 1.0)
+                    return close * k + prev * (1.0 - k) if prev > 0 else 0.0
+
+                ema10 = roll(float(ref.get("store_ema10", 0.0)), 10)
+                ema21 = roll(float(ref.get("store_ema21", 0.0)), 21)
+                ema50_adj = roll(float(ref.get("store_ema50", 0.0)), 50)
+                if len(h_c) >= 199:
+                    sma200_adj = (float(np.sum(h_c[-199:])) + close) / 200.0
+                if len(h_c) >= 63 and h_c[-63] > 0:
+                    ret_63 = close / h_c[-63]
+
+            def g(key: str, default: float = 0.0) -> float:
+                val = p2.get(key)
+                return float(val) if val is not None else default
+
             rows.append({
                 "symbol": sym,
                 "open": round(open_p, 2),
@@ -278,6 +372,12 @@ def fetch_fo_live_snapshot(force: bool = False) -> Dict[str, Any]:
                 "sma_200": round(sma200, 2),
                 "ema_50": round(ema50, 2),
                 "ema_20": round(ema20, 2),
+                "ema_10": round(ema10, 2),
+                "ema_21": round(ema21, 2),
+                "ema_50_adj": round(ema50_adj, 2),
+                "sma_200_adj": round(sma200_adj, 2),
+                "sma200_back": round(float(ref.get("sma200_back", 0.0)), 2),
+                "ret_63": ret_63,
                 "ema_63": ema63,
                 "prev_ema_63": round(prev_ema63, 2),
                 "adx_14": adx14,
@@ -288,14 +388,56 @@ def fetch_fo_live_snapshot(force: bool = False) -> Dict[str, Any]:
                 "high_126d": round(h126, 2),
                 "high_63d": round(h63, 2),
                 "high_20d": round(h20, 2),
+                "st_dir": g("st_dir"),
+                "prev_st_dir": g("prev_st_dir"),
+                "st_val": round(g("st_val"), 2),
+                "vcp_tightness": round(g("vcp_tightness", 1.0), 4),
+                "bb_upper": round(g("bb_upper"), 2),
+                "prev_bb_upper": round(g("prev_bb_upper"), 2),
+                "squeeze_on": g("squeeze_on") > 0.5,
+                "prior_high_20": round(g("prior_high_20"), 2),
+                "prev_prior_high_20": round(g("prev_prior_high_20"), 2),
+                "vol_sma_10": g("vol_sma_10"),
+                "vol_sma_20": g("vol_sma_20"),
+                "atr_14": round(g("atr_14"), 2),
                 "tl_levels": ref.get("tl_levels", {}),
             })
+
+    # 3-month RS rank among today's F&O stocks, ranked like the bundle (0 = weakest, 100 = strongest)
+    ranked = [r for r in rows if np.isfinite(r["ret_63"])]
+    if len(ranked) >= 5:
+        order = np.argsort([r["ret_63"] for r in ranked], kind="mergesort")
+        pct = np.linspace(0.0, 100.0, len(ranked))
+        for pos, i in enumerate(order):
+            ranked[i]["rs_rank"] = round(float(pct[pos]), 1)
+    for r in rows:
+        r.setdefault("rs_rank", None)   # None (not NaN) so the row stays valid JSON
+        r.pop("ret_63", None)
+
+    # NIFTY 50 regime on today's live level, rolled from the stored series exactly as the backtest computes it
+    above200: Optional[bool] = None
+    above50: Optional[bool] = None
+    b = align["base_t"]
+    if nifty_live > 0 and align["mode"] != "stale" and b >= 198:
+        n50 = store.nifty50_close.astype(np.float64)
+        sma200_n = (float(np.sum(n50[b - 198 : b + 1])) + nifty_live) / 200.0
+        e_prev = float(store.nifty50_ema50[b])
+        if np.isfinite(e_prev) and e_prev > 0:
+            above50 = bool(nifty_live > (2.0 / 51.0) * nifty_live + (1.0 - 2.0 / 51.0) * e_prev)
+        above200 = bool(nifty_live > sma200_n)
 
     snap = {
         "as_of": datetime.now(IST).strftime("%Y-%m-%d %H:%M IST"),
         "signal_date": datetime.now(IST).strftime("%Y-%m-%d"),
         "universe": "NIFTY_FO",
         "count": len(rows),
+        "nifty_live": round(nifty_live, 2),
+        "nifty_above_sma200": above200,
+        "nifty_above_ema50": above50,
+        "data_mode": align["mode"],
+        "bundle_stale": align["mode"] == "stale",
+        "bundle_last_date": align["bundle_last_date"],
+        "live_session_date": align["live_session_date"],
         "rows": rows,
     }
     _SNAPSHOT_CACHE["ts"] = now
@@ -331,6 +473,36 @@ def scan_signals_for_config(
     triggered: List[Dict[str, Any]] = []
     watchlist: List[Dict[str, Any]] = []
 
+    def _paused(note: str) -> Dict[str, Any]:
+        return {
+            "as_of": snap.get("as_of"),
+            "signal_date": snap.get("signal_date"),
+            "universe_scanned": "NIFTY_FO",
+            "scanned_count": snap.get("count", 0),
+            "fill_mode": e.fill,
+            "pattern": e.pattern,
+            "rank_by": f.rank_by,
+            "triggered": [],
+            "watchlist": [],
+            "note": note,
+        }
+
+    regime = getattr(f, "nifty_regime", "none") or "none"
+    stage2 = bool(getattr(f, "stage2_template", False))
+    min_rs = max(float(f.min_rs_rank), 50.0 if f.rs_vs_nifty_positive else 0.0)
+    if snap.get("bundle_stale") and (e.pattern in _HISTORY_PATTERNS or regime != "none" or stage2 or min_rs > 0):
+        return _paused(
+            f"Signals paused: the stored price history ends on {snap.get('bundle_last_date')}, but the last "
+            f"session was {snap.get('live_session_date')}. Refresh the data bundle to resume this strategy."
+        )
+    if regime != "none":
+        above = snap.get("nifty_above_sma200" if regime == "above_sma200" else "nifty_above_ema50")
+        if above is None:
+            return _paused("Signals paused: today's NIFTY 50 level couldn't be read, so the market filter can't be checked.")
+        if not above:
+            line = "200-day SMA" if regime == "above_sma200" else "50-day EMA"
+            return _paused(f"Market Regime Filter active: NIFTY 50 is below its {line}, so new buy signals are paused.")
+
     for r in snap.get("rows", []):
         close = r["close"]
         # Common pre-filters
@@ -342,6 +514,17 @@ def scan_signals_for_config(
             continue
         if f.sma50_above_sma200 and (r["sma_200"] <= 0 or r["ema_50"] <= r["sma_200"]):
             continue
+        rs_rank = r.get("rs_rank")
+        if min_rs > 0 and not (rs_rank is not None and rs_rank >= min_rs):
+            continue
+        if stage2:
+            e50a, s200a, s200b = r["ema_50_adj"], r["sma_200_adj"], r["sma200_back"]
+            if e50a <= 0 or s200a <= 0 or s200b <= 0 or close <= e50a or e50a <= s200a or s200a <= s200b:
+                continue
+            if r["high_52w"] <= 0 or close < r["high_52w"] * 0.75:
+                continue
+            if not (rs_rank is not None and rs_rank >= STAGE2_MIN_RS):
+                continue
         if f.min_adx_14 > 0 and r["adx_14"] < f.min_adx_14:
             continue
         # Volume filter applies to EOD next_open (not resting buy_stop)
@@ -399,6 +582,62 @@ def scan_signals_for_config(
                 reason = f"Trendline (k={pk}) breakout above ₹{trigger_level:,.2f}"
             else:
                 reason = f"Approaching Trendline (k={pk}) at ₹{trigger_level:,.2f}"
+
+        elif e.pattern == "ema_pullback":
+            # Same test as the backtest: uptrend (50 EMA > 200 SMA), low within 1% of the EMA, green candle
+            # closing above the EMA and above the previous close
+            ma_key = getattr(e.params, "pullback_ma", "ema_21") or "ema_21"
+            ma_val = float(r["ema_50_adj"] if ma_key == "ema_50" else r.get(ma_key) or 0.0)
+            if ma_val <= 0 or r["sma_200_adj"] <= 0 or r["ema_50_adj"] <= r["sma_200_adj"]:
+                continue
+            trigger_level = round(ma_val, 2)
+            ma_lbl = {"ema_10": "10-EMA", "ema_21": "21-EMA", "ema_50": "50-EMA"}.get(ma_key, "21-EMA")
+            touched = r["low"] <= ma_val * 1.01
+            bounced = close > ma_val and close > r["open"] and close > r["prev_close"]
+            if touched and bounced:
+                is_triggered = True
+                reason = f"Pullback bounce off {ma_lbl} (₹{ma_val:,.2f})"
+            elif ma_val <= close <= ma_val * 1.035:
+                reason = f"Pulling back toward {ma_lbl} at ₹{ma_val:,.2f}"
+
+        elif e.pattern == "vcp_breakout":
+            # Close above the prior 20-day high after closing at or below it the day before, with the prior
+            # 10-day range at most vcp_max_tightness of the 50-day range and 10-day volume <= 1.05x 20-day volume
+            ph20, prev_ph20 = r["prior_high_20"], r["prev_prior_high_20"]
+            tight = float(r.get("vcp_tightness", 1.0))
+            max_t = float(e.params.vcp_max_tightness)
+            vol_dry = r["vol_sma_10"] > 0 and r["vol_sma_20"] > 0 and r["vol_sma_10"] <= r["vol_sma_20"] * 1.05
+            if ph20 <= 0 or prev_ph20 <= 0 or tight > max_t or not vol_dry:
+                continue
+            trigger_level = round(ph20, 2)
+            if close > ph20 and r["prev_close"] <= prev_ph20:
+                is_triggered = True
+                reason = f"VCP breakout above ₹{ph20:,.2f} (tightness {tight * 100:.0f}%)"
+            else:
+                reason = f"Tight VCP ({tight * 100:.0f}%) approaching ₹{ph20:,.2f}"
+
+        elif e.pattern == "supertrend_flip":
+            st_dir, prev_st, st_val = r["st_dir"], r["prev_st_dir"], r["st_val"]
+            if st_val <= 0 or st_dir == 0 or prev_st == 0:
+                continue
+            trigger_level = round(st_val, 2)
+            if st_dir > 0 and prev_st < 0:
+                is_triggered = True
+                reason = f"Supertrend (10,3) flipped bullish (support ₹{st_val:,.2f})"
+            elif st_dir < 0 and close >= st_val * 0.965:
+                reason = f"Approaching Supertrend flip at ₹{st_val:,.2f}"
+
+        elif e.pattern == "bb_squeeze":
+            # In a squeeze on any of the prior 3 sessions, and today's close crosses above the upper band
+            bb_u, prev_bb_u = r["bb_upper"], r["prev_bb_upper"]
+            if bb_u <= 0 or prev_bb_u <= 0 or not r["squeeze_on"]:
+                continue
+            trigger_level = round(bb_u, 2)
+            if close > bb_u and r["prev_close"] <= prev_bb_u:
+                is_triggered = True
+                reason = f"BB Squeeze breakout above ₹{bb_u:,.2f}"
+            elif close <= bb_u:
+                reason = f"In BB Squeeze, approaching upper band ₹{bb_u:,.2f}"
 
         elif e.pattern == "custom_screen":
             sc = e.screen

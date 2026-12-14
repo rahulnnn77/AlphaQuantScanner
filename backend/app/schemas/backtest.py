@@ -14,6 +14,9 @@ class EntryParams(BaseModel):
     max_span_bars: int = Field(default=120, ge=20, le=120)
     # HPS Alpha / Defender optional params
     min_range_pct: float = Field(default=2.0, ge=0.5, le=15.0)
+    # Phase 1 & 2 pattern params (EMA Pullback, VCP)
+    pullback_ma: Literal["ema_10", "ema_21", "ema_50"] = "ema_21"
+    vcp_max_tightness: float = Field(default=0.55, ge=0.15, le=0.95)
 
     @field_validator("lookback_days")
     @classmethod
@@ -56,7 +59,17 @@ class ScreenConfig(BaseModel):
 
 
 class EntryConfig(BaseModel):
-    pattern: Literal["52w_high", "trendline_breakout", "hps_alpha", "defender_bullish", "custom_screen"] = "52w_high"
+    pattern: Literal[
+        "52w_high",
+        "trendline_breakout",
+        "hps_alpha",
+        "defender_bullish",
+        "custom_screen",
+        "ema_pullback",
+        "vcp_breakout",
+        "supertrend_flip",
+        "bb_squeeze",
+    ] = "52w_high"
     # next_open: signal on the close, buy at the next morning's open.
     # buy_stop:  a stop order rests at the breakout level (known before the open) and fills during the
     #            breakout day at max(open, level). Supported for 52w_high/N-day/ATH and hps_alpha only.
@@ -75,6 +88,8 @@ class FilterConfig(BaseModel):
     min_vol_ratio_20d: float = Field(default=1.0, ge=0.0, le=20.0)
     min_adx_14: float = Field(default=0.0, ge=0.0, le=80.0)
     rank_by: Literal["rs_63d", "adx_14", "vol_ratio", "turnover"] = "rs_63d"
+    nifty_regime: Literal["none", "above_sma200", "above_ema50"] = "none"
+    stage2_template: bool = False
 
 
 class ExitConfig(BaseModel):
@@ -86,8 +101,22 @@ class ExitConfig(BaseModel):
     # or the signal-day close (next_open fills only).
     stop_anchor: Literal["entry", "breakout_level", "signal_close"] = "entry"
     target_pct: float = Field(default=0.0, ge=0.0, le=500.0)
-    trailing_ma: Literal["none", "ema_10", "ema_21", "ema_50", "sma_50", "ema_63", "hps_alpha", "trailing_pct"] = "ema_21"
+    trailing_ma: Literal[
+        "none",
+        "ema_10",
+        "ema_21",
+        "ema_50",
+        "sma_50",
+        "ema_63",
+        "hps_alpha",
+        "trailing_pct",
+        "atr_chandelier",
+        "supertrend_10_3",
+    ] = "ema_21"
     trailing_stop_pct: float = Field(default=10.0, ge=1.0, le=50.0)
+    atr_mult: float = Field(default=3.0, ge=1.0, le=6.0)
+    partial_book_at_pct: float = Field(default=0.0, ge=0.0, le=200.0)
+    partial_book_qty_pct: float = Field(default=50.0, ge=10.0, le=90.0)
     max_hold_days: int = Field(default=0, ge=0, le=1000)
     move_sl_to_be_at_pct: float = Field(default=0.0, ge=0.0, le=200.0)
     skip_gap_up_pct: float = Field(default=5.0, ge=0.0, le=30.0)
@@ -235,14 +264,14 @@ class JobStatusResponse(BaseModel):
 
 class OptimizeGridConfig(BaseModel):
     """Parameter axes to sweep. Empty lists keep the corresponding value from base_config."""
-    patterns: List[Literal["52w_high", "trendline_breakout", "hps_alpha"]] = Field(default_factory=list)
+    patterns: List[Literal["52w_high", "trendline_breakout", "hps_alpha", "ema_pullback", "vcp_breakout", "supertrend_flip", "bb_squeeze"]] = Field(default_factory=list)
     lookback_days: List[int] = Field(default_factory=list)
     above_sma200: List[bool] = Field(default_factory=list)
     min_vol_ratio_20d: List[float] = Field(default_factory=list)
     min_adx_14: List[float] = Field(default_factory=list)
     rank_by: List[Literal["rs_63d", "adx_14", "vol_ratio", "turnover"]] = Field(default_factory=list)
     stop_loss_pct: List[float] = Field(default_factory=list)
-    trailing_ma: List[Literal["none", "ema_10", "ema_21", "ema_50", "sma_50", "ema_63", "hps_alpha", "trailing_pct"]] = Field(default_factory=list)
+    trailing_ma: List[Literal["none", "ema_10", "ema_21", "ema_50", "sma_50", "ema_63", "hps_alpha", "trailing_pct", "atr_chandelier", "supertrend_10_3"]] = Field(default_factory=list)
     target_pct: List[float] = Field(default_factory=list)
     move_sl_to_be_at_pct: List[float] = Field(default_factory=list)
     max_positions: List[int] = Field(default_factory=list)

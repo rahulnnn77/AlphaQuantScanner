@@ -27,6 +27,10 @@ PATTERN_SHORT = {
     "52w_high": "Breakout",
     "trendline_breakout": "Trendline",
     "hps_alpha": "HPS Alpha",
+    "ema_pullback": "EMA Pullback",
+    "vcp_breakout": "VCP",
+    "supertrend_flip": "Supertrend",
+    "bb_squeeze": "BB Squeeze",
     "defender_bullish": "Defender",
     "custom_screen": "Custom",
 }
@@ -49,6 +53,8 @@ TRAIL_SHORT = {
     "ema_63": "EMA63",
     "hps_alpha": "HPS63",
     "trailing_pct": "Trail%",
+    "atr_chandelier": "ATR Trail",
+    "supertrend_10_3": "ST(10,3)",
 }
 
 

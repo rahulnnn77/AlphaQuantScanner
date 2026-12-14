@@ -125,6 +125,23 @@ def submit_backtest_access_request(
     }
 
 
+@router.get("/data-status")
+def get_data_status(current_user: User = Depends(require_backtest_access)):
+    """How current the stored price history is, and whether live signals can use it."""
+    try:
+        store = get_store()
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
+    align = backtest_signals.bundle_alignment(store)
+    return {
+        "bundle_last_date": store.meta.get("end_date"),
+        "refreshed_at_utc": store.meta.get("refreshed_at_utc") or store.meta.get("built_at_utc"),
+        "live_session_date": align["live_session_date"],
+        "mode": align["mode"],
+        "is_stale": align["mode"] == "stale",
+    }
+
+
 @router.get("/presets", response_model=BacktestPresetsResponse)
 def list_backtest_presets(current_user: User = Depends(require_backtest_access)):
     """Returns dataset metadata and curated 1-click 'What If' strategy presets."""

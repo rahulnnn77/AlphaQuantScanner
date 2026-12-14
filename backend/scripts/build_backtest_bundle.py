@@ -316,6 +316,9 @@ def fetch_month_fo_symbols(ym: Tuple[int, int], month_dates: List[datetime.date]
     return ym, set(), "FAILED"
 
 
+NIFTY50_FILLED_DATES: List[str] = []   # dates Yahoo had no NIFTY close for (filled from a neighbour)
+
+
 def fetch_nifty50_benchmark(dates_str: List[str]) -> np.ndarray:
     """
     Fetch daily NIFTY 50 (^NSEI) closes aligned to dates_str, forward-filling any 1-day holiday mismatch.
@@ -362,6 +365,10 @@ def fetch_nifty50_benchmark(dates_str: List[str]) -> np.ndarray:
         if d in close_map:
             aligned[i] = close_map[d]
 
+    NIFTY50_FILLED_DATES[:] = [d for i, d in enumerate(dates_str) if not np.isfinite(aligned[i])]
+    if NIFTY50_FILLED_DATES:
+        logger.warning("NIFTY 50 close missing on %d dates (filled from neighbours), last: %s",
+                       len(NIFTY50_FILLED_DATES), NIFTY50_FILLED_DATES[-1])
     s = pd.Series(aligned).ffill().bfill()
     return s.to_numpy(dtype=np.float32)
 
@@ -702,7 +709,11 @@ def load_warmup_rows(df_all: pd.DataFrame, fo_keys: Set[str]) -> Optional[pd.Dat
     return res
 
 
-def main():
+def main(out_dir: Optional[str] = None):
+    """Build the bundle into out_dir (default backend/data/backtest_bundle)."""
+    global OUT_DIR
+    if out_dir:
+        OUT_DIR = os.path.abspath(out_dir)
     t0 = time.perf_counter()
     if not os.path.exists(PARQUET_ALL_EQ):
         raise FileNotFoundError(f"Missing {PARQUET_ALL_EQ}")
@@ -1267,9 +1278,16 @@ def main():
         "last_valid_idx": [int(x) for x in last_valid_idx],
         "is_delisted": is_delisted,
         "nifty50_close": [round(float(x), 2) for x in nifty50_close],
+        "nifty50_filled_dates": list(NIFTY50_FILLED_DATES),
     }
     with open(os.path.join(OUT_DIR, "meta.json"), "w") as f:
         json.dump(meta, f, separators=(",", ":"))
+
+    # Phase 2 indicators (ATR, Supertrend, VCP, Bollinger squeeze) are derived from the arrays above.
+    # Rebuilding them here keeps their dates and stocks in step with the rest of the bundle.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from augment_phase2_indicators import augment_bundle
+    augment_bundle(OUT_DIR)
 
     total_bytes = sum(
         os.path.getsize(os.path.join(OUT_DIR, fn))
@@ -1284,4 +1302,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    ap = argparse.ArgumentParser(description="Build the point-in-time backtest bundle from the NSE parquet.")
+    ap.add_argument("--out", default=None, help="Output folder (default: backend/data/backtest_bundle)")
+    main(ap.parse_args().out)

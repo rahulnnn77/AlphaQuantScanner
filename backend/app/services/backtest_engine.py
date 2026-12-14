@@ -11,7 +11,9 @@ import datetime
 import hashlib
 import json
 import math
+import logging
 import os
+import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -19,6 +21,8 @@ import numpy as np
 
 from app.schemas.backtest import BacktestPreset, BacktestRunRequest
 from app.services.backtest_rules import describe_rules
+
+logger = logging.getLogger(__name__)
 
 BASE_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_BUNDLE_DIR = os.path.join(BASE_BACKEND_DIR, "data", "backtest_bundle")
@@ -31,7 +35,20 @@ NSE_SELL_COST_RATE = 0.001038
 
 # Bump whenever simulation logic changes, so cached results / share links keyed by config hash never
 # serve numbers produced by older engine logic.
-ENGINE_VERSION = "2026.12-phase4"
+ENGINE_VERSION = "2026.12-phase2ind-fix1"
+STAGE2_SLOPE_BARS = 20   # Stage-2: the 200-day SMA must be higher than 20 sessions earlier
+STAGE2_MIN_RS = 70.0     # Stage-2: 3-month RS rank of at least 70
+
+# Indicator arrays each setup / trailing exit needs, with a readable name (added by augment_phase2_indicators.py)
+PATTERN_ARRAYS = {
+    "vcp_breakout": (("vcp_tightness", "vol_sma_10"), "VCP tightness"),
+    "supertrend_flip": (("st_10_3_dir", "st_10_3_val"), "Supertrend (10,3)"),
+    "bb_squeeze": (("squeeze_on", "bb_upper"), "Bollinger squeeze"),
+}
+TRAIL_ARRAYS = {
+    "atr_chandelier": (("atr_14",), "ATR(14)"),
+    "supertrend_10_3": (("st_10_3_dir",), "Supertrend (10,3)"),
+}
 
 # Stock futures (per side, on the contract value): stamp duty 0.002% on buys; STT 0.02% on sells
 # (the rate from Oct 2024, applied to the whole period); NSE transaction 0.00173%, SEBI fee and 18% GST on both.
@@ -65,6 +82,7 @@ class BacktestStore:
         # First date index that may be traded. Earlier rows (if any) are indicator warm-up history only.
         self.first_tradable_idx: int = 0
         self.first_finite: Dict[str, int] = {}
+        self.stale_arrays: List[str] = []   # optional arrays skipped because their shape doesn't match
 
     def ensure_loaded(self) -> None:
         if self._loaded:
@@ -74,6 +92,7 @@ class BacktestStore:
             raise FileNotFoundError(
                 f"Backtest bundle not found at {self.bundle_dir}. Run backend/scripts/build_backtest_bundle.py first."
             )
+        self.meta_mtime_ns = os.stat(meta_path).st_mtime_ns
         with open(meta_path, "r") as f:
             self.meta = json.load(f)
 
@@ -100,11 +119,36 @@ class BacktestStore:
         for name in array_names:
             path = os.path.join(self.bundle_dir, f"{name}.npy")
             self.arrays[name] = np.load(path, mmap_mode="r")
-        # Phase 4 arrays (Top-500 universe, scanner-screen indicators, futures lots); absent in older bundles
-        for name in ("in_top500_pit", "rs_rank_63_t500", "lot_size", "rsi_14", "sma_20", "vol_sma_10"):
+        # Phase 4 + Phase 2 indicator arrays; absent in older bundles
+        for name in (
+            "in_top500_pit", "rs_rank_63_t500", "lot_size", "rsi_14", "sma_20", "vol_sma_10",
+            "atr_14", "st_10_3_dir", "st_10_3_val", "vcp_tightness", "bb_upper", "squeeze_on",
+        ):
             path = os.path.join(self.bundle_dir, f"{name}.npy")
             if os.path.exists(path):
-                self.arrays[name] = np.load(path, mmap_mode="r")
+                a = np.load(path, mmap_mode="r")
+                if a.shape == (self.T, self.N):
+                    self.arrays[name] = a
+                else:
+                    # Left over from an older build with different dates or stocks: unusable, treat as absent
+                    self.stale_arrays.append(name)
+
+        # Precompute NIFTY 50 regime MAs once (~15 KB RAM)
+        n50 = self.nifty50_close.astype(np.float64)
+        self.nifty50_sma200 = np.full(self.T, np.nan, dtype=np.float64)
+        self.nifty50_ema50 = np.full(self.T, np.nan, dtype=np.float64)
+        if self.T >= 200:
+            cs = np.cumsum(np.insert(np.nan_to_num(n50, nan=0.0), 0, 0.0))
+            self.nifty50_sma200[199:] = (cs[200:] - cs[:-200]) / 200.0
+        if self.T >= 50:
+            alpha50 = 2.0 / 51.0
+            e_val = float(n50[0]) if np.isfinite(n50[0]) else 0.0
+            for idx_n in range(self.T):
+                v = float(n50[idx_n])
+                if np.isfinite(v) and v > 0:
+                    e_val = v if e_val <= 0 else (alpha50 * v + (1.0 - alpha50) * e_val)
+                    if idx_n >= 49:
+                        self.nifty50_ema50[idx_n] = e_val
 
         for k in (3, 5, 8):
             tl_path = os.path.join(self.bundle_dir, f"tl_events_k{k}_w120.npy")
@@ -175,9 +219,45 @@ def screen_mask(arr: Dict[str, np.ndarray], a: int, b: int, scr: Any) -> np.ndar
 
 
 _STORE = BacktestStore()
+_STORE_LOCK = threading.Lock()
+_RELOAD_CHECK_SECONDS = 30.0
+_last_reload_check = float("-inf")
+
+
+def _maybe_reload() -> None:
+    """
+    Pick up a refreshed bundle. scripts/apply_bundle_update.py replaces every array file before meta.json,
+    so a changed meta.json means the whole new set is in place. Requests already running keep the old
+    store (its memory maps still point at the old files).
+    """
+    global _STORE, _last_reload_check
+    now = time.monotonic()
+    if now - _last_reload_check < _RELOAD_CHECK_SECONDS:
+        return
+    _last_reload_check = now
+    try:
+        mtime = os.stat(os.path.join(_STORE.bundle_dir, "meta.json")).st_mtime_ns
+    except OSError:
+        return
+    if mtime == getattr(_STORE, "meta_mtime_ns", mtime):
+        return
+    with _STORE_LOCK:
+        if mtime == getattr(_STORE, "meta_mtime_ns", mtime):
+            return
+        fresh = BacktestStore(_STORE.bundle_dir)
+        try:
+            fresh.ensure_loaded()
+        except Exception as e:  # keep serving the old bundle
+            logger.error("Backtest bundle reload failed, keeping %s: %s", _STORE.meta.get("end_date"), e)
+            _STORE.meta_mtime_ns = mtime
+            return
+        logger.info("Backtest bundle reloaded: %s -> %s", _STORE.meta.get("end_date"), fresh.meta.get("end_date"))
+        _STORE = fresh
 
 
 def get_store() -> BacktestStore:
+    if _STORE._loaded:
+        _maybe_reload()
     _STORE.ensure_loaded()
     return _STORE
 
@@ -392,6 +472,20 @@ def _required_warmup_idx(store: BacktestStore, req: BacktestRunRequest) -> Tuple
     elif pattern == "hps_alpha":
         # EMA is seeded with the first close; require one full span of bars (+1 for the prior-bar cross)
         need("ema_63", 63 + 1, "63-day EMA (HPS line)")
+    elif pattern == "ema_pullback":
+        ma_key = getattr(req.entry.params, "pullback_ma", "ema_21") or "ema_21"
+        span_map = {"ema_10": 10, "ema_21": 21, "ema_50": 50}
+        need(ma_key, span_map.get(ma_key, 21) + 1, f"{span_map.get(ma_key, 21)}-day EMA")
+    elif pattern == "vcp_breakout":
+        need("prior_high_20", 20, "20-day VCP pivot")
+        if "vcp_tightness" in store.arrays:
+            need("vcp_tightness", 1, "VCP tightness")
+    elif pattern == "supertrend_flip":
+        if "st_10_3_dir" in store.arrays:
+            need("st_10_3_dir", 1, "Supertrend (10,3)")
+    elif pattern == "bb_squeeze":
+        if "bb_upper" in store.arrays:
+            need("bb_upper", 1, "Bollinger Band squeeze")
     elif pattern == "custom_screen":
         scr = req.entry.screen
         # +1 everywhere: a signal is the first day the screen passes, so the day before must be testable too
@@ -408,10 +502,13 @@ def _required_warmup_idx(store: BacktestStore, req: BacktestRunRequest) -> Tuple
 
     # Buy-stop setups are screened on the prior close, so every filter needs one more bar of history.
     lag = 1 if buy_stop else 0
-    if flt.above_sma200 or flt.sma50_above_sma200:
+    if flt.above_sma200 or flt.sma50_above_sma200 or getattr(flt, "stage2_template", False):
         need("sma_200", lag, "200-day SMA")
-    if flt.sma50_above_sma200:
+    if flt.sma50_above_sma200 or getattr(flt, "stage2_template", False):
         need("ema_50", 50 + lag, "50-day EMA")
+    if getattr(flt, "stage2_template", False):
+        need("prior_high_252", lag, "52-week high (Stage-2)")
+        need("sma_200", STAGE2_SLOPE_BARS + lag, "rising 200-day SMA (Stage-2)")
     if max(flt.min_rs_rank, 50.0 if flt.rs_vs_nifty_positive else 0.0) > 0.0:
         need("rs_rank_63_t500" if req.universe == "TOP500_PIT" else "rs_rank_63", lag, "3-month RS rank")
     if flt.min_avg_turnover_cr > 0.0:
@@ -439,13 +536,27 @@ def _is_locked_circuit(o: float, h: float, l: float, c: float, prev_c: float, di
     return ratio <= 0.951
 
 
-def _eligibility(arr: Dict[str, np.ndarray], rows: slice, flt: Any, skip_volume: bool = False) -> np.ndarray:
+def _eligibility(
+    arr: Dict[str, np.ndarray],
+    rows: slice,
+    flt: Any,
+    skip_volume: bool = False,
+    store: Optional[BacktestStore] = None,
+) -> np.ndarray:
     """Vectorized filter mask for the given date rows, using only data known at each row's close."""
     raw_close = arr["raw_close"]
     adj_close = arr["adj_close"]
     sma_200 = arr["sma_200"]
     member = arr["member"] if "member" in arr else arr["in_fo_pit"]
     elig = (member[rows] == 1) & (arr["valid"][rows] == 1)
+
+    # Market Regime Gate (NIFTY 50 > 200 SMA or 50 EMA)
+    regime = getattr(flt, "nifty_regime", "none") or "none"
+    if store is not None and regime != "none":
+        n50 = store.nifty50_close[rows]
+        ref_ma = store.nifty50_sma200[rows] if regime == "above_sma200" else store.nifty50_ema50[rows]
+        reg_ok = np.isfinite(n50) & np.isfinite(ref_ma) & (n50 > ref_ma)
+        elig &= reg_ok[:, None]
 
     # min_price on unadjusted raw_close (no split look-ahead)
     if flt.min_price > 0.0:
@@ -459,6 +570,24 @@ def _eligibility(arr: Dict[str, np.ndarray], rows: slice, flt: Any, skip_volume:
     if flt.sma50_above_sma200:
         e50 = arr["ema_50"][rows]
         elig &= np.isfinite(e50) & np.isfinite(sma_200[rows]) & (e50 > sma_200[rows])
+    # Minervini Stage-2 Trend Template: Close > EMA50 > SMA200, 200-day SMA rising over 20 sessions,
+    # within 25% of the 52-week high, RS rank >= 70
+    if getattr(flt, "stage2_template", False):
+        e50 = arr["ema_50"][rows]
+        h52 = arr["prior_high_252"][rows]
+        rs_m = (arr["rs_rank"] if "rs_rank" in arr else arr["rs_rank_63"])[rows]
+        back0 = rows.start - STAGE2_SLOPE_BARS
+        if back0 >= 0:
+            s200_back = sma_200[back0:rows.stop - STAGE2_SLOPE_BARS]
+            rising = np.isfinite(s200_back) & (sma_200[rows] > s200_back)
+        else:
+            rising = np.zeros_like(elig)
+        elig &= (
+            np.isfinite(e50) & np.isfinite(sma_200[rows]) & (adj_close[rows] > e50) & (e50 > sma_200[rows])
+            & rising
+            & np.isfinite(h52) & (h52 > 0) & (adj_close[rows] >= 0.75 * h52)
+            & np.isfinite(rs_m) & (rs_m >= STAGE2_MIN_RS)
+        )
     min_rs = max(flt.min_rs_rank, 50.0 if flt.rs_vs_nifty_positive else 0.0)
     if min_rs > 0.0:
         rs = (arr["rs_rank"] if "rs_rank" in arr else arr["rs_rank_63"])[rows]
@@ -526,6 +655,13 @@ def run_backtest(
             raise ValueError("This data bundle has no scanner indicators. Rebuild it with build_backtest_bundle.py.")
         if req.entry.screen.active_conditions() == 0:
             raise ValueError("The custom screen has no conditions. Set at least one, such as RSI or a moving average.")
+    for needed, label in (PATTERN_ARRAYS.get(pattern, ((), "")), TRAIL_ARRAYS.get(ex.trailing_ma, ((), ""))):
+        if needed and any(nm not in arr for nm in needed):
+            raise ValueError(
+                f"This data bundle has no {label} data. Run scripts/augment_phase2_indicators.py on the bundle."
+            )
+    if futures and ex.partial_book_at_pct > 0.0:
+        raise ValueError("Partial profit booking works with shares only. Set it to 0 for futures.")
     if buy_stop and pattern not in ("52w_high", "hps_alpha"):
         raise ValueError(
             "Buy-stop entry works with the N-day / all-time high and HPS setups only. "
@@ -583,7 +719,7 @@ def run_backtest(
     level_mat: Optional[np.ndarray] = None
 
     if not buy_stop:
-        elig = _eligibility(arr, sl, flt)
+        elig = _eligibility(arr, sl, flt, store=store)
 
         if pattern == "52w_high":
             L = ep.lookback_days
@@ -670,11 +806,80 @@ def run_backtest(
             scr = req.entry.screen
             # Fresh matches only: the stock passes today and did not pass yesterday
             sig_mask = elig & screen_mask(arr, s_idx, e_idx + 1, scr) & ~screen_mask(arr, s_idx - 1, e_idx, scr)
+
+        elif pattern == "ema_pullback":
+            pb_ma = arr[ep.pullback_ma] if ep.pullback_ma in arr else arr["ema_21"]
+            ma_cur = pb_ma[sl]
+            e50_cur = arr["ema_50"][sl]
+            s200_cur = arr["sma_200"][sl]
+            o_c, l_c, c_c = adj_open[sl], adj_low[sl], adj_close[sl]
+            c_prev = adj_close[s_idx - 1 : e_idx]
+            pat_mask = (
+                np.isfinite(e50_cur) & np.isfinite(s200_cur) & (e50_cur > s200_cur)
+                & np.isfinite(ma_cur) & (ma_cur > 0)
+                & (l_c <= ma_cur * 1.01)
+                & (c_c > ma_cur)
+                & (c_c > o_c)
+                & np.isfinite(c_prev) & (c_c > c_prev)
+            )
+            sig_mask = elig & pat_mask
+
+        elif pattern == "vcp_breakout":
+            vcp_mat = arr.get("vcp_tightness")
+            ph20 = arr["prior_high_20"]
+            vs10 = arr.get("vol_sma_10")
+            vs20 = arr["vol_sma_20"]
+            if vcp_mat is not None:
+                v_cur = vcp_mat[sl]
+                p20_cur = ph20[sl]
+                c_cur = adj_close[sl]
+                c_prev = adj_close[s_idx - 1 : e_idx]
+                p20_prev = ph20[s_idx - 1 : e_idx]
+                vol_dry = (
+                    (np.isfinite(vs10[sl]) & np.isfinite(vs20[sl]) & (vs10[sl] <= vs20[sl] * 1.05))
+                    if vs10 is not None else True
+                )
+                pat_mask = (
+                    np.isfinite(v_cur) & (v_cur <= float(ep.vcp_max_tightness))
+                    & vol_dry
+                    & np.isfinite(p20_cur) & (c_cur > p20_cur)
+                    & np.isfinite(c_prev) & np.isfinite(p20_prev) & (c_prev <= p20_prev)
+                )
+                sig_mask = elig & pat_mask
+            else:
+                sig_mask = np.zeros((win_T, N), dtype=bool)
+
+        elif pattern == "supertrend_flip":
+            st_d = arr.get("st_10_3_dir")
+            if st_d is not None:
+                d_cur = st_d[sl]
+                d_prev = st_d[s_idx - 1 : e_idx]
+                pat_mask = np.isfinite(d_cur) & np.isfinite(d_prev) & (d_prev < 0) & (d_cur > 0)
+                sig_mask = elig & pat_mask
+            else:
+                sig_mask = np.zeros((win_T, N), dtype=bool)
+
+        elif pattern == "bb_squeeze":
+            sq_m = arr.get("squeeze_on")
+            bbu_m = arr.get("bb_upper")
+            if sq_m is not None and bbu_m is not None:
+                c_cur = adj_close[sl]
+                c_prev = adj_close[s_idx - 1 : e_idx]
+                bbu_cur = bbu_m[sl]
+                bbu_prev = bbu_m[s_idx - 1 : e_idx]
+                pat_mask = (
+                    (sq_m[sl] > 0.5)
+                    & np.isfinite(bbu_cur) & (c_cur > bbu_cur)
+                    & np.isfinite(c_prev) & np.isfinite(bbu_prev) & (c_prev <= bbu_prev)
+                )
+                sig_mask = elig & pat_mask
+            else:
+                sig_mask = np.zeros((win_T, N), dtype=bool)
         else:
             sig_mask = np.zeros((win_T, N), dtype=bool)
     else:
         prev = slice(s_idx - 1, e_idx)  # setup day = the bar before each fill day
-        elig_setup = _eligibility(arr, prev, flt, skip_volume=True)
+        elig_setup = _eligibility(arr, prev, flt, skip_volume=True, store=store)
         if flt.min_vol_ratio_20d > 0.0:
             notes.append(
                 "Volume filter not applied: a buy-stop fills during the breakout day, "
@@ -757,6 +962,7 @@ def run_backtest(
     interest_earned = 0.0
     margin_used = 0.0       # futures: margin blocked by open positions (at their entry value)
     n_rolls = 0
+    n_partial_books = 0
     n_margin_calls = 0
     lot_misfits: List[Tuple[float, float]] = []  # (one lot's value, the position cap) when a lot didn't fit
     date_objs = [datetime.date.fromisoformat(d) for d in store.dates[s_idx:e_idx + 2]]
@@ -766,6 +972,11 @@ def run_backtest(
     sl_frac = float(ex.stop_loss_pct) / 100.0
     tgt_frac = float(ex.target_pct) / 100.0
     trail_pct_frac = float(ex.trailing_stop_pct) / 100.0
+    atr_mult = float(getattr(ex, "atr_mult", 3.0) or 3.0)
+    atr_14_mat = arr.get("atr_14")
+    st_dir_mat = arr.get("st_10_3_dir")
+    partial_book_frac = float(getattr(ex, "partial_book_at_pct", 0.0) or 0.0) / 100.0
+    partial_book_qty_frac = float(getattr(ex, "partial_book_qty_pct", 50.0) or 50.0) / 100.0
     be_trigger_frac = float(ex.move_sl_to_be_at_pct) / 100.0
     gap_cap_frac = float(ex.skip_gap_up_pct) / 100.0
 
@@ -796,6 +1007,24 @@ def run_backtest(
             return float(tl_meta_lookup[(sig_t, s_i)]["breakout_level"])
         if pattern == "hps_alpha":
             return float(ema_63[sig_t, s_i])
+        if pattern == "ema_pullback":
+            ma_key = getattr(ep, "pullback_ma", "ema_21") or "ema_21"
+            ma_mat = arr.get(ma_key, arr["ema_21"])
+            val = float(ma_mat[sig_t, s_i])
+            return val if np.isfinite(val) else float(adj_close[sig_t, s_i])
+        if pattern == "vcp_breakout":
+            val = float(arr["prior_high_20"][sig_t, s_i])
+            return val if np.isfinite(val) else float(adj_close[sig_t, s_i])
+        if pattern == "supertrend_flip":
+            st_v = arr.get("st_10_3_val")
+            if st_v is not None and np.isfinite(st_v[sig_t, s_i]):
+                return float(st_v[sig_t, s_i])
+            return float(adj_close[sig_t, s_i])
+        if pattern == "bb_squeeze":
+            bb_u = arr.get("bb_upper")
+            if bb_u is not None and np.isfinite(bb_u[sig_t, s_i]):
+                return float(bb_u[sig_t, s_i])
+            return float(adj_close[sig_t, s_i])
         if pattern == "custom_screen":
             return float(adj_close[sig_t, s_i])
         return float(adj_high[sig_t, s_i])
@@ -907,7 +1136,7 @@ def run_backtest(
             pmeta = {"type": "custom_screen", "screen": req.entry.screen.name or "Custom screen",
                      "breakout_level": round(level, 2)}
         else:
-            pmeta = {"type": "defender_bullish", "breakout_level": round(level, 2)}
+            pmeta = {"type": pattern, "breakout_level": round(level, 2)}
         pmeta["initial_sl"] = round(initial_sl, 2)
         pmeta["entry_fill"] = fill_mode
         pmeta["stop_anchor"] = ex.stop_anchor
@@ -927,17 +1156,22 @@ def run_backtest(
             "pattern_meta": pmeta,
             "fut": futures, "lots": lots, "lot": lot, "margin": pos_margin,
             "carry": 0.0, "roll_cost": 0.0, "rolls": 0,
+            # Partial booking: shares sold early, their fill price, sell charges and day (qty above is what's left)
+            "pb_qty": 0, "pb_px": 0.0, "pb_cost": 0.0, "pb_t": None,
         }
         return None
 
     def _trade_record(s_i: int, pos: Dict[str, Any], exit_t: int, exit_px: float, sell_cost: float,
                       reason: str, is_open: bool) -> Dict[str, Any]:
         nonlocal trade_id
-        qty = pos["qty"]
-        total_trade_cost = pos["buy_cost"] + sell_cost + pos["carry"] + pos["roll_cost"]
-        gross_pnl = (exit_px - pos["entry_px"]) * qty
+        pb_qty = pos.get("pb_qty", 0)
+        qty = pos["qty"] + pb_qty          # the whole position, including shares booked early
+        total_trade_cost = pos["buy_cost"] + sell_cost + pos["carry"] + pos["roll_cost"] + pos.get("pb_cost", 0.0)
+        gross_pnl = (exit_px - pos["entry_px"]) * pos["qty"] + (pos.get("pb_px", 0.0) - pos["entry_px"]) * pb_qty
         net_pnl = gross_pnl - total_trade_cost
         invested = pos["entry_px"] * qty
+        # Average exit across both legs, so exit price x qty matches the P&L
+        avg_exit = (exit_px * pos["qty"] + pos.get("pb_px", 0.0) * pb_qty) / qty if qty > 0 else exit_px
         trade_id += 1
         # The exit bar may not have been folded into hi/lo yet (intraday stops run before EOD updates).
         hi, hi_t = (pos["hi"], pos["hi_t"]) if pos["hi"] >= exit_px else (exit_px, exit_t)
@@ -961,7 +1195,7 @@ def run_backtest(
             "entry_date": store.dates[pos["entry_t"]],
             "exit_date": store.dates[exit_t],
             "entry_price": round(pos["entry_px"], 2),
-            "exit_price": round(exit_px, 2),
+            "exit_price": round(avg_exit, 2),
             "qty": round(qty, 2) if pos["fut"] else qty,
             "gross_pnl": round(gross_pnl, 2),
             "costs": round(total_trade_cost, 2),
@@ -972,6 +1206,9 @@ def run_backtest(
             "is_open": is_open,
             "pattern_meta": pos["pattern_meta"],
             "path": path,
+            **({"partial": {"qty": pb_qty, "price": round(pos["pb_px"], 2), "date": store.dates[pos["pb_t"]],
+                            "rest_qty": pos["qty"], "rest_exit_price": round(exit_px, 2)}}
+               if pb_qty > 0 else {}),
             **({"futures": {"lots": pos["lots"], "lot_size": int(round(pos["lot"])),
                             "margin": round(pos["margin"], 2), "carry_cost": round(pos["carry"], 2),
                             "roll_cost": round(pos["roll_cost"], 2), "rolls": pos["rolls"]}}
@@ -1084,6 +1321,36 @@ def run_backtest(
                     _close_position(s_i, t, tgt_px, "TARGET")
                     continue
 
+            # Partial Profit Booking (Scale-Out): resting limit sell at +X% above entry (after SL check)
+            if (
+                not is_lc
+                and not pos["fut"]
+                and partial_book_frac > 0.0
+                and not pos.get("partial_booked")
+                and pos["qty"] >= 2
+            ):
+                pb_target = pos["entry_px"] * (1.0 + partial_book_frac)
+                pb_fill_raw = 0.0
+                if held_overnight and o_px >= pb_target:
+                    pb_fill_raw = o_px
+                elif h_px >= pb_target:
+                    pb_fill_raw = pb_target
+                if pb_fill_raw > 0.0:
+                    book_qty = max(1, min(pos["qty"] - 1, int(pos["qty"] * partial_book_qty_frac)))
+                    exit_px_pb = pb_fill_raw * (1.0 - slip)
+                    gross_pb = book_qty * exit_px_pb
+                    sell_cost_pb = gross_pb * sell_cost_rate
+                    cash += gross_pb - sell_cost_pb
+                    total_costs_paid += sell_cost_pb
+                    # One trade, two exits: the booked leg is folded into the trade record when the rest closes
+                    pos["qty"] -= book_qty
+                    pos["pb_qty"], pos["pb_px"], pos["pb_cost"], pos["pb_t"] = book_qty, exit_px_pb, sell_cost_pb, t
+                    pos["partial_booked"] = True
+                    n_partial_books += 1
+                    if pos["sl"] < pos["entry_px"]:
+                        pos["sl"] = pos["entry_px"]
+                        pos["be_t"] = t
+
         # --- C. EOD (15:30): delisting, stop updates, exit rules, mark to market ---
         mtm_val = 0.0
         exposure = 0.0
@@ -1117,6 +1384,12 @@ def run_backtest(
                 cand_sl = pos["peak_high"] * (1.0 - trail_pct_frac)
                 if cand_sl > pos["sl"]:
                     pos["sl"] = cand_sl
+            elif trail_ma_name == "atr_chandelier" and atr_14_mat is not None and valid[t, s_i] == 1:
+                atr_v = float(atr_14_mat[t, s_i])
+                if np.isfinite(atr_v) and atr_v > 0.0:
+                    cand_sl = pos["peak_high"] - atr_mult * atr_v
+                    if cand_sl > pos["sl"]:
+                        pos["sl"] = cand_sl
 
             # Each rule is checked independently (first match wins), so a trailing MA that does NOT
             # trigger never masks MAX_HOLD / UNIVERSE_DROP.
@@ -1126,6 +1399,10 @@ def run_backtest(
                     exit_reason = "STOP_LOSS_CLOSE"
                 elif ex.stop_loss_mode == "close" and pos["target"] > 0.0 and c_px >= pos["target"]:
                     exit_reason = "TARGET_CLOSE"
+                if exit_reason is None and trail_ma_name == "supertrend_10_3" and st_dir_mat is not None and valid[t, s_i] == 1:
+                    st_v = float(st_dir_mat[t, s_i])
+                    if np.isfinite(st_v) and st_v < 0.0:
+                        exit_reason = "TRAIL_SUPERTREND_10_3"
                 if exit_reason is None and trail_ma_mat is not None and valid[t, s_i] == 1:
                     ma_v = float(trail_ma_mat[t, s_i])
                     if np.isfinite(ma_v) and c_px < ma_v:
@@ -1341,6 +1618,7 @@ def run_backtest(
         "avg_invested_pct": round(float(np.mean(invested_frac)) * 100.0, 1),
         "rolls": int(n_rolls),
         "margin_calls": int(n_margin_calls),
+        "partial_books": int(n_partial_books),
         "days_invested_pct": round(float(np.mean(open_pos_counts > 0)) * 100.0, 1),
     }
 

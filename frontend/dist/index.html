@@ -3445,7 +3445,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           <iframe
             ref={iframeRef}
             onLoad={() => syncIframeTheme(getCurLight())}
-            src={`/backtest_lab.html?embedded=1&v=signals1${btShareId ? '&share=' + encodeURIComponent(btShareId) : ''}`}
+            src={`/backtest_lab.html?embedded=1&v=phase2${btShareId ? '&share=' + encodeURIComponent(btShareId) : ''}`}
             title="AlphaQuant Strategy Backtesting Lab"
             scrolling="no"
             className="w-full h-full border-0 block transition-opacity duration-150"
@@ -7876,6 +7876,10 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       const trailPct = Number(strategy?.config?.exit?.trailing_stop_pct || 20);
       const trailLabel = trailMa === 'trailing_pct'
         ? `${trailPct}% Trail`
+        : trailMa === 'atr_chandelier'
+        ? `${Number(strategy?.config?.exit?.atr_mult || 3)}x ATR Trail`
+        : trailMa === 'supertrend_10_3'
+        ? 'Supertrend (10,3)'
         : trailMa === 'none'
         ? 'SL Only'
         : trailMa.replace('_', ' ').toUpperCase();
@@ -7890,6 +7894,14 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         ? 'HPS Alpha'
         : entryPattern === 'trendline_breakout'
         ? `Trendline (k=${pivotK})`
+        : entryPattern === 'ema_pullback'
+        ? 'EMA Pullback'
+        : entryPattern === 'vcp_breakout'
+        ? 'VCP Breakout'
+        : entryPattern === 'supertrend_flip'
+        ? 'Supertrend (10,3)'
+        : entryPattern === 'bb_squeeze'
+        ? 'BB Squeeze'
         : 'Custom Screen';
 
       const buildSvg = () => {
@@ -8481,6 +8493,10 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         const lbl = ep === '52w_high' ? (lb === 0 ? 'ATH Breakout' : lb === 252 ? '52W High' : `${lb}D High`)
           : ep === 'hps_alpha' ? 'HPS Alpha'
           : ep === 'trendline_breakout' ? `Trendline (k=${pk})`
+          : ep === 'ema_pullback' ? 'EMA Pullback'
+          : ep === 'vcp_breakout' ? 'VCP Breakout'
+          : ep === 'supertrend_flip' ? 'Supertrend (10,3)'
+          : ep === 'bb_squeeze' ? 'BB Squeeze'
           : 'Custom Screen';
         return `${lbl} · ${fill}`;
       })();

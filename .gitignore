@@ -56,3 +56,7 @@ Thumbs.db
 backend/data/backtest_bundle/
 backtest_data/
 *.db
+backend/data/backtest_bundle.*/
+backend/data/refresh_logs/
+backend/data/.bundle_refresh.lock
+deploy/refresh.env
