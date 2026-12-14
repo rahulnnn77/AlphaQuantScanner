@@ -90,6 +90,10 @@
       animation: marqueeScroll 85s linear infinite;
       -webkit-animation: marqueeScroll 85s linear infinite;
     }
+    .ticker-track:hover {
+      animation-play-state: paused !important;
+      -webkit-animation-play-state: paused !important;
+    }
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
@@ -3879,7 +3883,20 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                 {[...indices, ...indices].map((item, idx) => {
                   const isBull = item.change >= 0;
                   return (
-                    <div key={idx} className="flex items-center space-x-1.5 shrink-0 px-1 font-medium">
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setSelectedStock({
+                        symbol: item.symbol,
+                        name: item.name || item.symbol,
+                        ltp: item.ltp,
+                        change: item.change,
+                        change_pct: item.change_pct,
+                        sector: item.sector || 'NIFTY 50',
+                      })}
+                      title={`Open ${item.symbol} chart`}
+                      className="flex items-center space-x-1.5 shrink-0 px-1.5 py-0.5 rounded font-medium cursor-pointer hover:bg-white/[0.07] transition-colors"
+                    >
                       <span className="text-slate-300 font-semibold">{item.symbol}</span>
                       <span className="text-white font-mono">{Number(item.ltp || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                       <span className={`inline-flex items-center font-mono font-semibold ${isBull ? 'text-emerald-400' : 'text-rose-400'}`}>
@@ -3887,7 +3904,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                         <span className="ml-1">({isBull ? `+${Number(item.change_pct || 0).toFixed(2)}%` : `${Number(item.change_pct || 0).toFixed(2)}%`})</span>
                         <span className="ml-1 text-[9px]">{isBull ? '▲' : '▼'}</span>
                       </span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
