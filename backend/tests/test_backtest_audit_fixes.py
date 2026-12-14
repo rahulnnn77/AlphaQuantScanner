@@ -243,6 +243,10 @@ def _backtest_signal_set(store, pattern, t, cols):
     def g(n, tt):
         return np.asarray(A[n][tt, cols], dtype=np.float64)
 
+    if pattern in eng.QUICK_LEVELS:
+        req = BacktestRunRequest.model_validate({"entry": {"pattern": pattern}})
+        m = eng.quick_setup_mask(A, pattern, req.entry.params, t, t + 1)[0, cols]
+        return {store.symbols[cols[i]].upper() for i in np.flatnonzero(m & (A["valid"][t, cols] == 1))}
     c, cp = g("adj_close", t), g("adj_close", t - 1)
     with np.errstate(invalid="ignore"):
         if pattern == "supertrend_flip":
@@ -267,7 +271,7 @@ def test_live_triggers_match_backtest_signals(store, monkeypatch, t_back):
     cols = np.array([store.symbols.index(r["symbol"]) for r in snap["rows"]])
     loose = {"min_price": 0, "min_avg_turnover_cr": 0, "above_sma200": False, "min_vol_ratio_20d": 0,
              "min_adx_14": 0, "min_rs_rank": 0, "rs_vs_nifty_positive": False}
-    for pat in ("supertrend_flip", "bb_squeeze", "vcp_breakout", "ema_pullback"):
+    for pat in ("supertrend_flip", "bb_squeeze", "vcp_breakout", "ema_pullback", *eng.QUICK_LEVELS):
         cfg = BacktestRunRequest.model_validate({"entry": {"pattern": pat}, "filters": loose})
         live = {c["symbol"] for c in sig.scan_signals_for_config(cfg, snapshot=snap)["triggered"]}
         want = _backtest_signal_set(store, pat, t, cols)

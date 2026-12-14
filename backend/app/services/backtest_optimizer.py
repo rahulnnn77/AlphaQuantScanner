@@ -31,6 +31,11 @@ PATTERN_SHORT = {
     "vcp_breakout": "VCP",
     "supertrend_flip": "Supertrend",
     "bb_squeeze": "BB Squeeze",
+    "ma_crossover": "MA Cross",
+    "rsi_reversal": "RSI Bounce",
+    "macd_cross": "MACD",
+    "inside_bar_breakout": "Inside Bar",
+    "volume_breakout": "Vol Breakout",
     "defender_bullish": "Defender",
     "custom_screen": "Custom",
 }

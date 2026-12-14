@@ -31,6 +31,7 @@ FILES=(
   backend/app/services/backtest_engine.py
   backend/app/services/backtest_indicators.py
   backend/app/services/backtest_optimizer.py
+  backend/app/services/backtest_rotation.py
   backend/app/services/backtest_rules.py
   backend/app/services/backtest_signals.py
   backend/app/services/nse_calendar.py

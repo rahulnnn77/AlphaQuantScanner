@@ -4,6 +4,7 @@ FastAPI Router for AlphaQuant Survivorship-Bias-Free Pattern Backtester.
 Endpoints:
   - GET  /api/v1/backtest/presets
   - POST /api/v1/backtest/run
+  - POST /api/v1/backtest/rotation/run         Momentum Rotation (monthly top-N by weighted momentum)
   - GET  /api/v1/backtest/trade-chart
   - POST /api/v1/backtest/robustness           queue an "Is it luck?" check
   - GET  /api/v1/backtest/jobs/{job_id}        poll it (state lives in SQLite: either worker can answer)
@@ -41,6 +42,7 @@ from app.schemas.backtest import (
     BacktestPresetsResponse,
     BacktestRunRequest,
     JobStatusResponse,
+    RotationRunRequest,
     ShareOut,
     ShareRequest,
     SharedResultResponse,
@@ -49,6 +51,7 @@ from app.schemas.backtest import (
     StrategyUpdateRequest,
 )
 from app.services import backtest_jobs, backtest_signals
+from app.services.backtest_rotation import rotation_config_hash, run_rotation
 from app.services.backtest_engine import (
     ENGINE_VERSION,
     compute_config_hash,
@@ -149,14 +152,14 @@ def list_backtest_presets(current_user: User = Depends(require_backtest_access))
     return {**payload, "is_admin": current_user.role == "admin"}
 
 
-async def _result_gz(payload: BacktestRunRequest) -> bytes:
+async def _result_gz(payload, runner=run_backtest, hasher=compute_config_hash) -> bytes:
     """Gzipped result JSON for a config: from the LRU cache, else one run behind the single slot."""
     try:
         store = get_store()
     except FileNotFoundError as e:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
 
-    cfg_hash = compute_config_hash(payload, store.meta.get("dataset_version", "v1"))
+    cfg_hash = hasher(payload, store.meta.get("dataset_version", "v1"))
     cached_gz = _cache_get(cfg_hash)
     if cached_gz is not None:
         return cached_gz
@@ -175,7 +178,7 @@ async def _result_gz(payload: BacktestRunRequest) -> bytes:
         if cached_gz is not None:
             return cached_gz
         loop = asyncio.get_running_loop()
-        result = await loop.run_in_executor(_RUN_EXECUTOR, run_backtest, payload)
+        result = await loop.run_in_executor(_RUN_EXECUTOR, runner, payload)
         raw_json = json.dumps(result, separators=(",", ":")).encode("utf-8")
         gz_bytes = gzip.compress(raw_json, compresslevel=5)
         _cache_set(cfg_hash, gz_bytes)
@@ -201,6 +204,16 @@ async def execute_backtest(
     Returns gzipped JSON directly from cache or executes in a bounded single-thread executor.
     """
     gz_bytes = await _result_gz(payload)
+    return Response(content=gz_bytes, media_type="application/json", headers={"Content-Encoding": "gzip"})
+
+
+@router.post("/rotation/run")
+async def execute_rotation(
+    payload: RotationRunRequest,
+    current_user: User = Depends(require_backtest_access),
+):
+    """Momentum Rotation backtest (monthly top-N by weighted momentum), point in time, same queue and cache."""
+    gz_bytes = await _result_gz(payload, runner=run_rotation, hasher=lambda p, ds: "rot:" + rotation_config_hash(p, ds))
     return Response(content=gz_bytes, media_type="application/json", headers={"Content-Encoding": "gzip"})
 
 

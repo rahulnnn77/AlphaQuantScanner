@@ -10,7 +10,7 @@ change this text, so a new setting can't ship without being described here.
 """
 from typing import Any, Dict, List
 
-from app.schemas.backtest import BacktestRunRequest
+from app.schemas.backtest import MA_LABELS, BacktestRunRequest
 
 BUY_COST_PCT = 0.1188   # keep in step with NSE_BUY_COST_RATE in backtest_engine.py
 SELL_COST_PCT = 0.1038  # keep in step with NSE_SELL_COST_RATE
@@ -152,6 +152,33 @@ def describe_rules(req: BacktestRunRequest) -> List[Dict[str, Any]]:
         buy.append(_rule("Bollinger-Keltner squeeze breakout",
                          "Bollinger Bands (20, 2.0) were compressed inside Keltner Channels (20, 1.5) in at least one of the prior 3 sessions, "
                          "and the stock breaks out with a fresh close above the upper Bollinger Band."))
+    elif en.pattern == "ma_crossover":
+        fast, slow = MA_LABELS[ep.fast_ma], MA_LABELS[ep.slow_ma]
+        title = "Golden cross" if (ep.fast_ma, ep.slow_ma) == ("sma_50", "sma_200") else "Moving-average crossover"
+        buy.append(_rule(f"{title}: {fast} crosses above {slow}",
+                         f"On the close, the {fast} is above the {slow} after being at or below it the day before."))
+    elif en.pattern == "rsi_reversal":
+        buy.append(_rule(f"RSI(14) climbs back above {_num(ep.rsi_level)}",
+                         f"Wilder's 14-day RSI closes at or above {_num(ep.rsi_level)} after closing below it the day before "
+                         "(a bounce out of oversold)."))
+    elif en.pattern == "macd_cross":
+        zone = {"any": "", "below_zero": " while the MACD line is still below zero (early turn)",
+                "above_zero": " while the MACD line is above zero (trend continuation)"}[ep.macd_zone]
+        buy.append(_rule("MACD (12, 26, 9) bullish crossover",
+                         f"On the close, the MACD line crosses above its 9-day signal line{zone}."))
+    elif en.pattern == "inside_bar_breakout":
+        if ep.range_setup == "inside_bar":
+            buy.append(_rule("Inside-bar breakout",
+                             "Yesterday's high and low stayed inside the day before's range, and today the stock "
+                             "closes above yesterday's high."))
+        else:
+            buy.append(_rule("NR7 breakout",
+                             "Yesterday's high-low range was the narrowest of the last 7 sessions, and today the stock "
+                             "closes above yesterday's high."))
+    elif en.pattern == "volume_breakout":
+        buy.append(_rule(f"{ep.vol_breakout_days}-day high on {_num(ep.vol_mult)}× volume",
+                         f"Closes above its prior {ep.vol_breakout_days}-day high (after closing at or below it the day "
+                         f"before) on volume at least {_num(ep.vol_mult)}× its 20-day average."))
     elif en.pattern == "custom_screen":
         conds = screen_conditions(en.screen)
         name = en.screen.name.strip()
@@ -329,6 +356,104 @@ def describe_rules(req: BacktestRunRequest) -> List[Dict[str, Any]]:
         acct.append(_rule("No taxes or charges",
                           f"Statutory charges are left out; {slip}% slippage each side is still applied."))
 
+    return [
+        {"section": "When to buy", "rules": buy},
+        {"section": "Only if", "rules": only},
+        {"section": "When to sell", "rules": sell},
+        {"section": "Your account", "rules": acct},
+    ]
+
+
+_REGIME_TEXT = {
+    "nifty_above_sma200": "the Nifty 50 closes above its 200-day average",
+    "nifty_above_ema50": "the Nifty 50 closes above its 50-day EMA",
+}
+
+
+def describe_rotation_rules(req: Any) -> List[Dict[str, Any]]:
+    """Rules text for a Momentum Rotation config (RotationRunRequest), in the same sections as describe_rules."""
+    sc, f, sch, rg, pf = req.score, req.filters, req.schedule, req.regime, req.portfolio
+    uni = "Top 500 stocks by trading value" if req.universe == "TOP500_PIT" else "Nifty F&O stocks"
+    tot = sc.w10 + sc.w20 + sc.w60 + sc.w125
+    parts = [f"{_num(round(w / tot * 100, 1))}% × {k}-day return"
+             for k, w in ((10, sc.w10), (20, sc.w20), (60, sc.w60), (125, sc.w125)) if w > 0]
+    every = "every month" if sch.rebalance_months == 1 else f"every {sch.rebalance_months} months"
+
+    buy = [
+        _rule(f"Hold the {sch.top_n} strongest {uni}",
+              f"On the last trading day of the month ({every}), every stock gets a momentum score: "
+              + " + ".join(parts) + ". The highest scores are bought at the next morning's open."),
+    ]
+    if sch.rebalance_months > 1 and sch.offset_months:
+        buy.append(_rule(f"Rebalance months shifted by {sch.offset_months}",
+                         "Moves which months the rebalance falls in. The first rebalance is always at the start."))
+
+    only: List[Dict[str, str]] = [
+        _rule(f"Member of the {uni} on the rebalance day",
+              "Membership as it stood on that day, including stocks later delisted or merged."),
+    ]
+    if f.min_price > 0 or f.min_avg_turnover_cr > 0:
+        bits = []
+        if f.min_price > 0:
+            bits.append(f"price at least ₹{_num(f.min_price)}")
+        if f.min_avg_turnover_cr > 0:
+            bits.append(f"median daily trading value at least ₹{_num(f.min_avg_turnover_cr)} crore over 20 sessions")
+        only.append(_rule("Liquid enough to trade", "; ".join(bits).capitalize() + "."))
+    if f.rsi_buy > 0:
+        only.append(_rule(f"RSI({f.rsi_period}) at least {_num(f.rsi_buy)} for new buys",
+                          "Measured on the rebalance day's close."))
+    if f.max_below_high_pct > 0:
+        only.append(_rule(f"Within {_num(f.max_below_high_pct)}% of its 52-week high",
+                          "The close is no more than this far below the highest high of the last 252 sessions."))
+    if f.max_days_since_high > 0 or f.min_days_since_high > 0:
+        rng = (f"between {f.min_days_since_high} and {f.max_days_since_high}" if f.max_days_since_high
+               else f"at least {f.min_days_since_high}")
+        only.append(_rule(f"{rng.capitalize()} sessions since its last 52-week high",
+                          "Counts trading sessions since the stock last made a new 52-week high."))
+    if f.above_sma200:
+        only.append(_rule("Above its 200-day average", "The close is above the 200-day simple moving average."))
+    if rg.mode != "none":
+        if rg.mode == "nifty_rsi":
+            cond = f"the Nifty 50's RSI({rg.rsi_period}) is at least {_num(rg.rsi_level)}"
+        elif rg.mode == "nifty_near_high":
+            cond = f"the Nifty 50 is within {_num(rg.max_below_high_pct)}% of its 52-week closing high"
+        else:
+            cond = _REGIME_TEXT[rg.mode]
+        only.append(_rule("Market filter on", f"Stocks are held only while {cond}, checked on each rebalance day. "
+                          "When it is off, everything is sold and the money waits in cash."))
+
+    keep = sch.exit_rank or sch.top_n
+    sell = [
+        _rule(f"Sold when it falls below rank {keep}" if keep > sch.top_n else "Sold when it drops out of the top ranks",
+              f"On each rebalance day a holding is kept while it still ranks in the top {keep}; "
+              "otherwise it is sold at the next open and replaced by the best-ranked stock not held. "
+              "A holding doesn't have to pass the new-buy filters again: only its rank, the RSI sell level and "
+              "universe membership decide."),
+    ]
+    if f.rsi_sell > 0:
+        sell.append(_rule(f"Sold if RSI({f.rsi_period}) is below {_num(f.rsi_sell)}", "Checked on each rebalance day."))
+    if sch.stop_loss_pct > 0:
+        sell.append(_rule(f"Stop loss {_num(sch.stop_loss_pct)}% below the buy price",
+                          "Checked on every close; sold at the next open. The slot stays in cash until the next rebalance."))
+    sell.append(_rule("Sold if it leaves the universe, or is delisted or merged",
+                      "Delisted stocks settle at their last close. Sells wait while a stock is locked at lower circuit. "
+                      "Holdings still open at the end are valued at the last close, with no exit charges."))
+
+    slot = _num(round(100.0 / sch.top_n, 2))
+    acct = [
+        _rule(f"{_rupees_short(pf.initial_capital)} · {sch.top_n} stocks",
+              f"Each new buy gets {slot}% of the account's value (1/{sch.top_n}), at most {_num(pf.max_alloc_pct)}% "
+              "and never more than the cash available. Holdings are not resized when kept."),
+    ]
+    if pf.cash_interest_pct > 0:
+        acct.append(_rule(f"Idle cash earns {_num(pf.cash_interest_pct)}% a year", "Credited daily on uninvested cash."))
+    slip = _num(pf.slippage_pct)
+    if pf.include_statutory_costs:
+        acct.append(_rule("STT, stamp duty, exchange fees, GST",
+                          f"Delivery charges of {_num(BUY_COST_PCT)}% on buys and {_num(SELL_COST_PCT)}% on sells, "
+                          f"plus {slip}% slippage each side."))
+    else:
+        acct.append(_rule("No taxes or charges", f"Statutory charges are left out; {slip}% slippage each side is still applied."))
     return [
         {"section": "When to buy", "rules": buy},
         {"section": "Only if", "rules": only},

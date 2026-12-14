@@ -3445,7 +3445,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           <iframe
             ref={iframeRef}
             onLoad={() => syncIframeTheme(getCurLight())}
-            src={`/backtest_lab.html?embedded=1&v=phase2${btShareId ? '&share=' + encodeURIComponent(btShareId) : ''}`}
+            src={`/backtest_lab.html?embedded=1&v=rot1${btShareId ? '&share=' + encodeURIComponent(btShareId) : ''}`}
             title="AlphaQuant Strategy Backtesting Lab"
             scrolling="no"
             className="w-full h-full border-0 block transition-opacity duration-150"
@@ -7902,6 +7902,16 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         ? 'Supertrend (10,3)'
         : entryPattern === 'bb_squeeze'
         ? 'BB Squeeze'
+        : entryPattern === 'ma_crossover'
+        ? 'MA Crossover'
+        : entryPattern === 'rsi_reversal'
+        ? 'RSI Bounce'
+        : entryPattern === 'macd_cross'
+        ? 'MACD Cross'
+        : entryPattern === 'inside_bar_breakout'
+        ? 'Inside Bar / NR7'
+        : entryPattern === 'volume_breakout'
+        ? 'Volume Breakout'
         : 'Custom Screen';
 
       const buildSvg = () => {
@@ -8497,6 +8507,11 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           : ep === 'vcp_breakout' ? 'VCP Breakout'
           : ep === 'supertrend_flip' ? 'Supertrend (10,3)'
           : ep === 'bb_squeeze' ? 'BB Squeeze'
+          : ep === 'ma_crossover' ? 'MA Crossover'
+          : ep === 'rsi_reversal' ? 'RSI Bounce'
+          : ep === 'macd_cross' ? 'MACD Cross'
+          : ep === 'inside_bar_breakout' ? 'Inside Bar / NR7'
+          : ep === 'volume_breakout' ? 'Volume Breakout'
           : 'Custom Screen';
         return `${lbl} · ${fill}`;
       })();

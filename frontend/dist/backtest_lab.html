@@ -304,6 +304,32 @@
       display: block;
     }
 
+    [data-only][hidden] { display: none !important; }
+    .bt-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 2px 0 10px; }
+    .bt-mode-btn {
+      text-align: left; background: var(--bg-card); color: var(--muted); border: 1px solid var(--line);
+      border-radius: 9px; padding: 7px 9px; cursor: pointer; transition: all 0.15s ease;
+    }
+    .bt-mode-btn b { display: block; font-size: 12px; color: var(--ink-secondary); }
+    .bt-mode-btn span { display: block; font-size: 10.5px; margin-top: 2px; line-height: 1.3; }
+    .bt-mode-btn:hover { border-color: var(--accent-border); }
+    .bt-mode-btn.on { border-color: var(--accent); background: var(--accent-soft); }
+    .bt-mode-btn.on b { color: var(--accent); }
+    .rot-weights { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 2px 0 8px; }
+    .rot-weights label { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--muted); }
+    .rot-weights .aq-input-num { width: 100%; }
+    .rot-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin: 2px 0 10px; font-size: 12px; color: var(--muted); }
+    .rot-head b { color: var(--ink); }
+    .rot-pill { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); }
+    .rot-pill.on { color: var(--green); border-color: var(--green); }
+    .rot-pill.off { color: var(--red); border-color: var(--red); }
+    .rot-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+    .rot-col h5 { margin: 0 0 6px; font-size: 10.5px; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .rot-chip { display: inline-block; margin: 0 4px 4px 0; padding: 2px 7px; border-radius: 6px; font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--line); color: var(--ink-secondary); }
+    .rot-chip small { color: var(--muted); margin-left: 4px; }
+    .rot-empty { font-size: 11px; color: var(--muted-light); }
+    @media (max-width: 760px) { .rot-cols { grid-template-columns: 1fr; } }
+
     .sbtcard {
       background: var(--bg-inner);
       border: 1px solid var(--line-soft);
@@ -1524,10 +1550,10 @@
     </div>
 
     <!-- TOP 4 "WHAT IF" PRESET CARDS -->
-    <section class="preset-strip" id="presetStrip" aria-label="Strategy Presets"></section>
+    <section class="preset-strip" data-only="setups" id="presetStrip" aria-label="Strategy Presets"></section>
 
     <!-- ADMIN-ONLY STRATEGY OPTIMIZER PANEL -->
-    <section class="opt-panel" id="adminOptPanel" aria-label="Admin Strategy Optimizer">
+    <section class="opt-panel" data-only="setups" id="adminOptPanel" aria-label="Admin Strategy Optimizer">
       <div class="opt-head">
         <div>
           <div class="opt-title">Strategy Optimizer <span class="opt-badge">Admin Only</span></div>
@@ -1555,6 +1581,11 @@
               <button type="button" class="opt-chip" data-val="vcp_breakout">VCP</button>
               <button type="button" class="opt-chip" data-val="supertrend_flip">Supertrend</button>
               <button type="button" class="opt-chip" data-val="bb_squeeze">BB Squeeze</button>
+              <button type="button" class="opt-chip" data-val="ma_crossover">MA Cross</button>
+              <button type="button" class="opt-chip" data-val="rsi_reversal">RSI Bounce</button>
+              <button type="button" class="opt-chip" data-val="macd_cross">MACD</button>
+              <button type="button" class="opt-chip" data-val="inside_bar_breakout">Inside Bar</button>
+              <button type="button" class="opt-chip" data-val="volume_breakout">Volume Breakout</button>
             </div>
           </div>
           <div>
@@ -1721,23 +1752,32 @@
           <span class="sbtcard-badge" id="activePatternBadge">52-Week High</span>
         </div>
 
+        <div class="bt-mode" id="modeSegs" role="tablist" aria-label="Backtest type">
+          <button type="button" class="bt-mode-btn on" data-mode="setups" role="tab" aria-selected="true">
+            <b>Entry setups</b><span>Buy on a signal, sell on a stop or trail</span>
+          </button>
+          <button type="button" class="bt-mode-btn" data-mode="rotation" role="tab" aria-selected="false">
+            <b>Momentum rotation</b><span>Hold the strongest stocks, rotate monthly</span>
+          </button>
+        </div>
+
         <div class="nl-summary" id="nlSummary">
           Buy <strong>Nifty F&amp;O stocks</strong> when they break a <strong>52-Week High</strong> with strong volume. Invest <strong>₹10 Lakh</strong> across up to <strong>10 stocks</strong>. Sell if a stock drops <strong>8%</strong> or closes below its <strong>21-day line</strong>.
         </div>
 
-        <div class="bt-mystrats">
+        <div class="bt-mystrats" data-only="setups">
           <select id="myStratSel" aria-label="Your saved strategies" onchange="loadSavedStrategy()">
             <option value="">Your saved strategies</option>
           </select>
           <button type="button" class="btn-outline" id="myStratDel" onclick="deleteSavedStrategy()" disabled>Delete</button>
         </div>
-        <div class="bt-sig-actions">
+        <div class="bt-sig-actions" data-only="setups">
           <button type="button" class="sig-alert-btn" id="myStratAlertBtn" onclick="toggleStrategyAlert()" disabled title="Send daily 4:15 PM IST Telegram + Email signals for this saved strategy">Alerts: OFF</button>
           <button type="button" class="sig-scan-btn" id="btnScanSignals" onclick="scanLiveSignals()">Today's Signals (F&amp;O)</button>
         </div>
 
         <!-- BOX 1: WHEN TO BUY -->
-        <div class="sbtcard">
+        <div class="sbtcard" data-only="setups">
           <div class="sbtcard-h">
             <span>1. When to Buy</span>
           </div>
@@ -1749,6 +1789,11 @@
             <button type="button" class="seg-btn" data-pattern="vcp_breakout">VCP Breakout</button>
             <button type="button" class="seg-btn" data-pattern="supertrend_flip">Supertrend</button>
             <button type="button" class="seg-btn" data-pattern="bb_squeeze">BB Squeeze</button>
+            <button type="button" class="seg-btn" data-pattern="ma_crossover">MA Crossover</button>
+            <button type="button" class="seg-btn" data-pattern="rsi_reversal">RSI Bounce</button>
+            <button type="button" class="seg-btn" data-pattern="macd_cross">MACD Cross</button>
+            <button type="button" class="seg-btn" data-pattern="inside_bar_breakout">Inside Bar / NR7</button>
+            <button type="button" class="seg-btn" data-pattern="volume_breakout">Volume Breakout</button>
             <button type="button" class="seg-btn" data-pattern="custom_screen">Custom Screen</button>
           </div>
           <div id="setupPlainDesc" style="font-size:11.5px;color:var(--muted);margin-bottom:8px;line-height:1.45">
@@ -1836,6 +1881,66 @@
             </div>
           </div>
 
+          <!-- Quick setups -->
+          <div id="simple_ma_crossover" class="f-row" style="display:none">
+            <span class="f-lbl">Fast average crosses above slow</span>
+            <div class="f-ctrl">
+              <select id="cfgFastMa" class="aq-select">
+                <option value="ema_10">10-Day EMA</option>
+                <option value="sma_20">20-Day SMA</option>
+                <option value="ema_21">21-Day EMA</option>
+                <option value="ema_50">50-Day EMA</option>
+                <option value="sma_50" selected>50-Day SMA</option>
+              </select>
+              <span class="f-sub">over</span>
+              <select id="cfgSlowMa" class="aq-select">
+                <option value="ema_21">21-Day EMA</option>
+                <option value="ema_50">50-Day EMA</option>
+                <option value="sma_50">50-Day SMA</option>
+                <option value="ema_63">63-Day EMA</option>
+                <option value="sma_200" selected>200-Day SMA</option>
+              </select>
+            </div>
+          </div>
+          <div id="simple_rsi_reversal" class="f-row" style="display:none">
+            <div>
+              <span class="f-lbl">RSI(14) climbs back above</span>
+              <span class="f-sub">30 = oversold bounce; 40–50 = dip in an uptrend</span>
+            </div>
+            <div class="f-ctrl">
+              <input type="number" id="cfgRsiLevel" class="aq-input aq-input-num" value="30" min="10" max="50" step="5" />
+            </div>
+          </div>
+          <div id="simple_macd_cross" class="f-row" style="display:none">
+            <span class="f-lbl">MACD (12, 26, 9) crossover</span>
+            <select id="cfgMacdZone" class="aq-select">
+              <option value="any" selected>Any crossover</option>
+              <option value="below_zero">Below zero (early turn)</option>
+              <option value="above_zero">Above zero (trend continuation)</option>
+            </select>
+          </div>
+          <div id="simple_inside_bar_breakout" class="f-row" style="display:none">
+            <span class="f-lbl">Setup bar (yesterday)</span>
+            <div class="seg-row" id="rangeSetupSegs">
+              <button type="button" class="seg-btn on" data-rangesetup="inside_bar">Inside Bar</button>
+              <button type="button" class="seg-btn" data-rangesetup="nr7">NR7</button>
+            </div>
+          </div>
+          <div id="simple_volume_breakout" class="f-row" style="display:none">
+            <div>
+              <span class="f-lbl">Breakout on heavy volume</span>
+              <span class="f-sub">Close above the prior N-day high on at least this multiple of 20-day volume</span>
+            </div>
+            <div class="f-ctrl">
+              <select id="cfgVolBoDays" class="aq-select">
+                <option value="20" selected>20-day high</option>
+                <option value="50">50-day high</option>
+              </select>
+              <input type="number" id="cfgVolMult" class="aq-input aq-input-num" value="2" min="1.2" max="5" step="0.1" />
+              <span class="f-sub">× vol</span>
+            </div>
+          </div>
+
           <div class="f-row">
             <label class="f-lbl" for="cfgAboveSma200">Uptrend only (above 200-day average)</label>
             <input type="checkbox" id="cfgAboveSma200" class="aq-check" checked />
@@ -1859,7 +1964,7 @@
         </div>
 
         <!-- BOX 2: WHEN TO SELL -->
-        <div class="sbtcard">
+        <div class="sbtcard" data-only="setups">
           <div class="sbtcard-h">
             <span>2. When to Sell</span>
           </div>
@@ -1929,6 +2034,132 @@
         </div>
 
         <!-- BOX 3: MONEY & TIME PERIOD -->
+        <!-- MOMENTUM ROTATION: replaces boxes 1 and 2 in rotation mode -->
+        <div class="sbtcard" data-only="rotation" hidden>
+          <div class="sbtcard-h"><span>1. Rank &amp; Rotate</span></div>
+          <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;line-height:1.45">
+            On the last trading day of each rebalance month, every stock gets a momentum score from its recent returns.
+            The top scorers are bought at the next open; holdings that slip down the ranks are sold.
+          </div>
+          <div class="f-row">
+            <div>
+              <span class="f-lbl">Momentum score</span>
+              <span class="f-sub">Weight on each return period</span>
+            </div>
+            <div class="seg-row" id="rotScoreSegs">
+              <button type="button" class="seg-btn on" data-w="10,40,40,10">Balanced</button>
+              <button type="button" class="seg-btn" data-w="30,40,30,0">Short</button>
+              <button type="button" class="seg-btn" data-w="0,20,40,40">Long</button>
+            </div>
+          </div>
+          <div class="rot-weights">
+            <label>10-day<input type="number" id="rotW10" class="aq-input aq-input-num" value="10" min="0" max="100" step="5" /></label>
+            <label>20-day<input type="number" id="rotW20" class="aq-input aq-input-num" value="40" min="0" max="100" step="5" /></label>
+            <label>60-day<input type="number" id="rotW60" class="aq-input aq-input-num" value="40" min="0" max="100" step="5" /></label>
+            <label>125-day<input type="number" id="rotW125" class="aq-input aq-input-num" value="10" min="0" max="100" step="5" /></label>
+          </div>
+          <div class="f-row">
+            <span class="f-lbl">Rebalance</span>
+            <div class="seg-row" id="rotFreqSegs">
+              <button type="button" class="seg-btn on" data-months="1">Monthly</button>
+              <button type="button" class="seg-btn" data-months="3">Quarterly</button>
+              <button type="button" class="seg-btn" data-months="6">Half-yearly</button>
+            </div>
+          </div>
+          <div class="f-row" id="rotOffsetRow" style="display:none">
+            <div>
+              <span class="f-lbl">Rebalance months</span>
+              <span class="f-sub">Which months the rebalance falls in</span>
+            </div>
+            <select id="rotOffset" class="aq-select"></select>
+          </div>
+          <div class="f-row">
+            <div>
+              <span class="f-lbl">Keep a holding while it ranks in the top</span>
+              <span class="f-sub">A buffer above the stocks held cuts churn; 0 = same as stocks held</span>
+            </div>
+            <input type="number" id="rotExitRank" class="aq-input aq-input-num" value="0" min="0" max="100" step="1" />
+          </div>
+          <div class="f-row">
+            <div>
+              <span class="f-lbl">Stop loss (%)</span>
+              <span class="f-sub">Sell between rebalances if it closes this far below the buy; 0 = off</span>
+            </div>
+            <input type="number" id="rotStop" class="aq-input aq-input-num" value="0" min="0" max="50" step="1" />
+          </div>
+          <div class="f-row">
+            <div>
+              <span class="f-lbl">Max in one stock (%)</span>
+              <span class="f-sub">Each buy gets an equal share, capped here</span>
+            </div>
+            <input type="number" id="rotMaxAlloc" class="aq-input aq-input-num" value="20" min="1" max="100" step="1" />
+          </div>
+        </div>
+
+        <div class="sbtcard" data-only="rotation" hidden>
+          <div class="sbtcard-h"><span>2. Only Buy If</span></div>
+          <div class="f-row">
+            <div>
+              <span class="f-lbl">RSI filter</span>
+              <span class="f-sub">Buy only at RSI ≥ the buy level; sell a holding below the sell level. 0 = off</span>
+            </div>
+          </div>
+          <div class="rot-weights">
+            <label>Period<input type="number" id="rotRsiPeriod" class="aq-input aq-input-num" value="7" min="2" max="50" step="1" /></label>
+            <label>Buy ≥<input type="number" id="rotRsiBuy" class="aq-input aq-input-num" value="0" min="0" max="100" step="5" /></label>
+            <label>Sell &lt;<input type="number" id="rotRsiSell" class="aq-input aq-input-num" value="0" min="0" max="100" step="5" /></label>
+          </div>
+          <div class="f-row">
+            <div>
+              <span class="f-lbl">Near its 52-week high</span>
+              <span class="f-sub">Within this % of the high; 0 = off</span>
+            </div>
+            <input type="number" id="rotNearHigh" class="aq-input aq-input-num" value="0" min="0" max="50" step="5" />
+          </div>
+          <div class="f-row">
+            <div>
+              <span class="f-lbl">Sessions since its last 52-week high</span>
+              <span class="f-sub">From – to; 0 = no limit</span>
+            </div>
+            <div class="f-ctrl">
+              <input type="number" id="rotDaysMin" class="aq-input aq-input-num" value="0" min="0" max="250" step="5" style="width:54px" />
+              <span class="f-sub">–</span>
+              <input type="number" id="rotDaysMax" class="aq-input aq-input-num" value="0" min="0" max="250" step="5" style="width:54px" />
+            </div>
+          </div>
+          <div class="f-row">
+            <span class="f-lbl">Above its 200-day average</span>
+            <input type="checkbox" id="rotAbove200" class="aq-check" />
+          </div>
+          <div class="f-row">
+            <div>
+              <span class="f-lbl">Liquidity</span>
+              <span class="f-sub">Min price ₹ · min median daily value ₹ crore</span>
+            </div>
+            <div class="f-ctrl">
+              <input type="number" id="rotMinPrice" class="aq-input aq-input-num" value="20" min="0" max="100000" step="10" style="width:58px" />
+              <input type="number" id="rotMinTurn" class="aq-input aq-input-num" value="5" min="0" max="1000" step="1" style="width:54px" />
+            </div>
+          </div>
+          <div class="f-row">
+            <div>
+              <span class="f-lbl">Market filter</span>
+              <span class="f-sub" id="rotRegimeSub">Off: always invested</span>
+            </div>
+            <select id="rotRegime" class="aq-select">
+              <option value="none">Off</option>
+              <option value="nifty_above_sma200">Nifty above 200-day avg</option>
+              <option value="nifty_above_ema50">Nifty above 50-day EMA</option>
+              <option value="nifty_rsi">Nifty RSI at least…</option>
+              <option value="nifty_near_high">Nifty near its 52w high</option>
+            </select>
+          </div>
+          <div class="f-row" id="rotRegimeParamRow" style="display:none">
+            <span class="f-lbl" id="rotRegimeParamLbl">Nifty RSI(14) at least</span>
+            <input type="number" id="rotRegimeParam" class="aq-input aq-input-num" value="50" min="0" max="100" step="1" />
+          </div>
+        </div>
+
         <div class="sbtcard">
           <div class="sbtcard-h">
             <span>3. Money &amp; Time Period</span>
@@ -1944,7 +2175,7 @@
             </div>
           </div>
           <div class="f-row">
-            <span class="f-lbl">Max Stocks at Once</span>
+            <span class="f-lbl" id="posLbl">Max Stocks at Once</span>
             <div class="seg-row" id="posSegs">
               <button type="button" class="seg-btn" data-pos="5">5</button>
               <button type="button" class="seg-btn on" data-pos="10">10</button>
@@ -1971,7 +2202,7 @@
               <button type="button" class="seg-btn" data-uni="TOP500_PIT">Top 500</button>
             </div>
           </div>
-          <div class="f-row">
+          <div class="f-row" data-only="setups">
             <div>
               <span class="f-lbl">Trade As</span>
               <span class="f-sub" id="instSub">Buy the shares</span>
@@ -2014,7 +2245,7 @@
         </div>
 
         <!-- COLLAPSIBLE ADVANCED SETTINGS (CLOSED BY DEFAULT) -->
-        <details class="adv-details" id="advDrawer" style="margin-top:10px;padding:9px 12px">
+        <details class="adv-details" data-only="setups" id="advDrawer" style="margin-top:10px;padding:9px 12px">
           <summary><span>Advanced Settings</span><span>+</span></summary>
           <div style="margin-top:6px">
             <div class="f-row">
@@ -2233,13 +2464,13 @@
             <span class="bt-disclosure-pill" id="discLatency">Idle</span>
           </div>
           <div class="bt-actions">
-            <button type="button" class="btn-outline" id="btnSave" onclick="openSaveBox()">Save settings</button>
+            <button type="button" class="btn-outline" id="btnSave" data-only="setups" onclick="openSaveBox()">Save settings</button>
             <span class="bt-savebox" id="saveBox" hidden>
               <input id="saveName" maxlength="80" placeholder="Name these settings" aria-label="Name for the saved settings">
               <button type="button" class="btn-outline" onclick="saveStrategy()">Save</button>
               <button type="button" class="btn-outline" onclick="closeSaveBox()">Cancel</button>
             </span>
-            <button type="button" class="btn-outline" id="btnShare" onclick="shareResult()">Copy share link</button>
+            <button type="button" class="btn-outline" id="btnShare" data-only="setups" onclick="shareResult()">Copy share link</button>
             <span class="bt-act-msg" id="actMsg" aria-live="polite"></span>
           </div>
           <p class="bt-funnel" id="resFunnel"></p>
@@ -2305,6 +2536,45 @@
           </details>
         </div>
 
+        <!-- MOMENTUM ROTATION: next orders + rebalance history -->
+        <div class="bt-panel" id="rotPanel" hidden>
+          <div class="panel-head">
+            <div>
+              <div class="bt-card-title">Next Rebalance: What to Hold</div>
+              <div class="f-sub" id="rotOrdersSub">From the latest close in the data</div>
+            </div>
+            <div class="f-ctrl">
+              <button type="button" class="btn-outline" onclick="copyRotationOrders()">Copy list</button>
+              <button type="button" class="btn-outline" onclick="exportRotationCsv()">Export CSV</button>
+            </div>
+          </div>
+          <div class="rot-head" id="rotOrdersHead"></div>
+          <div class="table-wrap">
+            <table class="aq-table" style="font-size:11.5px">
+              <thead><tr>
+                <th class="num">Rank</th><th>Symbol</th><th class="num">Score</th><th class="num">10d</th><th class="num">20d</th>
+                <th class="num">60d</th><th class="num">125d</th><th class="num">RSI</th><th class="num">Last price</th><th class="num">Qty</th><th class="num">Value</th>
+              </tr></thead>
+              <tbody id="rotOrdersBody"></tbody>
+            </table>
+          </div>
+          <div id="rotFollow"></div>
+
+          <div class="panel-head" style="margin-top:16px">
+            <div>
+              <div class="bt-card-title">Rebalance History</div>
+              <div class="f-sub">What each rebalance sold, kept and bought, ranked on that day's close</div>
+            </div>
+            <div class="f-ctrl">
+              <button type="button" class="btn-outline" onclick="stepRebalance(1)" aria-label="Earlier rebalance">←</button>
+              <select id="rotRebSel" class="aq-select" onchange="renderRebalance()"></select>
+              <button type="button" class="btn-outline" onclick="stepRebalance(-1)" aria-label="Later rebalance">→</button>
+            </div>
+          </div>
+          <div class="rot-head" id="rotRebHead"></div>
+          <div class="rot-cols" id="rotRebCols"></div>
+        </div>
+
         <!-- PERFORMANCE CHARTS PANEL -->
         <div class="bt-panel">
           <div class="panel-head">
@@ -2365,7 +2635,7 @@
         </div>
 
         <!-- IS IT LUCK? -->
-        <div class="bt-panel" id="rbPanel">
+        <div class="bt-panel" id="rbPanel" data-only="setups">
           <div class="panel-head">
             <div>
               <div class="bt-card-title">Is this result luck?</div>
@@ -2693,7 +2963,8 @@
       const map = {
         STOP_LOSS: 'Stop hit', STOP_LOSS_GAP: 'Gapped below stop', STOP_LOSS_CLOSE: 'Closed below stop',
         TARGET: 'Target hit', TARGET_GAP: 'Gapped above target', TARGET_CLOSE: 'Closed above target',
-        MAX_HOLD: 'Max hold', UNIVERSE_DROP: 'Left F&O', DELISTED_OR_MERGED: 'Delisted / merged', OPEN: 'Still open',
+        MAX_HOLD: 'Max hold', UNIVERSE_DROP: leftUniverseLabel(), DELISTED_OR_MERGED: 'Delisted / merged', OPEN: 'Still open',
+        RANK_DROP: 'Fell in rank', RSI_EXIT: 'RSI below sell level', REGIME_OFF: 'Market filter off',
         TRAIL_SUPERTREND_10_3: 'Supertrend flipped'
       };
       if (map[r]) return map[r];
@@ -2877,6 +3148,85 @@
           <polygon points="284,34 279,26 289,26" fill="var(--red)"/>
           <text x="272" y="21" fill="var(--red)" font-family="var(--font-mono)" font-size="10" font-weight="700">SELL</text>
         `;
+      } else if (pattern === 'ma_crossover') {
+        const bars = [
+          {x:24,o:56,c:66,h:52,l:70},{x:44,o:66,c:76,h:62,l:80},{x:64,o:76,c:84,h:72,l:88},
+          {x:84,o:84,c:80,h:76,l:88},{x:104,o:80,c:72,h:68,l:84},{x:124,o:72,c:66,h:62,l:76},
+          {x:144,o:66,c:58,h:54,l:70},{x:164,o:58,c:50,h:46,l:62,hi:true},{x:184,o:50,c:44,h:40,l:54},
+          {x:204,o:45,c:38,h:34,l:48},{x:224,o:38,c:34,h:30,l:42},{x:244,o:34,c:30,h:26,l:38},
+          {x:264,o:30,c:40,h:26,l:44},{x:284,o:40,c:52,h:36,l:56,sell:true}
+        ];
+        const fast = MA_LBL[$('cfgFastMa').value] || 'Fast MA', slow = MA_LBL[$('cfgSlowMa').value] || 'Slow MA';
+        body = `
+          <path d="M 16 64 Q 120 70 164 60 Q 220 44 290 32" fill="none" stroke="var(--muted)" stroke-width="2"/>
+          <path d="M 16 92 Q 110 90 164 60 Q 220 30 290 22" fill="none" stroke="var(--green)" stroke-width="2"/>
+          <text x="18" y="102" fill="var(--green)" font-family="var(--font-mono)" font-size="9" font-weight="700">${fast}</text>
+          <text x="18" y="58" fill="var(--muted)" font-family="var(--font-mono)" font-size="9" font-weight="700">${slow}</text>
+          ${svgCandles(bars)}
+          <circle cx="164" cy="60" r="4" fill="none" stroke="var(--green)" stroke-width="2"/>
+          <text x="140" y="122" fill="var(--green)" font-family="var(--font-mono)" font-size="10" font-weight="700">BUY (Cross Up)</text>
+          <polygon points="284,34 279,26 289,26" fill="var(--red)"/>
+          <text x="272" y="21" fill="var(--red)" font-family="var(--font-mono)" font-size="10" font-weight="700">SELL</text>
+        `;
+      } else if (pattern === 'rsi_reversal' || pattern === 'macd_cross') {
+        const isRsi = pattern === 'rsi_reversal';
+        const bars = [
+          {x:24,o:40,c:48,h:36,l:52},{x:44,o:48,c:56,h:44,l:60},{x:64,o:56,c:64,h:52,l:68},
+          {x:84,o:64,c:70,h:60,l:74},{x:104,o:70,c:66,h:62,l:74,hi:true},{x:124,o:66,c:58,h:54,l:70},
+          {x:144,o:58,c:50,h:46,l:62},{x:164,o:50,c:42,h:38,l:54},{x:184,o:42,c:36,h:32,l:46},
+          {x:204,o:36,c:30,h:26,l:40},{x:224,o:30,c:38,h:26,l:42,sell:true}
+        ];
+        const lvl = isRsi ? (parseFloat($('cfgRsiLevel').value) || 30) : 0;
+        const osc = isRsi
+          ? `<line x1="16" y1="112" x2="300" y2="112" stroke="var(--amber)" stroke-dasharray="4 3" stroke-width="1"/>
+             <path d="M 16 100 Q 60 126 104 118 Q 120 112 140 104 Q 200 96 290 92" fill="none" stroke="var(--blue, var(--green))" stroke-width="2"/>
+             <text x="240" y="122" fill="var(--amber)" font-family="var(--font-mono)" font-size="9" font-weight="700">RSI ${lvl}</text>`
+          : `<path d="M 16 92 Q 60 120 104 112 Q 160 98 290 88" fill="none" stroke="var(--green)" stroke-width="2"/>
+             <path d="M 16 100 Q 70 112 104 112 Q 170 108 290 98" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="3 2"/>
+             <text x="226" y="82" fill="var(--green)" font-family="var(--font-mono)" font-size="9" font-weight="700">MACD</text>
+             <text x="226" y="110" fill="var(--muted)" font-family="var(--font-mono)" font-size="9" font-weight="700">Signal</text>`;
+        body = `
+          ${osc}
+          ${svgCandles(bars.map(b => ({...b, o:b.o*0.9, c:b.c*0.9, h:b.h*0.9, l:b.l*0.9})))}
+          <text x="84" y="76" fill="var(--green)" font-family="var(--font-mono)" font-size="10" font-weight="700">BUY</text>
+          <polygon points="224,24 219,16 229,16" fill="var(--red)"/>
+          <text x="212" y="12" fill="var(--red)" font-family="var(--font-mono)" font-size="10" font-weight="700">SELL</text>
+        `;
+      } else if (pattern === 'inside_bar_breakout') {
+        const nr7 = activeRangeSetup() === 'nr7';
+        const bars = nr7 ? [
+          {x:30,o:80,c:64,h:58,l:86},{x:52,o:64,c:76,h:56,l:82},{x:74,o:76,c:62,h:58,l:84},
+          {x:96,o:62,c:72,h:56,l:78},{x:118,o:72,c:64,h:60,l:80},{x:140,o:64,c:70,h:58,l:76},
+          {x:162,o:68,c:66,h:64,l:70},{x:184,o:66,c:50,h:46,l:68,hi:true},{x:206,o:50,c:42,h:38,l:54},
+          {x:228,o:42,c:34,h:30,l:46,sell:true}
+        ] : [
+          {x:40,o:60,c:82,h:52,l:90},{x:64,o:82,c:54,h:46,l:86},{x:88,o:56,c:66,h:52,l:72},
+          {x:112,o:66,c:46,h:40,l:68,hi:true},{x:136,o:46,c:38,h:34,l:50},{x:160,o:38,c:30,h:26,l:42},
+          {x:184,o:30,c:36,h:26,l:40},{x:208,o:36,c:26,h:22,l:40,sell:true}
+        ];
+        const sx = nr7 ? 162 : 88, sh = nr7 ? 64 : 52;
+        body = `
+          <rect x="${sx - 9}" y="${sh - 4}" width="18" height="${nr7 ? 14 : 24}" fill="none" stroke="var(--amber)" stroke-dasharray="3 2"/>
+          <line x1="${sx - 12}" y1="${sh}" x2="${sx + 40}" y2="${sh}" stroke="var(--amber)" stroke-width="1.5"/>
+          <text x="${sx - 30}" y="${sh + (nr7 ? 26 : 38)}" fill="var(--amber)" font-family="var(--font-mono)" font-size="9" font-weight="700">${nr7 ? 'NR7 day' : 'Inside bar'}</text>
+          ${svgCandles(bars)}
+          <text x="${sx + 4}" y="122" fill="var(--green)" font-family="var(--font-mono)" font-size="10" font-weight="700">BUY (Close &gt; its high)</text>
+        `;
+      } else if (pattern === 'volume_breakout') {
+        const bars = [
+          {x:24,o:66,c:58,h:54,l:70},{x:44,o:58,c:64,h:52,l:68},{x:64,o:64,c:56,h:52,l:68},
+          {x:84,o:56,c:62,h:52,l:66},{x:104,o:62,c:56,h:52,l:66},{x:124,o:56,c:60,h:53,l:64},
+          {x:144,o:60,c:40,h:36,l:62,hi:true},{x:164,o:40,c:34,h:30,l:44},{x:184,o:34,c:28,h:24,l:38},
+          {x:204,o:28,c:36,h:24,l:40,sell:true}
+        ];
+        const vols = [10,8,9,7,9,8,30,14,12,11];
+        body = `
+          <line x1="16" y1="52" x2="150" y2="52" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <text x="18" y="46" fill="var(--amber)" font-family="var(--font-mono)" font-size="9" font-weight="700">${$('cfgVolBoDays').value}-day high</text>
+          ${svgCandles(bars)}
+          ${vols.map((v, i) => `<rect x="${bars[i].x - 5}" y="${130 - v}" width="10" height="${v}" rx="1" fill="${i === 6 ? 'var(--green)' : 'var(--line)'}"/>`).join('')}
+          <text x="156" y="96" fill="var(--green)" font-family="var(--font-mono)" font-size="10" font-weight="700">BUY (${$('cfgVolMult').value}× vol)</text>
+        `;
       } else if (pattern === 'bb_squeeze') {
         const bars = [
           {x:24,o:74,c:66,h:62,l:78},{x:42,o:66,c:72,h:63,l:75},{x:60,o:72,c:68,h:65,l:74},
@@ -2922,6 +3272,19 @@
       stage.innerHTML = `<svg class="setup-viz-svg" viewBox="0 0 360 132" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Setup visual guide">${grid}${body}</svg>`;
     }
 
+    const QUICK_SETUPS = ['ma_crossover', 'rsi_reversal', 'macd_cross', 'inside_bar_breakout', 'volume_breakout'];
+    const MA_LBL = { ema_10: '10-day EMA', sma_20: '20-day SMA', ema_21: '21-day EMA', ema_50: '50-day EMA',
+                     sma_50: '50-day SMA', ema_63: '63-day EMA', sma_200: '200-day SMA' };
+    const MA_SPAN = { ema_10: 10, sma_20: 20, ema_21: 21, ema_50: 50, sma_50: 50, ema_63: 63, sma_200: 200 };
+
+    function setRangeSetup(v) {
+      document.querySelectorAll('#rangeSetupSegs .seg-btn').forEach(b => b.classList.toggle('on', b.dataset.rangesetup === v));
+    }
+    function activeRangeSetup() {
+      const on = document.querySelector('#rangeSetupSegs .seg-btn.on');
+      return on ? on.dataset.rangesetup : 'inside_bar';
+    }
+
     function setPatternUI(pattern) {
       activePattern = pattern;
       document.querySelectorAll('#patternSegs .seg-btn').forEach(b => {
@@ -2931,6 +3294,7 @@
       $('simple_trendline_breakout').style.display = (pattern === 'trendline_breakout') ? 'flex' : 'none';
       if ($('simple_ema_pullback')) $('simple_ema_pullback').style.display = (pattern === 'ema_pullback') ? 'flex' : 'none';
       if ($('simple_vcp_breakout')) $('simple_vcp_breakout').style.display = (pattern === 'vcp_breakout') ? 'flex' : 'none';
+      QUICK_SETUPS.forEach(q => { if ($('simple_' + q)) $('simple_' + q).style.display = (pattern === q) ? 'flex' : 'none'; });
       $('simple_custom_screen').style.display = (pattern === 'custom_screen') ? 'block' : 'none';
       $('setupVizBox').style.display = (pattern === 'custom_screen') ? 'none' : '';
       if (pattern === 'custom_screen') loadScannerRules();
@@ -2943,6 +3307,11 @@
         'vcp_breakout': 'VCP Breakout',
         'supertrend_flip': 'Supertrend (10,3)',
         'bb_squeeze': 'BB Squeeze',
+        'ma_crossover': 'MA Crossover',
+        'rsi_reversal': 'RSI Bounce',
+        'macd_cross': 'MACD Cross',
+        'inside_bar_breakout': 'Inside Bar / NR7',
+        'volume_breakout': 'Volume Breakout',
         'custom_screen': 'Custom Screen'
       };
       const descs = {
@@ -2953,6 +3322,11 @@
         'vcp_breakout': 'Minervini VCP: buys stocks coiling in a tight 10-day range before breaking out to a fresh 20-day high.',
         'supertrend_flip': 'Buys stocks the day daily Supertrend (10, 3) flips from bearish to bullish.',
         'bb_squeeze': 'TTM-style squeeze: buys stocks breaking above the upper Bollinger Band after compressing inside Keltner Channels.',
+        'ma_crossover': 'Buys the day a faster moving average crosses above a slower one (50/200 SMA = the golden cross).',
+        'rsi_reversal': 'Buys the day RSI(14) climbs back above a level after dipping below it, such as out of oversold below 30.',
+        'macd_cross': 'Buys the day the MACD line (12, 26) crosses above its 9-day signal line.',
+        'inside_bar_breakout': 'Buys a close above yesterday\'s high when yesterday was a quiet bar: an inside bar or the narrowest range of 7 days (NR7).',
+        'volume_breakout': 'Buys a fresh close above the prior 20- or 50-day high on unusually heavy volume.',
         'custom_screen': 'Buys stocks on the day they start passing a screen built from the live scanner\'s filters.'
       };
       $('activePatternBadge').textContent = labels[pattern] || pattern;
@@ -2996,6 +3370,7 @@
 
     function applyConfigToForm(cfg) {
       if (!cfg) return;
+      if (btMode !== 'setups') setBtMode('setups', true);
       const e = cfg.entry || {};
       const ep = e.params || {};
       const f = cfg.filters || {};
@@ -3011,6 +3386,13 @@
       $('cfgMaxSpan').value = (ep.max_span_bars !== undefined) ? ep.max_span_bars : 120;
       if ($('cfgPullbackMa')) $('cfgPullbackMa').value = ep.pullback_ma || 'ema_21';
       if ($('cfgVcpTightness')) $('cfgVcpTightness').value = (ep.vcp_max_tightness !== undefined) ? Math.round(ep.vcp_max_tightness * 100) : 55;
+      $('cfgFastMa').value = ep.fast_ma || 'sma_50';
+      $('cfgSlowMa').value = ep.slow_ma || 'sma_200';
+      $('cfgRsiLevel').value = (ep.rsi_level !== undefined) ? ep.rsi_level : 30;
+      $('cfgMacdZone').value = ep.macd_zone || 'any';
+      setRangeSetup(ep.range_setup || 'inside_bar');
+      $('cfgVolBoDays').value = String(ep.vol_breakout_days || 20);
+      $('cfgVolMult').value = (ep.vol_mult !== undefined) ? ep.vol_mult : 2;
 
       $('cfgUniverse').value = cfg.universe || 'NIFTY_FO_PIT';
       const sc = e.screen || {};
@@ -3105,6 +3487,18 @@
       } else if (activePattern === 'vcp_breakout') {
         const pct = $('cfgVcpTightness') ? (parseFloat($('cfgVcpTightness').value) || 55.0) : 55.0;
         entryParams.vcp_max_tightness = Math.min(0.95, Math.max(0.15, pct / 100.0));
+      } else if (activePattern === 'ma_crossover') {
+        entryParams.fast_ma = $('cfgFastMa').value;
+        entryParams.slow_ma = $('cfgSlowMa').value;
+      } else if (activePattern === 'rsi_reversal') {
+        entryParams.rsi_level = Math.min(50, Math.max(10, parseFloat($('cfgRsiLevel').value) || 30));
+      } else if (activePattern === 'macd_cross') {
+        entryParams.macd_zone = $('cfgMacdZone').value;
+      } else if (activePattern === 'inside_bar_breakout') {
+        entryParams.range_setup = activeRangeSetup();
+      } else if (activePattern === 'volume_breakout') {
+        entryParams.vol_breakout_days = parseInt($('cfgVolBoDays').value, 10) || 20;
+        entryParams.vol_mult = Math.min(5, Math.max(1.2, parseFloat($('cfgVolMult').value) || 2));
       }
 
       const volRatio = $('cfgStrongVol').checked ? (parseFloat($('cfgMinVolRatio').value) || 1.5) : 0;
@@ -3249,6 +3643,7 @@
     }
 
     function updateNLSummary() {
+      if (btMode === 'rotation') { $('nlSummary').innerHTML = rotationSummary(); return; }
       const c = readConfigFromForm();
       let buyPhrase = '';
       if (c.entry.pattern === '52w_high') {
@@ -3265,6 +3660,19 @@
         buyPhrase = 'flip bullish on Supertrend (10,3)';
       } else if (c.entry.pattern === 'bb_squeeze') {
         buyPhrase = 'break out of a Bollinger-Keltner squeeze';
+      } else if (c.entry.pattern === 'ma_crossover') {
+        const q = c.entry.params;
+        buyPhrase = `see their ${MA_LBL[q.fast_ma] || q.fast_ma} cross above the ${MA_LBL[q.slow_ma] || q.slow_ma}`;
+      } else if (c.entry.pattern === 'rsi_reversal') {
+        buyPhrase = `see RSI(14) climb back above ${c.entry.params.rsi_level}`;
+      } else if (c.entry.pattern === 'macd_cross') {
+        const z = { below_zero: ' below zero', above_zero: ' above zero' }[c.entry.params.macd_zone] || '';
+        buyPhrase = `get a bullish MACD crossover${z}`;
+      } else if (c.entry.pattern === 'inside_bar_breakout') {
+        buyPhrase = c.entry.params.range_setup === 'nr7' ? 'close above an NR7 day\'s high' : 'close above an inside bar\'s high';
+      } else if (c.entry.pattern === 'volume_breakout') {
+        const q = c.entry.params;
+        buyPhrase = `break a ${q.vol_breakout_days}-day high on ${q.vol_mult}× volume`;
       } else if (c.entry.pattern === 'custom_screen') {
         const nm = (c.entry.screen && c.entry.screen.name) ? `“${escHtml(c.entry.screen.name)}”` : 'your screen';
         buyPhrase = `start passing ${nm}`;
@@ -3348,6 +3756,7 @@
     }
 
     async function runBacktest() {
+      if (btMode === 'rotation') return runRotation();
       hideError();
       if (viewingShare) { viewingShare = null; renderShareBanner(null); }
       if (currentAbort) currentAbort.abort();
@@ -3387,6 +3796,7 @@
         }
         const data = await res.json();
         lastResult = data;
+        $('rotPanel').hidden = true;
         renderResults(data, cfg);
       } catch (err) {
         if (err && err.name === 'AbortError') return;
@@ -3397,6 +3807,331 @@
         btn.classList.remove('loading');
         btnTxt.textContent = 'RUN BACKTEST';
       }
+    }
+
+    /* ================= MOMENTUM ROTATION ================= */
+    let btMode = 'setups';
+    let setupsBadge = '';
+    const ROT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const REGIME_TXT = {
+      none: 'Off: always invested',
+      nifty_above_sma200: 'Hold stocks only while the Nifty is above its 200-day average',
+      nifty_above_ema50: 'Hold stocks only while the Nifty is above its 50-day EMA',
+      nifty_rsi: 'Hold stocks only while the Nifty RSI(14) is at least the level below',
+      nifty_near_high: 'Hold stocks only while the Nifty is within this % of its 52-week high'
+    };
+
+    function leftUniverseLabel() {
+      const u = lastResult && lastResult.meta && lastResult.meta.universe;
+      return u === 'TOP500_PIT' ? 'Left Top 500' : 'Left F&O';
+    }
+
+    function setBtMode(mode, silent) {
+      if (mode === btMode) return;
+      if (btMode === 'setups') setupsBadge = $('activePatternBadge').textContent;
+      btMode = mode;
+      document.querySelectorAll('#modeSegs .bt-mode-btn').forEach(b => {
+        const on = b.dataset.mode === mode;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('[data-only]').forEach(el => { el.hidden = el.dataset.only !== mode; });
+      if (mode === 'rotation') {
+        $('futRows').style.display = 'none';
+        $('liveSignalsCard').classList.remove('open');
+        $('activePatternBadge').textContent = 'Momentum Rotation';
+        $('posLbl').textContent = 'Stocks to Hold';
+        // A rotation is most useful run up to the latest close, so the next-rebalance list follows on from it
+        const full = document.querySelector('#rangeSegs .seg-btn.on');
+        if (full && full.dataset.years === '0' && datasetBounds.max_date) $('cfgEndDate').value = datasetBounds.max_date;
+      } else {
+        const inst = document.querySelector('#instSegs .seg-btn.on');
+        setInstrumentUI(inst ? inst.dataset.inst : 'cash', true);
+        $('activePatternBadge').textContent = setupsBadge || $('activePatternBadge').textContent;
+        $('posLbl').textContent = 'Max Stocks at Once';
+      }
+      updateNLSummary();
+      if (!silent) setDirty(true);
+      postHeight();
+    }
+
+    function rotNum(id, d) { const v = parseFloat($(id).value); return isFinite(v) ? v : d; }
+
+    function readRotationConfig() {
+      const months = parseInt((document.querySelector('#rotFreqSegs .seg-btn.on') || {}).dataset?.months, 10) || 1;
+      const regime = $('rotRegime').value;
+      const rp = rotNum('rotRegimeParam', regime === 'nifty_near_high' ? 10 : 50);
+      return {
+        universe: $('cfgUniverse').value || 'NIFTY_FO_PIT',
+        benchmark: 'NIFTY50',
+        start_date: $('cfgStartDate').value,
+        end_date: $('cfgEndDate').value,
+        score: {
+          w10: rotNum('rotW10', 0) / 100, w20: rotNum('rotW20', 0) / 100,
+          w60: rotNum('rotW60', 0) / 100, w125: rotNum('rotW125', 0) / 100
+        },
+        filters: {
+          rsi_period: Math.round(rotNum('rotRsiPeriod', 7)),
+          rsi_buy: rotNum('rotRsiBuy', 0),
+          rsi_sell: rotNum('rotRsiSell', 0),
+          max_below_high_pct: rotNum('rotNearHigh', 0),
+          min_days_since_high: Math.round(rotNum('rotDaysMin', 0)),
+          max_days_since_high: Math.round(rotNum('rotDaysMax', 0)),
+          above_sma200: $('rotAbove200').checked,
+          min_price: rotNum('rotMinPrice', 20),
+          min_avg_turnover_cr: rotNum('rotMinTurn', 5)
+        },
+        schedule: {
+          rebalance_months: months,
+          offset_months: months > 1 ? (parseInt($('rotOffset').value, 10) || 0) : 0,
+          top_n: parseInt($('cfgMaxPos').value, 10) || 10,
+          exit_rank: Math.round(rotNum('rotExitRank', 0)),
+          stop_loss_pct: rotNum('rotStop', 0)
+        },
+        regime: {
+          mode: regime,
+          rsi_level: regime === 'nifty_rsi' ? rp : 50,
+          rsi_period: 14,
+          max_below_high_pct: regime === 'nifty_near_high' ? rp : 10
+        },
+        portfolio: {
+          initial_capital: parseInt($('cfgCapital').value, 10) || 1000000,
+          max_alloc_pct: rotNum('rotMaxAlloc', 20),
+          include_statutory_costs: $('cfgStatutory').checked,
+          slippage_pct: rotNum('cfgSlippage', 0.15),
+          cash_interest_pct: rotNum('cfgCashInt', 0)
+        }
+      };
+    }
+
+    // Problems the server would refuse, said in words before the request goes out
+    function rotationProblem(c) {
+      const w = c.score;
+      if (w.w10 + w.w20 + w.w60 + w.w125 <= 0) return 'Give at least one return period a weight above 0.';
+      if (c.schedule.exit_rank && c.schedule.exit_rank < c.schedule.top_n)
+        return `"Keep while it ranks in the top" must be 0 or at least the ${c.schedule.top_n} stocks held.`;
+      if (c.filters.rsi_buy > 0 && c.filters.rsi_sell > c.filters.rsi_buy) return 'The RSI sell level must be at or below the buy level.';
+      if (c.filters.max_days_since_high && c.filters.min_days_since_high > c.filters.max_days_since_high)
+        return 'The "from" sessions since the 52-week high must be at or below the "to".';
+      return '';
+    }
+
+    function rotationSummary() {
+      const c = readRotationConfig();
+      const sch = c.schedule, f = c.filters, w = c.score;
+      const tot = w.w10 + w.w20 + w.w60 + w.w125 || 1;
+      const mix = [[10, w.w10], [20, w.w20], [60, w.w60], [125, w.w125]].filter(x => x[1] > 0)
+        .map(([k, v]) => `${Math.round(v / tot * 100)}% ${k}-day`).join(', ');
+      const every = { 1: 'Every month', 3: 'Every quarter', 6: 'Every six months' }[sch.rebalance_months] || `Every ${sch.rebalance_months} months`;
+      const uni = c.universe === 'TOP500_PIT' ? 'Top 500 stocks' : 'Nifty F&amp;O stocks';
+      const keep = sch.exit_rank > sch.top_n ? `falls below rank <strong>${sch.exit_rank}</strong>` : `drops out of the top <strong>${sch.top_n}</strong>`;
+      const extra = [];
+      if (f.rsi_buy > 0) extra.push(`RSI(${f.rsi_period}) at least ${f.rsi_buy}`);
+      if (f.max_below_high_pct > 0) extra.push(`within ${f.max_below_high_pct}% of the 52-week high`);
+      if (f.above_sma200) extra.push('above the 200-day average');
+      const regime = c.regime.mode !== 'none' ? ` Go to cash when the market filter is off.` : '';
+      return `${every}, hold the <strong>${sch.top_n}</strong> ${uni} with the strongest momentum (${mix} return)` +
+        (extra.length ? `, buying only ${extra.join(', ')}` : '') +
+        `. Sell a holding when it ${keep}. Invest <strong>${fmtShortINR(c.portfolio.initial_capital)}</strong> in equal amounts.${regime}`;
+    }
+
+    function syncRotationControls() {
+      const months = parseInt((document.querySelector('#rotFreqSegs .seg-btn.on') || {}).dataset?.months, 10) || 1;
+      const sel = $('rotOffset');
+      const prev = parseInt(sel.value, 10) || 0;
+      sel.innerHTML = '';
+      for (let o = 0; o < months; o++) {
+        const names = ROT_MONTHS.filter((_, i) => (i - o) % months === 0 && i >= o);
+        sel.add(new Option(names.join(', '), String(o)));
+      }
+      sel.value = String(prev < months ? prev : 0);
+      $('rotOffsetRow').style.display = months > 1 ? 'flex' : 'none';
+      const regime = $('rotRegime').value;
+      $('rotRegimeSub').textContent = REGIME_TXT[regime] || '';
+      const needsParam = regime === 'nifty_rsi' || regime === 'nifty_near_high';
+      $('rotRegimeParamRow').style.display = needsParam ? 'flex' : 'none';
+      $('rotRegimeParamLbl').textContent = regime === 'nifty_rsi' ? 'Nifty RSI(14) at least' : 'Nifty within this % of its high';
+      const key = ['rotW10', 'rotW20', 'rotW60', 'rotW125'].map(id => rotNum(id, 0)).join(',');
+      document.querySelectorAll('#rotScoreSegs .seg-btn').forEach(b => b.classList.toggle('on', b.dataset.w === key));
+    }
+
+    function apiDetail(j, status) {
+      const d = j && j.detail;
+      if (Array.isArray(d)) return d.map(x => String(x.msg || '').replace(/^Value error, /, '')).filter(Boolean).join(' ') || 'Check the settings.';
+      return typeof d === 'string' ? d : `HTTP ${status}`;
+    }
+
+    async function runRotation() {
+      hideError();
+      if (currentAbort) currentAbort.abort();
+      currentAbort = new AbortController();
+      const req = readRotationConfig();
+      const problem = rotationProblem(req);
+      if (problem) { showError(problem); return; }
+      setDirty(false);
+      const btn = $('runBtn'), btnTxt = $('runBtnText');
+      btn.disabled = true;
+      btn.classList.add('loading');
+      const t0 = performance.now();
+      clearInterval(timerHandle);
+      timerHandle = setInterval(() => { btnTxt.textContent = `RUNNING... ${((performance.now() - t0) / 1000).toFixed(1)}s`; }, 100);
+      try {
+        const res = await fetch('/api/v1/backtest/rotation/run', {
+          method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(req),
+          signal: currentAbort.signal
+        });
+        if (!res.ok) {
+          let detail = `HTTP ${res.status}`;
+          try { detail = apiDetail(await res.json(), res.status); } catch (_) {}
+          if (res.status === 429) detail = 'Engine busy with another simulation. Please retry in a moment.';
+          if (res.status === 401) detail = 'Session expired. Please sign in to AlphaQuant again.';
+          throw new Error(detail);
+        }
+        const data = await res.json();
+        // Shaped like a setups config so the shared result views (trade story, charts) read it
+        const shim = {
+          mode: 'rotation', rotation: req,
+          universe: req.universe, start_date: req.start_date, end_date: req.end_date,
+          entry: { pattern: 'momentum_rotation', fill: 'next_open', params: {} },
+          exit: { stop_loss_pct: req.schedule.stop_loss_pct, trailing_ma: 'ema_50' },
+          portfolio: { slippage_pct: req.portfolio.slippage_pct }
+        };
+        lastResult = data;
+        lastConfig = shim;
+        renderResults(data, shim);
+        renderRotation(data);
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        showError('Backtest failed: ' + (err.message || 'Unknown error'));
+      } finally {
+        clearInterval(timerHandle);
+        btn.disabled = false;
+        btn.classList.remove('loading');
+        btnTxt.textContent = 'RUN BACKTEST';
+      }
+    }
+
+    const pctCell = v => (v === null || v === undefined) ? '<td class="num">–</td>'
+      : `<td class="num ${v >= 0 ? 'pos' : 'neg'}">${fmtPct(v, 1)}</td>`;
+    function monthName(ym) {
+      if (!ym) return '';
+      const [y, m] = ym.split('-').map(Number);
+      return `${ROT_MONTHS[m - 1]} ${y}`;
+    }
+
+    function renderRotation(data) {
+      const rot = data.rotation || {};
+      const cur = rot.current || {};
+      $('rotPanel').hidden = false;
+      const pill = on => `<span class="rot-pill ${on ? 'on' : 'off'}">Market filter ${on ? 'on' : 'off'}</span>`;
+      $('rotOrdersSub').textContent = `Ranked on the ${fdate(cur.as_of)} close. Buy at the open on the first trading day of ${monthName(cur.next_rebalance_month)}.`;
+      $('rotOrdersHead').innerHTML =
+        `<span>Next rebalance: <b>${escHtml(monthName(cur.next_rebalance_month))}</b></span>` +
+        `<span>${fmtINR(cur.per_stock)} a stock, from ${fmtShortINR(cur.capital)}</span>` +
+        ((lastConfig && lastConfig.rotation && lastConfig.rotation.regime.mode !== 'none') ? pill(cur.regime_on) : '');
+      const rows = cur.portfolio || [];
+      $('rotOrdersBody').innerHTML = !cur.regime_on
+        ? '<tr><td colspan="11" class="rot-empty">The market filter is off: the strategy holds cash until it turns on.</td></tr>'
+        : rows.length ? rows.map(p => `<tr>
+            <td class="num">${p.rank || '–'}</td><td><b>${escHtml(p.symbol)}</b></td>${pctCell(p.score)}
+            ${pctCell(p.r10)}${pctCell(p.r20)}${pctCell(p.r60)}${pctCell(p.r125)}
+            <td class="num">${p.rsi === null ? '–' : Number(p.rsi).toFixed(0)}</td>
+            <td class="num">${p.raw_close === null ? '–' : fmtPx(p.raw_close)}</td>
+            <td class="num">${p.qty || 0}</td><td class="num">${fmtINR(p.value || 0)}</td></tr>`).join('')
+          : '<tr><td colspan="11" class="rot-empty">No stock passes the filters on the latest close.</td></tr>';
+      const fl = cur.if_following || {};
+      const chips = (list, sub) => list.length ? list.map(x => `<span class="rot-chip">${escHtml(x.symbol)}<small>${escHtml(sub(x))}</small></span>`).join('')
+        : '<span class="rot-empty">None</span>';
+      $('rotFollow').innerHTML = fl.applies
+        ? `<div class="f-sub" style="margin-top:12px">${(fl.kept || []).length || (fl.sells || []).length
+              ? 'If you hold what this backtest holds now, the next rebalance would:'
+              : 'This backtest holds only cash now, so the next rebalance would just buy:'}</div>
+           <div class="rot-cols">
+             <div class="rot-col"><h5>Sell</h5>${chips(fl.sells || [], x => x.reason_label)}</div>
+             <div class="rot-col"><h5>Keep</h5>${chips(fl.kept || [], x => x.rank ? '#' + x.rank : '')}</div>
+             <div class="rot-col"><h5>Buy</h5>${chips(fl.buys || [], x => '#' + x.rank)}</div>
+           </div>`
+        : `<div class="f-sub" style="margin-top:10px">The test ends before the latest data, so this list is a fresh start rather than changes to the backtest's holdings.</div>`;
+      const sel = $('rotRebSel');
+      const rebs = rot.rebalances || [];
+      sel.innerHTML = '';
+      rebs.slice().reverse().forEach((r, i) => {
+        sel.add(new Option(`${fdate(r.trade_date)} · ${r.buys.length} in, ${r.sells.length} out`, String(rebs.length - 1 - i)));
+      });
+      renderRebalance();
+      postHeight();
+    }
+
+    function renderRebalance() {
+      const rebs = (lastResult && lastResult.rotation && lastResult.rotation.rebalances) || [];
+      const r = rebs[parseInt($('rotRebSel').value, 10)];
+      if (!r) { $('rotRebHead').innerHTML = ''; $('rotRebCols').innerHTML = ''; return; }
+      const filt = lastConfig && lastConfig.rotation && lastConfig.rotation.regime.mode !== 'none';
+      $('rotRebHead').innerHTML =
+        `<span>Ranked on the <b>${fdate(r.signal_date)}</b> close, traded at the <b>${fdate(r.trade_date)}</b> open</span>` +
+        `<span>${r.candidates} stocks passed the filters</span>` +
+        (filt ? `<span class="rot-pill ${r.regime_on ? 'on' : 'off'}">Market filter ${r.regime_on ? 'on' : 'off'}</span>` : '');
+      const chip = (x, sub) => `<span class="rot-chip" title="Score ${x.score === null ? '–' : fmtPct(x.score, 1)} · 20d ${x.r20 === null ? '–' : fmtPct(x.r20, 1)} · 60d ${x.r60 === null ? '–' : fmtPct(x.r60, 1)}">${escHtml(x.symbol)}<small>${escHtml(sub)}</small></span>`;
+      const col = (title, list, sub) => `<div class="rot-col"><h5>${title} (${list.length})</h5>${list.length ? list.map(x => chip(x, sub(x))).join('') : '<span class="rot-empty">None</span>'}</div>`;
+      $('rotRebCols').innerHTML =
+        col('Sold', r.sells, x => x.reason_label + (x.rank ? ` · #${x.rank}` : '')) +
+        col('Kept', r.kept, x => x.rank ? '#' + x.rank : '') +
+        col('Bought', r.buys, x => '#' + x.rank) +
+        `<div class="rot-col" style="grid-column:1/-1"><h5>Top ranked that day</h5>${(r.top || []).map(x => chip(x, '#' + x.rank + ' · ' + (x.score === null ? '–' : fmtPct(x.score, 0)))).join('') || '<span class="rot-empty">None</span>'}</div>`;
+      postHeight();
+    }
+
+    function stepRebalance(d) {
+      const sel = $('rotRebSel');
+      const i = Math.min(sel.options.length - 1, Math.max(0, sel.selectedIndex + d));
+      if (i !== sel.selectedIndex) { sel.selectedIndex = i; renderRebalance(); }
+    }
+
+    function rotationOrders() {
+      const cur = (lastResult && lastResult.rotation && lastResult.rotation.current) || {};
+      return cur.regime_on ? (cur.portfolio || []) : [];
+    }
+
+    async function copyRotationOrders() {
+      const rows = rotationOrders();
+      const text = rows.length ? rows.map(p => `${p.symbol}\t${p.qty}`).join('\n') : 'Hold cash (market filter off)';
+      try { await navigator.clipboard.writeText(text); actMsg('Copied the list.'); }
+      catch (_) { actMsg('Could not copy: your browser blocked the clipboard.'); }
+    }
+
+    function exportRotationCsv() {
+      const rows = rotationOrders();
+      const head = ['rank', 'symbol', 'score_pct', 'ret_10d_pct', 'ret_20d_pct', 'ret_60d_pct', 'ret_125d_pct', 'rsi', 'last_price', 'qty', 'value'];
+      const lines = [head.join(',')].concat(rows.map(p => [p.rank, p.symbol, p.score, p.r10, p.r20, p.r60, p.r125, p.rsi, p.raw_close, p.qty, p.value]
+        .map(v => (v === null || v === undefined) ? '' : String(v).replace(/[",\n]/g, ' ')).join(',')));
+      const cur = (lastResult && lastResult.rotation && lastResult.rotation.current) || {};
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+      a.download = `momentum_rotation_${cur.as_of || 'orders'}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+    }
+
+    function initRotationUI() {
+      document.querySelectorAll('#modeSegs .bt-mode-btn').forEach(b => b.addEventListener('click', () => setBtMode(b.dataset.mode)));
+      document.querySelectorAll('#rotScoreSegs .seg-btn').forEach(b => b.addEventListener('click', () => {
+        const w = b.dataset.w.split(',');
+        ['rotW10', 'rotW20', 'rotW60', 'rotW125'].forEach((id, i) => { $(id).value = w[i]; });
+        syncRotationControls(); updateNLSummary(); setDirty(true);
+      }));
+      document.querySelectorAll('#rotFreqSegs .seg-btn').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('#rotFreqSegs .seg-btn').forEach(x => x.classList.toggle('on', x === b));
+        syncRotationControls(); updateNLSummary(); setDirty(true);
+      }));
+      $('rotRegime').addEventListener('change', () => {
+        $('rotRegimeParam').value = $('rotRegime').value === 'nifty_near_high' ? 10 : 50;
+        syncRotationControls();
+      });
+      ['rotW10', 'rotW20', 'rotW60', 'rotW125'].forEach(id => $(id).addEventListener('change', syncRotationControls));
+      syncRotationControls();
     }
 
     /* ================= SAVED STRATEGIES & SHARE LINKS ================= */
@@ -3935,7 +4670,8 @@
         '52w_high': '52W HIGH BREAKOUT',
         'trendline_breakout': 'TRENDLINE BREAKOUT',
         'hps_alpha': 'HPS ALPHA MOMENTUM',
-        'custom_screen': 'CUSTOM SCREEN'
+        'custom_screen': 'CUSTOM SCREEN',
+        'momentum_rotation': 'MOMENTUM ROTATION'
       }[cfg.entry.pattern] || cfg.entry.pattern.toUpperCase();
 
       $('resEyebrow').textContent = `${patTitle} · ${m.universe_label || m.universe || cfg.universe}` +
@@ -4025,7 +4761,12 @@
       parts.push(`${n(closed + open)} trades were bought: ${n(closed)} closed, <b>${Number(k.win_rate_pct || 0).toFixed(0)}%</b> of them at a profit` +
         (open ? `, and ${n(open)} ${open === 1 ? 'is' : 'are'} still open, valued at the last close.` : '.'));
       parts.push(`<b>${fmtINR(k.total_costs || 0)}</b> went on taxes and charges, on top of ${cfg.portfolio.slippage_pct}% slippage on every fill.`);
-      if (f.signals !== undefined) {
+      if (m.mode === 'rotation') {
+        const passedTotal = Object.values(f.passed_up || {}).reduce((a, b) => a + b, 0);
+        parts.push(`${n(f.rebalances)} rebalances made ${n(f.signals)} buys, about <b>${Number(f.avg_turnover_per_rebalance || 0).toFixed(1)}</b> new stocks a rebalance after the first` +
+          (passedTotal ? `; ${n(passedTotal)} couldn't be bought (${Object.entries(f.passed_up).filter(([, v]) => v > 0).map(([key, v]) => `${n(v)} ${escHtml(PASS_LABELS[key] || key)}`).join(', ')}).` : '.'));
+        parts.push(`On average <b>${Number(f.avg_invested_pct || 0).toFixed(1)}%</b> of the account was invested.`);
+      } else if (f.signals !== undefined) {
         const passed = Object.entries(f.passed_up || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
           .map(([key, v]) => `${n(v)} ${escHtml(PASS_LABELS[key] || key)}`);
         const passedTotal = Object.values(f.passed_up || {}).reduce((a, b) => a + b, 0);
@@ -4427,6 +5168,8 @@
       } else if (pm.type === 'hps_alpha') {
         sig = (buyStop ? `Traded through its HPS Alpha line at ${fmtPx(level)}` : `Closed at ${fmtPx(sc)}, above its HPS Alpha line at ${fmtPx(level)}`) +
           (pm.adx_14 ? `, ADX ${pm.adx_14}.` : '.');
+      } else if (pm.type === 'momentum_rotation') {
+        sig = `Ranked #${pm.rank} on momentum at the rebalance (score ${fmtPct(pm.score_pct, 1)}); closed at ${fmtPx(sc)}.`;
       } else if (pm.type === 'custom_screen') {
         sig = `Closed at ${fmtPx(sc)} and started passing “${escHtml(pm.screen || 'Custom screen')}”.`;
       } else {
@@ -4466,7 +5209,10 @@
         TARGET_GAP: 'Opened above its target; sold at the open',
         TARGET_CLOSE: 'Closed above its target; sold at the next open',
         MAX_HOLD: `Held the maximum ${x.max_hold_days || ''} days; sold at the next open`,
-        UNIVERSE_DROP: 'Left the F&O list; sold at the next open',
+        UNIVERSE_DROP: `${leftUniverseLabel()} list; sold at the next open`,
+        RANK_DROP: 'Fell out of the ranks it had to hold at a rebalance; sold at the next open',
+        RSI_EXIT: 'Its RSI was below the sell level at a rebalance; sold at the next open',
+        REGIME_OFF: 'The market filter turned off at a rebalance; sold at the next open',
         DELISTED_OR_MERGED: 'Delisted or merged; settled at its last close',
         TRAIL_SUPERTREND_10_3: 'Supertrend (10,3) turned bearish on the close; sold at the next open'
       }[r] || (/^TRAIL_/.test(r) ? `Closed under its ${maName(r.slice(6))}; sold at the next open` : r);
@@ -4801,6 +5547,29 @@
           setDirty(true);
         });
       });
+
+      document.querySelectorAll('#rangeSetupSegs .seg-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          setRangeSetup(b.dataset.rangesetup);
+          renderSetupVisual(activePattern);
+          updateNLSummary();
+          setDirty(true);
+        });
+      });
+      // Keep the crossover valid: the fast average must be shorter than the slow one
+      const fixMaOrder = (changed) => {
+        const f = $('cfgFastMa'), sl = $('cfgSlowMa');
+        if (MA_SPAN[f.value] < MA_SPAN[sl.value]) return;
+        if (changed === 'fast') {
+          const opt = [...sl.options].find(o => MA_SPAN[o.value] > MA_SPAN[f.value]);
+          if (opt) sl.value = opt.value;
+        } else {
+          const opts = [...f.options].filter(o => MA_SPAN[o.value] < MA_SPAN[sl.value]);
+          if (opts.length) f.value = opts[opts.length - 1].value;
+        }
+      };
+      $('cfgFastMa').addEventListener('change', () => fixMaOrder('fast'));
+      $('cfgSlowMa').addEventListener('change', () => fixMaOrder('slow'));
 
       document.querySelectorAll('#capSegs .seg-btn').forEach(b => {
         b.addEventListener('click', () => {
@@ -5272,6 +6041,7 @@
 
     applyInitialTheme();
     initListeners();
+    initRotationUI();
     loadPresets();
   </script>
 </body>

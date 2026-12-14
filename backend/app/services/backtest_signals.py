@@ -28,9 +28,12 @@ from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
 from app.models.entities import BacktestStrategy, StrategySignalLog, User
 from app.schemas.backtest import BacktestRunRequest
-from app.services.backtest_engine import STAGE2_MIN_RS, STAGE2_SLOPE_BARS, BacktestStore, get_store
+from app.services.backtest_engine import (
+    QUICK_LEVELS, STAGE2_MIN_RS, STAGE2_SLOPE_BARS, BacktestStore, get_store, quick_setup_level, quick_setup_mask,
+)
+from app.schemas.backtest import MA_LABELS
 from app.services import nse_calendar
-from app.services.backtest_indicators import phase2_last_two
+from app.services.backtest_indicators import QUICK_NAMES, phase2_last_two, quick_live_today
 from app.services.telegram_service import TelegramAlertService
 
 logger = logging.getLogger("backtest_signals")
@@ -66,7 +69,8 @@ _HIST_BARS = 600            # bars of stored history replayed to compute today's
 # NSE trading holidays (weekdays). Used to tell whether the stored price history reaches the previous session.
 # Add each new year's list when NSE publishes it.
 # Setups and filters whose live values are rolled forward from the stored history (they need it to be current)
-_HISTORY_PATTERNS = {"hps_alpha", "trendline_breakout", "ema_pullback", "vcp_breakout", "supertrend_flip", "bb_squeeze"}
+_HISTORY_PATTERNS = {"hps_alpha", "trendline_breakout", "ema_pullback", "vcp_breakout", "supertrend_flip", "bb_squeeze",
+                     *QUICK_LEVELS}
 
 
 def _is_session(d, extra=None) -> bool:
@@ -185,6 +189,11 @@ def _active_fo_symbols_and_refs(store: BacktestStore, base_t: Optional[int] = No
             "sma200_back": z(at("sma_200", b + 1 - STAGE2_SLOPE_BARS, col_idx)),
             "hist": hist,
             "tl_levels": tl_levels,
+            # The 7 stored sessions up to b (calendar rows, as the backtest reads them) for the quick setups
+            "quick_hist": (
+                {nm: [float(A[nm][t, col_idx]) for t in range(b - 6, b + 1)] for nm in QUICK_NAMES if nm in A}
+                if b >= 6 else None
+            ),
         }
     return sorted(set(symbols)), refs
 
@@ -332,6 +341,7 @@ def fetch_fo_live_snapshot(force: bool = False) -> Dict[str, Any]:
 
             # Today's values of the Phase 2 indicators: stored history + today's live bar, same formulas as the bundle
             p2: Dict[str, Any] = {}
+            quick: Optional[Dict[str, List[float]]] = None
             ema10 = ema21 = ema50_adj = sma200_adj = 0.0
             ret_63 = float("nan")
             hist = ref.get("hist")
@@ -353,12 +363,21 @@ def fetch_fo_live_snapshot(force: bool = False) -> Dict[str, Any]:
                     sma200_adj = (float(np.sum(h_c[-199:])) + close) / 200.0
                 if len(h_c) >= 63 and h_c[-63] > 0:
                     ret_63 = close / h_c[-63]
+                qh = ref.get("quick_hist")
+                if qh:
+                    today = quick_live_today(np.append(h_h, high_p), np.append(h_l, low_p),
+                                             np.append(h_c, close), np.append(h_v, vol))
+                    today.update({"adj_high": high_p, "adj_low": low_p, "adj_close": close, "adj_volume": vol,
+                                  "ema_10": ema10, "ema_21": ema21, "ema_50": ema50_adj,
+                                  "ema_63": roll(float(ref.get("store_ema63", 0.0)), 63)})
+                    quick = {nm: vals + [float(today.get(nm, float("nan")))] for nm, vals in qh.items()}
 
             def g(key: str, default: float = 0.0) -> float:
                 val = p2.get(key)
                 return float(val) if val is not None else default
 
             rows.append({
+                "_quick": quick,
                 "symbol": sym,
                 "open": round(open_p, 2),
                 "high": round(high_p, 2),
@@ -638,6 +657,37 @@ def scan_signals_for_config(
                 reason = f"BB Squeeze breakout above ₹{bb_u:,.2f}"
             elif close <= bb_u:
                 reason = f"In BB Squeeze, approaching upper band ₹{bb_u:,.2f}"
+
+        elif e.pattern in QUICK_LEVELS:
+            # The backtest's own rule (quick_setup_mask) on 8 rows: the 7 stored sessions, then today
+            q = r.get("_quick")
+            if not q:
+                continue
+            qa = {k: np.asarray(v, dtype=np.float64).reshape(-1, 1) for k, v in q.items()}
+            if bool(quick_setup_mask(qa, e.pattern, e.params, 7, 8)[0, 0]):
+                is_triggered = True
+            trigger_level = round(quick_setup_level(qa, e.pattern, e.params, 7, 0), 2)
+            ep_q = e.params
+            if e.pattern == "ma_crossover":
+                fast, slow = MA_LABELS[ep_q.fast_ma], MA_LABELS[ep_q.slow_ma]
+                reason = (f"{fast} crossed above {slow} (₹{trigger_level:,.2f})" if is_triggered
+                          else f"{fast} below {slow} at ₹{trigger_level:,.2f}")
+            elif e.pattern == "rsi_reversal":
+                reason = f"RSI(14) back above {ep_q.rsi_level:g} ({qa['rsi_14'][7, 0]:.1f})"
+            elif e.pattern == "macd_cross":
+                reason = "MACD crossed above its signal line"
+            elif e.pattern == "inside_bar_breakout":
+                name = "Inside bar" if ep_q.range_setup == "inside_bar" else "NR7"
+                if is_triggered:
+                    reason = f"{name} breakout above ₹{trigger_level:,.2f}"
+                else:
+                    qa["adj_close"][7, 0] = np.inf   # is yesterday a setup bar? (any close above it would trigger)
+                    if not bool(quick_setup_mask(qa, e.pattern, e.params, 7, 8)[0, 0]):
+                        continue
+                    reason = f"{name} set up yesterday; buy above ₹{trigger_level:,.2f}"
+            else:
+                reason = (f"{ep_q.vol_breakout_days}-day high breakout on {ep_q.vol_mult:g}× volume"
+                          if is_triggered else f"Approaching {ep_q.vol_breakout_days}-day high ₹{trigger_level:,.2f}")
 
         elif e.pattern == "custom_screen":
             sc = e.screen

@@ -46,6 +46,12 @@ WARMUP_SPLITS_CACHE_PATH = os.path.join(ROOT_DIR, "backtest_data", "nse_warmup",
 WARMUP_GAP_LO, WARMUP_GAP_HI = 0.75, 1.33
 # Bonus a:b multiplies the share count by (a+b)/b, so prices before the ex-date scale by b/(a+b).
 BONUS_FACTORS = sorted({1 / (a + 1) for a in range(1, 6)} | {b / (b + 1) for b in range(1, 6)})
+# One copy of the indicator formulas, shared with the engine's live scanner
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+from app.services.backtest_indicators import compute_ema_1d as _compute_ema_1d  # noqa: E402
+from app.services.backtest_indicators import compute_rsi_1d as _compute_rsi_1d  # noqa: E402
+
 OUT_DIR = os.path.join(BACKEND_DIR, "data", "backtest_bundle")
 
 # Point-in-time "Top 500 by trading value" universe (a stand-in for the Nifty 500, whose historical
@@ -242,26 +248,6 @@ def compute_top500_by_month(df_all: pd.DataFrame, sorted_months: List[Tuple[int,
     return out
 
 
-def _compute_rsi_1d(c: np.ndarray, period: int = 14) -> np.ndarray:
-    """Wilder's RSI on consecutive trading bars (TradingView's RSI)."""
-    out = np.full(len(c), np.nan, dtype=np.float32)
-    if len(c) <= period:
-        return out
-    d = np.diff(c.astype(np.float64))
-    up = np.where(d > 0, d, 0.0)
-    dn = np.where(d < 0, -d, 0.0)
-    au = up[:period].mean()
-    ad = dn[:period].mean()
-    def val(a_u, a_d):
-        return 100.0 if a_d == 0 else 100.0 - 100.0 / (1.0 + a_u / a_d)
-    out[period] = val(au, ad)
-    for i in range(period, len(d)):
-        au = (au * (period - 1) + up[i]) / period
-        ad = (ad * (period - 1) + dn[i]) / period
-        out[i + 1] = val(au, ad)
-    return out
-
-
 def _download_url(url: str, timeout: int = 12) -> Optional[bytes]:
     req = urllib.request.Request(url, headers=NSE_HEADERS)
     try:
@@ -371,22 +357,6 @@ def fetch_nifty50_benchmark(dates_str: List[str]) -> np.ndarray:
                        len(NIFTY50_FILLED_DATES), NIFTY50_FILLED_DATES[-1])
     s = pd.Series(aligned).ffill().bfill()
     return s.to_numpy(dtype=np.float32)
-
-
-def _compute_ema_1d(arr: np.ndarray, span: int) -> np.ndarray:
-    """Causal EMA matching pandas ewm(span=span, adjust=False).mean()."""
-    n = len(arr)
-    out = np.full(n, np.nan, dtype=np.float32)
-    if n == 0:
-        return out
-    alpha = 2.0 / (span + 1.0)
-    one_m = 1.0 - alpha
-    val = float(arr[0])
-    out[0] = val
-    for i in range(1, n):
-        val = alpha * float(arr[i]) + one_m * val
-        out[i] = val
-    return out
 
 
 def _compute_adx_1d(high: np.ndarray, low: np.ndarray, close: np.ndarray, period: int = 14) -> np.ndarray:

@@ -8,6 +8,9 @@ into `backend/data/backtest_bundle/` from existing mmapped OHLCV arrays:
   - vcp_tightness.npy Prior 10D range / Prior 50D range contraction ratio (float32)
   - bb_upper.npy      20-day Bollinger Upper Band (SMA20 + 2*STD20) (float32)
   - squeeze_on.npy    1.0 if Bollinger(20,2) was inside Keltner(20,1.5*ATR) in prior 3 bars (float32)
+  - sma_50.npy        50-day simple moving average of the close (float32)
+  - macd_line.npy     MACD (12, 26) line: EMA12 - EMA26 of the close (float32)
+  - macd_signal.npy   9-day EMA of the MACD line (float32)
 
 All arrays are strictly causal (zero lookahead), float32, ~7.3 MB each on disk,
 and 0 MB steady-state RAM when memory-mapped by FastAPI workers.
@@ -22,7 +25,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.services.backtest_indicators import (  # noqa: E402
-    _compute_atr_1d, _compute_supertrend_1d, _rolling_std_and_mean, squeeze_on_series, squeeze_raw, vcp_ratio_series,
+    _compute_atr_1d, _compute_supertrend_1d, macd_1d, sma_1d, _rolling_std_and_mean, squeeze_on_series, squeeze_raw, vcp_ratio_series,
 )
 
 BUNDLE_DIR = os.path.join(
@@ -46,6 +49,9 @@ def augment_bundle(bundle_dir: str = BUNDLE_DIR) -> None:
     vcp_tightness = np.full((T, N), np.nan, dtype=np.float32)
     bb_upper = np.full((T, N), np.nan, dtype=np.float32)
     squeeze_on = np.zeros((T, N), dtype=np.float32)
+    sma_50 = np.full((T, N), np.nan, dtype=np.float32)
+    macd_line = np.full((T, N), np.nan, dtype=np.float32)
+    macd_signal = np.full((T, N), np.nan, dtype=np.float32)
 
     for s in range(N):
         v_mask = valid[:, s] > 0
@@ -74,6 +80,12 @@ def augment_bundle(bundle_dir: str = BUNDLE_DIR) -> None:
         sq = squeeze_on_series(squeeze_raw(c_v, a14))
         squeeze_on[v_idx, s] = sq
 
+        # Quick setups: 50-day SMA (golden cross) and MACD (12, 26, 9)
+        sma_50[v_idx, s] = sma_1d(c_v, 50)
+        ml, ms = macd_1d(c_v)
+        macd_line[v_idx, s] = ml
+        macd_signal[v_idx, s] = ms
+
     outputs = {
         "atr_14.npy": atr_14,
         "st_10_3_dir.npy": st_10_3_dir,
@@ -81,6 +93,9 @@ def augment_bundle(bundle_dir: str = BUNDLE_DIR) -> None:
         "vcp_tightness.npy": vcp_tightness,
         "bb_upper.npy": bb_upper,
         "squeeze_on.npy": squeeze_on,
+        "sma_50.npy": sma_50,
+        "macd_line.npy": macd_line,
+        "macd_signal.npy": macd_signal,
     }
     total_mb = 0.0
     for fname, arr in outputs.items():

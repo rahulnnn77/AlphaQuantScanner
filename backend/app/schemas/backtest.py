@@ -1,5 +1,10 @@
 from typing import Any, Dict, List, Literal, Optional
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+MA_SPANS = {"ema_10": 10, "sma_20": 20, "ema_21": 21, "ema_50": 50, "sma_50": 50, "ema_63": 63, "sma_200": 200}
+MA_LABELS = {"ema_10": "10-day EMA", "sma_20": "20-day SMA", "ema_21": "21-day EMA", "ema_50": "50-day EMA",
+             "sma_50": "50-day SMA", "ema_63": "63-day EMA", "sma_200": "200-day SMA"}
 
 
 class EntryParams(BaseModel):
@@ -17,6 +22,14 @@ class EntryParams(BaseModel):
     # Phase 1 & 2 pattern params (EMA Pullback, VCP)
     pullback_ma: Literal["ema_10", "ema_21", "ema_50"] = "ema_21"
     vcp_max_tightness: float = Field(default=0.55, ge=0.15, le=0.95)
+    # Quick setups
+    fast_ma: Literal["ema_10", "sma_20", "ema_21", "ema_50", "sma_50"] = "sma_50"
+    slow_ma: Literal["ema_21", "ema_50", "sma_50", "ema_63", "sma_200"] = "sma_200"
+    rsi_level: float = Field(default=30.0, ge=10.0, le=50.0)
+    macd_zone: Literal["any", "below_zero", "above_zero"] = "any"
+    range_setup: Literal["inside_bar", "nr7"] = "inside_bar"
+    vol_breakout_days: int = Field(default=20, description="20 or 50: close above the prior N-day high")
+    vol_mult: float = Field(default=2.0, ge=1.2, le=5.0)
 
     @field_validator("lookback_days")
     @classmethod
@@ -26,6 +39,11 @@ class EntryParams(BaseModel):
             # Snap to nearest allowed discrete value
             return min(allowed, key=lambda x: abs(x - v))
         return v
+
+    @field_validator("vol_breakout_days")
+    @classmethod
+    def validate_vol_breakout_days(cls, v: int) -> int:
+        return 20 if v < 35 else 50
 
     @field_validator("pivot_k")
     @classmethod
@@ -69,6 +87,11 @@ class EntryConfig(BaseModel):
         "vcp_breakout",
         "supertrend_flip",
         "bb_squeeze",
+        "ma_crossover",
+        "rsi_reversal",
+        "macd_cross",
+        "inside_bar_breakout",
+        "volume_breakout",
     ] = "52w_high"
     # next_open: signal on the close, buy at the next morning's open.
     # buy_stop:  a stop order rests at the breakout level (known before the open) and fills during the
@@ -76,6 +99,12 @@ class EntryConfig(BaseModel):
     fill: Literal["next_open", "buy_stop"] = "next_open"
     params: EntryParams = Field(default_factory=EntryParams)
     screen: ScreenConfig = Field(default_factory=ScreenConfig)
+
+    @model_validator(mode="after")
+    def check_crossover_order(self) -> "EntryConfig":
+        if self.pattern == "ma_crossover" and MA_SPANS[self.params.fast_ma] >= MA_SPANS[self.params.slow_ma]:
+            raise ValueError("For a moving-average crossover the fast average must be shorter than the slow one.")
+        return self
 
 
 class FilterConfig(BaseModel):
@@ -264,7 +293,7 @@ class JobStatusResponse(BaseModel):
 
 class OptimizeGridConfig(BaseModel):
     """Parameter axes to sweep. Empty lists keep the corresponding value from base_config."""
-    patterns: List[Literal["52w_high", "trendline_breakout", "hps_alpha", "ema_pullback", "vcp_breakout", "supertrend_flip", "bb_squeeze"]] = Field(default_factory=list)
+    patterns: List[Literal["52w_high", "trendline_breakout", "hps_alpha", "ema_pullback", "vcp_breakout", "supertrend_flip", "bb_squeeze", "ma_crossover", "rsi_reversal", "macd_cross", "inside_bar_breakout", "volume_breakout"]] = Field(default_factory=list)
     lookback_days: List[int] = Field(default_factory=list)
     above_sma200: List[bool] = Field(default_factory=list)
     min_vol_ratio_20d: List[float] = Field(default_factory=list)
@@ -286,3 +315,84 @@ class AdminOptimizeRequest(BaseModel):
     validate_top_n: int = Field(default=10, ge=0, le=15)
     max_results: int = Field(default=50, ge=5, le=100)
     max_samples: int = Field(default=250, ge=25, le=500)
+
+
+# ------------------------------------------------------------------ Momentum Rotation
+class RotationScore(BaseModel):
+    """Momentum score = weighted sum of the stock's returns over the last 10, 20, 60 and 125 sessions."""
+    w10: float = Field(default=0.1, ge=0.0, le=1.0)
+    w20: float = Field(default=0.4, ge=0.0, le=1.0)
+    w60: float = Field(default=0.4, ge=0.0, le=1.0)
+    w125: float = Field(default=0.1, ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def some_weight(self) -> "RotationScore":
+        if self.w10 + self.w20 + self.w60 + self.w125 <= 0.0:
+            raise ValueError("Give at least one return period a weight above 0.")
+        return self
+
+
+class RotationFilters(BaseModel):
+    # RSI on the rebalance day's close: new buys need RSI >= rsi_buy; holdings are sold once below rsi_sell
+    rsi_period: int = Field(default=7, ge=2, le=50)
+    rsi_buy: float = Field(default=0.0, ge=0.0, le=100.0, description="0 = off")
+    rsi_sell: float = Field(default=0.0, ge=0.0, le=100.0, description="0 = off")
+    max_below_high_pct: float = Field(default=0.0, ge=0.0, le=50.0, description="within this % of the 52-week high; 0 = off")
+    min_days_since_high: int = Field(default=0, ge=0, le=250)
+    max_days_since_high: int = Field(default=0, ge=0, le=250, description="0 = off")
+    above_sma200: bool = False
+    min_price: float = Field(default=20.0, ge=0.0, le=100000.0)
+    min_avg_turnover_cr: float = Field(default=5.0, ge=0.0, le=10000.0)
+
+    @model_validator(mode="after")
+    def check_ranges(self) -> "RotationFilters":
+        if self.rsi_buy > 0 and self.rsi_sell > self.rsi_buy:
+            raise ValueError("The RSI sell level must be at or below the RSI buy level.")
+        if self.max_days_since_high and self.min_days_since_high > self.max_days_since_high:
+            raise ValueError("The minimum days since the 52-week high must be at or below the maximum.")
+        return self
+
+
+class RotationSchedule(BaseModel):
+    rebalance_months: int = Field(default=1, ge=1, le=12)
+    offset_months: int = Field(default=0, ge=0, le=11, description="shift the rebalance months; below rebalance_months")
+    top_n: int = Field(default=10, ge=1, le=50)
+    # A holding is kept while its rank stays within exit_rank (>= top_n); 0 = same as top_n
+    exit_rank: int = Field(default=0, ge=0, le=500)
+    stop_loss_pct: float = Field(default=0.0, ge=0.0, le=50.0, description="close below entry by this %, sold next open; 0 = off")
+
+    @model_validator(mode="after")
+    def check(self) -> "RotationSchedule":
+        if self.offset_months >= self.rebalance_months:
+            self.offset_months = self.offset_months % self.rebalance_months
+        if self.exit_rank and self.exit_rank < self.top_n:
+            raise ValueError("The rank a holding may fall to must be at least the number of stocks held.")
+        return self
+
+
+class RotationRegime(BaseModel):
+    """Checked on each rebalance day; when off, everything is sold and nothing is bought until it turns on."""
+    mode: Literal["none", "nifty_above_sma200", "nifty_above_ema50", "nifty_rsi", "nifty_near_high"] = "none"
+    rsi_level: float = Field(default=50.0, ge=1.0, le=99.0)
+    rsi_period: int = Field(default=14, ge=2, le=50)
+    max_below_high_pct: float = Field(default=10.0, ge=1.0, le=50.0)
+
+
+class RotationPortfolio(BaseModel):
+    initial_capital: float = Field(default=1000000.0, ge=10000.0, le=1000000000.0)
+    max_alloc_pct: float = Field(default=20.0, ge=1.0, le=100.0)
+    include_statutory_costs: bool = True
+    slippage_pct: float = Field(default=0.15, ge=0.0, le=2.0)
+    cash_interest_pct: float = Field(default=0.0, ge=0.0, le=15.0)
+
+
+class RotationRunRequest(BaseModel):
+    universe: Literal["NIFTY_FO_PIT", "TOP500_PIT"] = "TOP500_PIT"
+    start_date: str = Field(default="2020-06-01")
+    end_date: str = Field(default="2026-12-11")
+    benchmark: Literal["NIFTY50"] = "NIFTY50"
+    score: RotationScore = Field(default_factory=RotationScore)
+    filters: RotationFilters = Field(default_factory=RotationFilters)
+    schedule: RotationSchedule = Field(default_factory=RotationSchedule)
+    regime: RotationRegime = Field(default_factory=RotationRegime)
+    portfolio: RotationPortfolio = Field(default_factory=RotationPortfolio)

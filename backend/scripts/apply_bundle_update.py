@@ -31,6 +31,7 @@ REQUIRED_ARRAYS = [
     "rs_rank_63", "rs_rank_63_t500", "in_top500_pit", "lot_size", "rsi_14", "sma_20", "vol_sma_10",
     "in_fo_pit", "valid",
     "atr_14", "st_10_3_dir", "st_10_3_val", "vcp_tightness", "bb_upper", "squeeze_on",
+    "sma_50", "macd_line", "macd_signal",
 ]
 TL_FILES = [f"tl_events_k{k}_w120.npy" for k in (3, 5, 8)]
 

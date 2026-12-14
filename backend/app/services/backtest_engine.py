@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from app.schemas.backtest import BacktestPreset, BacktestRunRequest
+from app.schemas.backtest import MA_LABELS, MA_SPANS, BacktestPreset, BacktestRunRequest
 from app.services.backtest_rules import describe_rules
 
 logger = logging.getLogger(__name__)
@@ -44,6 +44,9 @@ PATTERN_ARRAYS = {
     "vcp_breakout": (("vcp_tightness", "vol_sma_10"), "VCP tightness"),
     "supertrend_flip": (("st_10_3_dir", "st_10_3_val"), "Supertrend (10,3)"),
     "bb_squeeze": (("squeeze_on", "bb_upper"), "Bollinger squeeze"),
+    "rsi_reversal": (("rsi_14",), "RSI(14)"),
+    "macd_cross": (("macd_line", "macd_signal"), "MACD (12, 26, 9)"),
+    "volume_breakout": (("vol_sma_20",), "20-day volume average"),
 }
 TRAIL_ARRAYS = {
     "atr_chandelier": (("atr_14",), "ATR(14)"),
@@ -123,6 +126,7 @@ class BacktestStore:
         for name in (
             "in_top500_pit", "rs_rank_63_t500", "lot_size", "rsi_14", "sma_20", "vol_sma_10",
             "atr_14", "st_10_3_dir", "st_10_3_val", "vcp_tightness", "bb_upper", "squeeze_on",
+            "sma_50", "macd_line", "macd_signal",
         ):
             path = os.path.join(self.bundle_dir, f"{name}.npy")
             if os.path.exists(path):
@@ -216,6 +220,65 @@ def screen_mask(arr: Dict[str, np.ndarray], a: int, b: int, scr: Any) -> np.ndar
         elif scr.breakout == "52W_HIGH":
             m &= c > arr["prior_high_252"][rows]
     return m
+
+
+QUICK_LEVELS = ("ma_crossover", "rsi_reversal", "macd_cross", "inside_bar_breakout", "volume_breakout")
+
+
+def quick_setup_mask(arr: Dict[str, np.ndarray], pattern: str, ep: Any, r0: int, r1: int) -> np.ndarray:
+    """
+    Signal rows r0..r1-1 for the quick setups, decided on each row's close with nothing from later rows.
+    The live scanner uses the same rules on today's bar (backtest_signals.scan_signals_for_config).
+    """
+    def cur(name: str) -> np.ndarray:
+        return np.asarray(arr[name][r0:r1], dtype=np.float64)
+
+    def back(name: str, k: int) -> np.ndarray:
+        return np.asarray(arr[name][r0 - k:r1 - k], dtype=np.float64)
+
+    with np.errstate(invalid="ignore"):
+        if pattern == "ma_crossover":
+            f0, s0, f1, s1 = cur(ep.fast_ma), cur(ep.slow_ma), back(ep.fast_ma, 1), back(ep.slow_ma, 1)
+            m = (f0 > s0) & (f1 <= s1)
+        elif pattern == "rsi_reversal":
+            r0_, r1_ = cur("rsi_14"), back("rsi_14", 1)
+            m = (r1_ < ep.rsi_level) & (r0_ >= ep.rsi_level)
+        elif pattern == "macd_cross":
+            ml, ms, ml1, ms1 = cur("macd_line"), cur("macd_signal"), back("macd_line", 1), back("macd_signal", 1)
+            m = (ml > ms) & (ml1 <= ms1)
+            if ep.macd_zone == "below_zero":
+                m &= ml < 0
+            elif ep.macd_zone == "above_zero":
+                m &= ml > 0
+        elif pattern == "inside_bar_breakout":
+            h1, l1 = back("adj_high", 1), back("adj_low", 1)
+            if ep.range_setup == "inside_bar":
+                setup = (h1 <= back("adj_high", 2)) & (l1 >= back("adj_low", 2))
+            else:  # NR7: yesterday's range was the narrowest of the last 7 days
+                rng1 = h1 - l1
+                older = np.min(np.stack([back("adj_high", k) - back("adj_low", k) for k in range(2, 8)]), axis=0)
+                setup = rng1 <= older
+            m = setup & (cur("adj_close") > h1)
+        elif pattern == "volume_breakout":
+            ph = f"prior_high_{ep.vol_breakout_days}"
+            m = ((cur("adj_close") > cur(ph)) & (back("adj_close", 1) <= back(ph, 1))
+                 & (cur("adj_volume") >= ep.vol_mult * cur("vol_sma_20")))
+        else:
+            m = np.zeros((r1 - r0, arr["adj_close"].shape[1]), dtype=bool)
+    return m & np.isfinite(cur("adj_close"))
+
+
+def quick_setup_level(arr: Dict[str, np.ndarray], pattern: str, ep: Any, t: int, s_i: int) -> float:
+    """The setup's reference price on the signal day (used to anchor a breakout-level stop)."""
+    if pattern == "ma_crossover":
+        v = float(arr[ep.slow_ma][t, s_i])
+    elif pattern == "inside_bar_breakout":
+        v = float(arr["adj_high"][t - 1, s_i])
+    elif pattern == "volume_breakout":
+        v = float(arr[f"prior_high_{ep.vol_breakout_days}"][t, s_i])
+    else:
+        v = float("nan")
+    return v if np.isfinite(v) and v > 0 else float(arr["adj_close"][t, s_i])
 
 
 _STORE = BacktestStore()
@@ -486,6 +549,21 @@ def _required_warmup_idx(store: BacktestStore, req: BacktestRunRequest) -> Tuple
     elif pattern == "bb_squeeze":
         if "bb_upper" in store.arrays:
             need("bb_upper", 1, "Bollinger Band squeeze")
+    elif pattern == "ma_crossover":
+        # +1: a cross compares today with yesterday. EMAs are seeded with the first close, so wait one span.
+        for key in (req.entry.params.fast_ma, req.entry.params.slow_ma):
+            if key in store.arrays:
+                need(key, (MA_SPANS[key] if key.startswith("ema") else 0) + 1, MA_LABELS[key])
+    elif pattern == "rsi_reversal":
+        need("rsi_14", 1, "RSI(14)")
+    elif pattern == "macd_cross":
+        if "macd_signal" in store.arrays:
+            need("macd_signal", 1, "MACD (12, 26, 9)")
+    elif pattern == "inside_bar_breakout":
+        need("adj_high", 7, "the last 7 daily ranges")
+    elif pattern == "volume_breakout":
+        need(f"prior_high_{req.entry.params.vol_breakout_days}", 1, f"{req.entry.params.vol_breakout_days}-day high")
+        need("vol_sma_20", 0, "20-day volume average")
     elif pattern == "custom_screen":
         scr = req.entry.screen
         # +1 everywhere: a signal is the first day the screen passes, so the day before must be testable too
@@ -655,7 +733,10 @@ def run_backtest(
             raise ValueError("This data bundle has no scanner indicators. Rebuild it with build_backtest_bundle.py.")
         if req.entry.screen.active_conditions() == 0:
             raise ValueError("The custom screen has no conditions. Set at least one, such as RSI or a moving average.")
-    for needed, label in (PATTERN_ARRAYS.get(pattern, ((), "")), TRAIL_ARRAYS.get(ex.trailing_ma, ((), ""))):
+    pattern_arrays = PATTERN_ARRAYS.get(pattern, ((), ""))
+    if pattern == "ma_crossover":
+        pattern_arrays = ((ep.fast_ma, ep.slow_ma), "moving average")
+    for needed, label in (pattern_arrays, TRAIL_ARRAYS.get(ex.trailing_ma, ((), ""))):
         if needed and any(nm not in arr for nm in needed):
             raise ValueError(
                 f"This data bundle has no {label} data. Run scripts/augment_phase2_indicators.py on the bundle."
@@ -875,6 +956,9 @@ def run_backtest(
                 sig_mask = elig & pat_mask
             else:
                 sig_mask = np.zeros((win_T, N), dtype=bool)
+
+        elif pattern in ("ma_crossover", "rsi_reversal", "macd_cross", "inside_bar_breakout", "volume_breakout"):
+            sig_mask = elig & quick_setup_mask(arr, pattern, ep, s_idx, e_idx + 1)
         else:
             sig_mask = np.zeros((win_T, N), dtype=bool)
     else:
@@ -1027,6 +1111,8 @@ def run_backtest(
             return float(adj_close[sig_t, s_i])
         if pattern == "custom_screen":
             return float(adj_close[sig_t, s_i])
+        if pattern in QUICK_LEVELS:
+            return quick_setup_level(arr, pattern, ep, sig_t, s_i)
         return float(adj_high[sig_t, s_i])
 
     def _pos_value(pos: Dict[str, Any], px: float) -> float:
