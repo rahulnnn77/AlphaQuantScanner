@@ -315,6 +315,18 @@
     .bt-mode-btn:hover { border-color: var(--accent-border); }
     .bt-mode-btn.on { border-color: var(--accent); background: var(--accent-soft); }
     .bt-mode-btn.on b { color: var(--accent); }
+    .rot-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+    .rot-preset {
+      text-align: left; background: var(--bg-card); border: 1px solid var(--line); border-radius: 9px;
+      padding: 7px 8px; cursor: pointer; transition: all 0.15s ease; color: var(--muted);
+    }
+    .rot-preset b { display: block; font-size: 11.5px; color: var(--ink-secondary); }
+    .rot-preset span { display: block; font-size: 10px; line-height: 1.3; margin-top: 2px; }
+    .rot-preset em { display: block; font-style: normal; font-family: var(--font-mono); font-size: 10px; margin-top: 4px; color: var(--ink-secondary); }
+    .rot-preset:hover { border-color: var(--accent-border); }
+    .rot-preset.on { border-color: var(--accent); background: var(--accent-soft); }
+    .rot-preset.on b { color: var(--accent); }
+    @media (max-width: 520px) { .rot-presets { grid-template-columns: 1fr; } }
     .rot-weights { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 2px 0 8px; }
     .rot-weights label { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; color: var(--muted); }
     .rot-weights .aq-input-num { width: 100%; }
@@ -2037,6 +2049,18 @@
         <!-- MOMENTUM ROTATION: replaces boxes 1 and 2 in rotation mode -->
         <div class="sbtcard" data-only="rotation" hidden>
           <div class="sbtcard-h"><span>1. Rank &amp; Rotate</span></div>
+          <div class="rot-presets" id="rotPresets">
+            <button type="button" class="rot-preset" data-preset="best">
+              <b>Best return</b><span>Top 500 · 20 stocks · long momentum · near 52w high</span><em>36.5% a year · worst drop −38%</em>
+            </button>
+            <button type="button" class="rot-preset" data-preset="steady">
+              <b>Steadiest</b><span>F&amp;O · 10 stocks · balanced momentum</span><em>30.3% a year · worst drop −29%</em>
+            </button>
+            <button type="button" class="rot-preset" data-preset="safe">
+              <b>Smallest drops</b><span>F&amp;O · 20 stocks · Nifty above 200-day avg</span><em>25.0% a year · worst drop −24%</em>
+            </button>
+          </div>
+          <div class="f-sub" style="margin:-2px 0 8px">Tested Jun 2020 – Dec 2026 with charges and slippage; the best of many settings tested, so expect less in practice.</div>
           <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;line-height:1.45">
             On the last trading day of each rebalance month, every stock gets a momentum score from its recent returns.
             The top scorers are bought at the next open; holdings that slip down the ranks are sold.
@@ -4115,7 +4139,44 @@
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
     }
 
+    // Settings from the Dec 2026 grid test (768 combinations); results quoted on the buttons
+    const ROT_PRESETS = {
+      best:   { uni: 'TOP500_PIT',   n: 20, w: [0, 20, 40, 40],  keep: 40, nearHigh: 25, regime: 'none' },
+      steady: { uni: 'NIFTY_FO_PIT', n: 10, w: [10, 40, 40, 10], keep: 20, nearHigh: 0,  regime: 'none' },
+      safe:   { uni: 'NIFTY_FO_PIT', n: 20, w: [10, 40, 40, 10], keep: 40, nearHigh: 25, regime: 'nifty_above_sma200' }
+    };
+
+    function applyRotationPreset(key) {
+      const p = ROT_PRESETS[key];
+      if (!p) return;
+      setUniverseUI(p.uni, true);
+      $('cfgMaxPos').value = String(p.n);
+      ['rotW10', 'rotW20', 'rotW60', 'rotW125'].forEach((id, i) => { $(id).value = p.w[i]; });
+      document.querySelectorAll('#rotFreqSegs .seg-btn').forEach(b => b.classList.toggle('on', b.dataset.months === '1'));
+      $('rotOffset').value = '0';
+      $('rotExitRank').value = p.keep;
+      $('rotStop').value = 0;
+      $('rotMaxAlloc').value = 20;
+      $('rotRsiPeriod').value = 7; $('rotRsiBuy').value = 0; $('rotRsiSell').value = 0;
+      $('rotNearHigh').value = p.nearHigh;
+      $('rotDaysMin').value = 0; $('rotDaysMax').value = 0;
+      $('rotAbove200').checked = false;
+      $('rotMinPrice').value = 20; $('rotMinTurn').value = 5;
+      $('rotRegime').value = p.regime;
+      syncSimplePillsFromFields();
+      syncRotationControls();
+      document.querySelectorAll('#rotPresets .rot-preset').forEach(b => b.classList.toggle('on', b.dataset.preset === key));
+      updateNLSummary();
+      setDirty(true);
+    }
+
     function initRotationUI() {
+      document.querySelectorAll('#rotPresets .rot-preset').forEach(b => b.addEventListener('click', () => applyRotationPreset(b.dataset.preset)));
+      // Any hand edit means the settings no longer match a preset
+      document.querySelectorAll('[data-only="rotation"] input, [data-only="rotation"] select, #uniSegs .seg-btn, #posSegs .seg-btn, #rotFreqSegs .seg-btn, #rotScoreSegs .seg-btn')
+        .forEach(el => el.addEventListener(el.tagName === 'BUTTON' ? 'click' : 'change', (ev) => {
+          if (ev.isTrusted) document.querySelectorAll('#rotPresets .rot-preset').forEach(b => b.classList.remove('on'));
+        }));
       document.querySelectorAll('#modeSegs .bt-mode-btn').forEach(b => b.addEventListener('click', () => setBtMode(b.dataset.mode)));
       document.querySelectorAll('#rotScoreSegs .seg-btn').forEach(b => b.addEventListener('click', () => {
         const w = b.dataset.w.split(',');
