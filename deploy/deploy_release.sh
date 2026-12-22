@@ -27,6 +27,7 @@ STAMP="$(date +%Y%m%d_%H%M%S)"
 # Paths relative to the project root. Server-side state files (backend/data/*.json, *.db) are never sent.
 FILES=(
   backend/app/api/backtest.py
+  backend/app/api/watchlist.py
   backend/app/schemas/backtest.py
   backend/app/services/backtest_engine.py
   backend/app/services/backtest_indicators.py
@@ -39,6 +40,7 @@ FILES=(
   backend/scripts/augment_phase2_indicators.py
   backend/scripts/build_backtest_bundle.py
   frontend/dist/backtest_lab.html
+  frontend/dist/backtest_tutorial.html
   frontend/dist/index.html
 )
 
@@ -57,14 +59,25 @@ remote "set -e; cd '$AQ_DEPLOY_APP_DIR'; test -f data/backtest_bundle/meta.json;
 LOCAL_END="$(python3 -c "import json;print(json.load(open('$ROOT/backend/data/backtest_bundle/meta.json'))['end_date'])")"
 echo "local bundle ends $LOCAL_END"
 FREE_MB="$(remote "df -Pm '$AQ_DEPLOY_APP_DIR' | tail -1 | awk '{print \$4}'")"
-# Needs room for one new copy of the bundle (the old one is kept as the rollback copy) plus a margin
-BUNDLE_MB="$(du -sm "$ROOT/backend/data/backtest_bundle" | cut -f1)"
-NEED_MB=$((BUNDLE_MB + 200))
+# Skip the bundle when the server already has the same one (same meta.json)
+LOCAL_META_MD5="$(md5 -q "$ROOT/backend/data/backtest_bundle/meta.json" 2>/dev/null || md5sum "$ROOT/backend/data/backtest_bundle/meta.json" | cut -d' ' -f1)"
+REMOTE_META_MD5="$(remote "md5sum '$AQ_DEPLOY_APP_DIR/data/backtest_bundle/meta.json' | cut -d' ' -f1")"
+SEND_BUNDLE=1
+[ "$LOCAL_META_MD5" = "$REMOTE_META_MD5" ] && SEND_BUNDLE=0
+# Sending the bundle needs room for one new copy (the old one is kept as the rollback copy) plus a margin
+if [ $SEND_BUNDLE -eq 1 ]; then
+  BUNDLE_MB="$(du -sm "$ROOT/backend/data/backtest_bundle" | cut -f1)"
+  NEED_MB=$((BUNDLE_MB + 200))
+else
+  NEED_MB=100
+  echo "server already has this bundle; it will not be sent"
+fi
 [ "$FREE_MB" -gt "$NEED_MB" ] || { echo "only ${FREE_MB} MB free on the server; need ${NEED_MB} MB"; exit 1; }
 echo "disk: ${FREE_MB} MB free, needs ${NEED_MB} MB"
 
 if [ $APPLY -eq 0 ]; then
-  step "Dry run: nothing changed. Would send ${#FILES[@]} code files and the bundle ending $LOCAL_END, then restart $SERVICE."
+  if [ $SEND_BUNDLE -eq 1 ]; then WHAT="${#FILES[@]} code files and the bundle ending $LOCAL_END"; else WHAT="${#FILES[@]} code files (no bundle)"; fi
+  step "Dry run: nothing changed. Would send $WHAT, then restart $SERVICE."
   exit 0
 fi
 
@@ -80,11 +93,13 @@ rollback() {
 }
 trap rollback ERR
 
+if [ $SEND_BUNDLE -eq 1 ]; then
 step "Sending the data bundle (checked and swapped in on the server)"
 rsync -az --partial -e "$RSH" "$ROOT/backend/scripts/apply_bundle_update.py" "$AQ_DEPLOY_SSH:$AQ_DEPLOY_APP_DIR/scripts/"
 remote "cd '$AQ_DEPLOY_APP_DIR/data' && mkdir -p backtest_bundle.incoming && cp -al backtest_bundle/. backtest_bundle.incoming/ 2>/dev/null; true"
 rsync -az --delete --partial -e "$RSH" "$ROOT/backend/data/backtest_bundle/" "$AQ_DEPLOY_SSH:$AQ_DEPLOY_APP_DIR/data/backtest_bundle.incoming/"
 remote "cd '$AQ_DEPLOY_APP_DIR' && $RPY scripts/apply_bundle_update.py --incoming data/backtest_bundle.incoming --live data/backtest_bundle --expect-end $LOCAL_END"
+fi
 
 step "Sending code"
 (cd "$ROOT" && rsync -azR -e "$RSH" "${FILES[@]}" "$AQ_DEPLOY_SSH:$REMOTE_ROOT/")

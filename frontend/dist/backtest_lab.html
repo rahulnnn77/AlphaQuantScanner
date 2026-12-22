@@ -1238,6 +1238,15 @@
     }
 
     /* ================= ADMIN STRATEGY OPTIMIZER ================= */
+    .howto-btn {
+      font-family: var(--font-sans); font-size: 12px; font-weight: 600;
+      padding: 6px 13px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent);
+      display: inline-flex; align-items: center; gap: 6px; transition: background .15s, border-color .15s;
+    }
+    .howto-btn span { font-size: 9px; }
+    .howto-btn:hover { border-color: var(--accent); }
+    .howto-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .opt-toggle-btn {
       font-family: var(--font-mono);
       font-size: 11px;
@@ -1537,6 +1546,299 @@
       color: var(--ink-secondary);
       margin: 10px 0 6px;
     }
+
+    /* ================= DESIGN LAYER (Dec 2026, AlphaQuant system) =================
+       Same type and colours as the rest of AlphaQuant: SF Pro / system sans, SF Mono for
+       small labels and figures, navy-slate ground, blue accent, teal gains, rose losses,
+       bordered 12px cards. Markup ids and JS hooks are unchanged. */
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "SF Pro", "Helvetica Neue", "Inter", Arial, sans-serif;
+      --font-mono: "SF Mono", SFMono-Regular, ui-monospace, "JetBrains Mono", Menlo, monospace;
+      --bg: #0A0E17; --bg-subtle: #0F1523; --bg-card: #0F1523; --bg-inner: #131B2E; --bg-sub: #131B2E; --bg-hover: #172036;
+      --ink: #F1F5F9; --ink-secondary: #CBD5E1; --muted: #94A3B8; --muted-light: #7C8BA1;
+      --line: #1E293B; --line-soft: #18223A; --line-strong: #2A374F;
+      --green: #10B981; --green-bg: rgba(16,185,129,.12); --green-border: rgba(16,185,129,.32);
+      --red: #F43F5E; --red-bg: rgba(244,63,94,.12); --red-border: rgba(244,63,94,.32);
+      --amber: #F59E0B; --amber-bg: rgba(245,158,11,.12); --amber-border: rgba(245,158,11,.32);
+      --accent: #3B82F6; --accent-soft: rgba(59,130,246,.12); --accent-border: rgba(59,130,246,.42);
+      --on-accent: #FFFFFF;
+      --btn: #F1F5F9; --on-btn: #0A0E17;
+      --shadow-card: none;
+      --r: 8px; --rc: 12px;
+    }
+    html.aq-bt-light, html.aq-bt-light body {
+      --bg: #FFFFFF; --bg-subtle: #FFFFFF; --bg-card: #FFFFFF; --bg-inner: #F5F7FA; --bg-sub: #F5F7FA; --bg-hover: #F1F5F9;
+      --ink: #161E29; --ink-secondary: #334155; --muted: #64748B; --muted-light: #64748B;
+      --line: #E2E8F0; --line-soft: #EEF2F6; --line-strong: #D5DCE5;
+      --green: #0F766E; --green-bg: rgba(15,118,110,.10); --green-border: rgba(15,118,110,.28);
+      --red: #BE123C; --red-bg: rgba(190,18,60,.10); --red-border: rgba(190,18,60,.28);
+      --amber: #B45309; --amber-bg: rgba(180,83,9,.12); --amber-border: rgba(180,83,9,.30);
+      --accent: #0369A1; --accent-soft: rgba(3,105,161,.10); --accent-border: rgba(3,105,161,.30);
+      --on-accent: #FFFFFF;
+      --btn: #161E29; --on-btn: #F8FAFC;
+    }
+    /* White page in light mode; beats the light-mode styles the main site injects into this frame */
+    html.aq-bt-light:root, html.aq-bt-light:root body { background: #FFFFFF !important; }
+    html.aq-bt-light body .bt-res, html.aq-bt-light body .bt-panel, html.aq-bt-light body .bt-card,
+    html.aq-bt-light body .opt-panel, html.aq-bt-light body .sig-card, html.aq-bt-light body .preset-card:not(.active),
+    html.aq-bt-light body .bt-chart-card, html.aq-bt-light body .bt-table-card, html.aq-bt-light body .bt-config-card,
+    html.aq-bt-light body table, html.aq-bt-light body .bt-kpi-item, html.aq-bt-light body .bt-net, html.aq-bt-light body .bt-rules {
+      background: #FFFFFF !important; border-color: var(--line) !important; box-shadow: 0 1px 2px rgba(15,23,42,.04) !important;
+    }
+    html.aq-bt-light body .cond-box, html.aq-bt-light body .cost-item, html.aq-bt-light body .bt-metric,
+    html.aq-bt-light body .bt-assump, html.aq-bt-light body .bt-chip { background: #F5F7FA !important; border-color: var(--line) !important; }
+    html.aq-bt-light body details.adv-details { background: none !important; }
+    html.aq-bt-light body .bt-disclosure-pill { background: #FFFFFF !important; border-color: var(--line) !important; }
+    html.aq-bt-light body .aq-table thead th { background: #F5F7FA !important; }
+    html.aq-bt-light body tbody tr:hover { background: #F5F7FA !important; }
+    body { font-size: 14.5px; line-height: 1.55; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; }
+    .bt-container { max-width: 1400px; padding: 28px 28px 64px; }
+    .pos, .neg, .bt-kpi-val, .bt-bignum, .bt-net-val, .aq-table td.num { font-variant-numeric: tabular-nums; }
+
+    /* Small uppercase mono labels, as on the AlphaQuant ticker and HPS pages */
+    .bt-kicker, .bt-res-eyebrow, .bt-kpi-lbl, .bt-net-lbl, .preset-tag, .sbtcard-badge, .modal-sub, .audit-lbl,
+    .aq-table thead th, .hm-table th, .yr-table th, .bt-rules h4, .opt-badge, .opt-box-h, .rot-col h5, .sig-sec-title, .setup-viz-title {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+    }
+
+    /* Header */
+    .bt-header { align-items: flex-end; gap: 16px 32px; margin-bottom: 22px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+    .bt-kicker { margin-bottom: 10px; color: var(--accent); }
+    .bt-header h1 { font-size: clamp(28px, 2.6vw, 38px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; max-width: 22ch; color: var(--ink); }
+    .bt-header p { font-size: 15.5px; line-height: 1.55; color: var(--muted); margin-top: 10px; max-width: 64ch; }
+    .bt-header-meta { gap: 8px; justify-content: flex-end; align-items: center; }
+    .bt-pill, .bt-pill.accent, .bt-pill.green { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: .04em; color: var(--ink-secondary); background: var(--bg-card); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; line-height: 1.3; }
+    .bt-pill.green { color: var(--green); border-color: var(--green-border); background: var(--green-bg); }
+    .howto-btn, .opt-toggle-btn { height: 38px; padding: 0 15px; margin-right: 8px; border-radius: var(--r); font-family: var(--font-sans); font-size: 13.5px; font-weight: 600; letter-spacing: -0.005em; display: inline-flex; align-items: center; gap: 8px; background: var(--bg-card); color: var(--ink); border: 1px solid var(--line-strong); }
+    .howto-btn:hover, .opt-toggle-btn:hover, .opt-toggle-btn.open { background: var(--bg-hover); border-color: var(--accent-border); color: var(--ink); }
+    .howto-btn span { font-size: 10px; }
+
+    /* Presets: bordered cards, the chosen one outlined in blue */
+    .preset-strip { gap: 12px; margin: 0 0 24px; border: 0; }
+    .preset-card, .preset-card:hover { background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--rc); padding: 16px 18px; gap: 6px; transform: none; box-shadow: none; transition: border-color .15s, background .15s; }
+    .preset-card:hover { border-color: var(--line-strong); background: var(--bg-hover); }
+    .preset-card.active { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .preset-card.active .preset-title { color: var(--ink); }
+    .preset-card.active .preset-desc { color: var(--ink-secondary); opacity: 1; }
+    .preset-card.active .preset-tag { color: var(--accent); }
+    .preset-title { font-size: 15.5px; font-weight: 600; letter-spacing: -0.015em; color: var(--ink); }
+    .preset-tag { background: none; border: 0; padding: 0; }
+    .preset-desc { font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+
+    /* Layout + cards */
+    .bt-grid { grid-template-columns: minmax(0, 410px) minmax(0, 1fr); gap: 24px; }
+    .bt-card { background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--rc); padding: 20px; box-shadow: none; }
+    .bt-builder-sticky { top: 16px; }
+    .bt-card-head { padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+    .bt-card-title { font-family: var(--font-sans); font-size: 17px; font-weight: 600; letter-spacing: -0.02em; text-transform: none; color: var(--ink); }
+    .sbtcard-badge { background: none; border: 0; padding: 0; }
+    .bt-res, .bt-panel, .opt-panel, .sig-card { background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--rc); box-shadow: none; padding: 22px; }
+    .bt-right { gap: 20px; }
+
+    /* Mode switch: segmented control */
+    .bt-mode { gap: 4px; margin: 0 0 18px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-inner); overflow: hidden; }
+    .bt-mode-btn, .bt-mode-btn:hover { background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 10px 12px; box-shadow: none; }
+    .bt-mode-btn + .bt-mode-btn { border-left: 1px solid transparent; }
+    .bt-mode-btn b { font-size: 14px; font-weight: 600; color: var(--ink-secondary); }
+    .bt-mode-btn span { font-size: 12.5px; line-height: 1.4; margin-top: 3px; color: var(--muted); }
+    .bt-mode-btn:hover b { color: var(--ink); }
+    .bt-mode-btn.on { background: var(--bg-card); border-color: var(--line-strong); box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+    .bt-mode-btn.on b { color: var(--ink); }
+    .bt-mode-btn.on span { color: var(--muted); opacity: 1; }
+
+    .nl-summary { font-size: 14.5px; line-height: 1.6; padding: 12px 14px; margin-bottom: 16px; border: 1px solid var(--accent-border); border-radius: var(--r); background: var(--accent-soft); color: var(--ink-secondary); }
+    .bt-mystrats { gap: 8px; margin: 0 0 8px; }
+    .bt-mystrats select, .bt-savebox input { height: 38px; padding: 0 10px; border-radius: var(--r); font-size: 13.5px; background: var(--bg); border: 1px solid var(--line-strong); }
+    .bt-sig-actions { gap: 8px; margin: 0; }
+    .sig-alert-btn, .sig-scan-btn { height: 38px; font-family: var(--font-sans); font-size: 13px; font-weight: 600; border-radius: var(--r); background: var(--bg); color: var(--ink); border: 1px solid var(--line-strong); }
+    .sig-scan-btn:hover, .sig-alert-btn:hover { border-color: var(--accent-border); background: var(--bg-hover); }
+    .sig-alert-btn.on { background: var(--green-bg); color: var(--green); border-color: var(--green-border); }
+
+    /* Builder sections */
+    .sbtcard { background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 16px 0 2px; margin-top: 18px; }
+    .sbtcard-h { font-family: var(--font-sans); font-size: 15px; font-weight: 600; letter-spacing: -0.015em; text-transform: none; color: var(--ink); margin-bottom: 10px; }
+    .setup-viz-box { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px 10px; margin-bottom: 12px; }
+    .setup-viz-toggle { font-family: var(--font-sans); font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; min-height: 28px; }
+    .setup-viz-toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .f-row { gap: 14px; padding: 10px 0; min-height: 52px; }
+    .f-row + .f-row { border-top: 1px solid var(--line-soft); }
+    .f-lbl { font-size: 14px; font-weight: 500; color: var(--ink); }
+    .f-sub { font-size: 12.5px; line-height: 1.4; color: var(--muted); margin-top: 2px; }
+    .f-ctrl { flex-shrink: 0; }
+
+    /* Controls */
+    .aq-select, .aq-input { height: 36px; padding: 0 10px; font-size: 13.5px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line-strong); color: var(--ink); }
+    .aq-select, .aq-input:not(.aq-input-num):not(.aq-input-date) { font-family: var(--font-sans); }
+    .aq-input-num, .aq-input-date { font-family: var(--font-mono); }
+    .aq-select:hover, .aq-input:hover { border-color: var(--muted-light); }
+    .aq-select:focus, .aq-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+    .aq-input-num { width: 78px; }
+    .aq-input-date { width: 138px; font-size: 12.5px; }
+    .aq-check { width: 17px; height: 17px; accent-color: var(--accent); }
+    .seg-row { gap: 6px; }
+    .seg-btn { min-height: 32px; padding: 0 12px; font-family: var(--font-sans); font-size: 13px; font-weight: 500; border-radius: var(--r); background: var(--bg); color: var(--ink-secondary); border: 1px solid var(--line-strong); }
+    .seg-btn:hover { color: var(--ink); border-color: var(--accent-border); }
+    .seg-btn.on, html.aq-bt-light body .seg-btn.on, .opt-chip.on, html.aq-bt-light body .opt-chip.on { background: var(--accent-soft) !important; border-color: var(--accent) !important; color: var(--accent) !important; font-weight: 600; }
+    .scr-grid label, .rot-weights label { font-size: 12.5px; }
+    .fut-hint { font-size: 12.5px; }
+    details.adv-details { padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; margin-top: 16px; }
+    details.adv-details summary { min-height: 44px; font-size: 14px; font-weight: 600; color: var(--ink); }
+    details.adv-details summary::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); margin: -3px 2px 0 10px; flex: none; }
+    details.adv-details[open] summary::after { transform: rotate(-135deg); margin-top: 3px; }
+    details.adv-details[open] { padding-bottom: 8px; }
+    .cost-item { font-family: var(--font-mono); font-size: 12px; padding: 7px 10px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line-soft); }
+
+    .rot-presets { grid-template-columns: 1fr; gap: 8px; border: 0; }
+    .rot-preset, .rot-preset:hover { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 11px 12px; }
+    .rot-preset:hover { border-color: var(--line-strong); background: var(--bg-hover); }
+    .rot-preset.on { background: var(--accent-soft); border-color: var(--accent); }
+    .rot-preset b { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+    .rot-preset span { font-size: 12.5px; margin-top: 3px; color: var(--muted); }
+    .rot-preset em { font-size: 12px; font-family: var(--font-mono); font-weight: 600; margin-top: 5px; color: var(--green); font-style: normal; }
+    .rot-preset.on b { color: var(--ink); } .rot-preset.on span { color: var(--ink-secondary); opacity: 1; }
+    .rot-head { font-size: 13.5px; }
+    .rot-pill { font-family: var(--font-mono); font-size: 11.5px; }
+    .rot-chip { font-family: var(--font-mono); font-size: 11.5px; padding: 3px 8px; border-radius: 6px; }
+
+    /* Run */
+    .run-bar { margin-top: 20px; gap: 8px; }
+    .dirty-banner { font-family: var(--font-sans); font-size: 13px; padding: 9px 12px; border-radius: var(--r); }
+    .bt-run-btn, html.aq-bt-light .bt-run-btn { height: 48px; padding: 0 18px; border-radius: 10px; border: 0 !important; font-family: var(--font-sans); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; background: var(--btn) !important; color: var(--on-btn) !important; box-shadow: none !important; transition: opacity .15s; }
+    .bt-run-btn:hover:not(:disabled) { opacity: .88; }
+    .bt-run-btn .spinner, html.aq-bt-light .bt-run-btn .spinner { border-color: color-mix(in srgb, var(--on-btn) 30%, transparent); border-top-color: var(--on-btn); }
+
+    /* Results */
+    .bt-res-top { gap: 20px; margin-bottom: 18px; align-items: flex-end; }
+    .bt-res-eyebrow { margin-bottom: 10px; }
+    .bt-hero { gap: 12px; align-items: baseline; }
+    .bt-hero-from { font-family: var(--font-mono); font-size: 15px; font-weight: 500; color: var(--muted); }
+    .bt-bignum, html.aq-bt-light .bt-bignum { font-family: var(--font-sans); font-size: clamp(36px, 3.6vw, 52px); font-weight: 600; letter-spacing: -0.035em; line-height: 1; background: none; color: var(--ink) !important; padding: 0; }
+    .bt-mult, .bt-mult.neg { font-family: var(--font-mono); font-size: 13px; font-weight: 600; padding: 4px 9px; border-radius: 999px; border: 1px solid; }
+    .bt-mult { color: var(--green); background: var(--green-bg); border-color: var(--green-border); }
+    .bt-mult.neg { color: var(--red); background: var(--red-bg); border-color: var(--red-border); }
+    .bt-hero-sub { font-size: 15px; margin-top: 12px; color: var(--ink-secondary); }
+    .bt-net { text-align: right; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+    .bt-net-val { font-family: var(--font-sans); font-size: 26px; font-weight: 600; letter-spacing: -0.025em; margin-top: 4px; }
+    .bt-disclosure-bar { gap: 6px; margin: 0 0 14px; }
+    .bt-disclosure-pill, html.aq-bt-light .bt-disclosure-pill { font-family: var(--font-mono); font-size: 11px; letter-spacing: .02em; color: var(--muted) !important; background: var(--bg) !important; border: 1px solid var(--line) !important; border-radius: 999px; padding: 4px 10px; }
+    .bt-actions { gap: 8px; margin: 0 0 4px; }
+    .bt-act-msg { font-size: 13px; }
+    .bt-funnel { font-size: 14.5px; line-height: 1.7; margin: 16px 0 18px; max-width: 95ch; color: var(--ink-secondary); }
+    .bt-notes { font-size: 13.5px; }
+    .bt-share-banner { font-size: 13.5px; border-radius: var(--r); padding: 12px 14px; }
+
+    .btn-outline { min-height: 34px; padding: 0 13px; font-family: var(--font-sans); font-size: 13px; font-weight: 600; border-radius: var(--r); background: var(--bg); color: var(--ink); border: 1px solid var(--line-strong); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn-outline:hover { border-color: var(--accent-border); background: var(--bg-hover); color: var(--ink); }
+    .btn-outline[hidden] { display: none; }
+    .btn-outline:disabled { opacity: .45; cursor: not-allowed; }
+
+    /* KPI tiles */
+    .bt-kpi { gap: 10px; border: 0; }
+    .bt-kpi-item, html.aq-bt-light .bt-kpi-item { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 13px 14px; }
+    .bt-kpi-lbl { margin-bottom: 6px; }
+    .bt-kpi-val { font-family: var(--font-sans); font-size: clamp(18px, 1.5vw, 23px); font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; }
+    #kpiAvgWL { font-size: clamp(15px, 1.15vw, 19px); white-space: nowrap; }
+    .bt-kpi-sub { font-family: var(--font-sans); font-size: 12px; color: var(--muted); margin-top: 4px; white-space: normal; overflow: visible; line-height: 1.4; }
+
+    .bt-rules { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); margin-top: 18px; padding: 0 16px; }
+    .bt-rules > summary { padding: 12px 0; font-size: 14.5px; font-weight: 600; min-height: 46px; }
+    .bt-rules > summary::after { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); text-decoration: none; }
+    .bt-rules-grid { padding: 0 0 10px; gap: 0 28px; }
+    .bt-rules h4 { margin: 8px 0 4px; }
+    .bt-rule { padding: 8px 0; border-bottom-color: var(--line-soft); }
+    .bt-rule summary { font-size: 13.5px; }
+    .bt-rule p { font-size: 13px; }
+
+    /* Panels, tabs, charts */
+    .panel-head { margin-bottom: 16px; }
+    .view-tabs { background: var(--bg-inner); border: 1px solid var(--line); border-radius: 10px; padding: 4px; gap: 2px; }
+    .view-tab, .view-tab:hover { background: none; border: 1px solid transparent; border-radius: 7px; min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; color: var(--muted); box-shadow: none; }
+    .view-tab:hover { color: var(--ink); }
+    .view-tab.active { background: var(--bg-card); border-color: var(--line-strong); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+    .panel-head .seg-row .seg-btn, .panel-head .btn-outline { min-height: 32px; }
+    .chart-legend { font-family: var(--font-mono); font-size: 11.5px; padding: 0 0 8px; background: none; border: 0; border-radius: 0; }
+    .eq-svg text, .rb-svg text { font-size: 11.5px; font-family: var(--font-mono); }
+    .eq-svg .eq-end { font-size: 12px; }
+    .eq-foot { font-size: 13.5px; margin-top: 10px; }
+    .rb-idle, .rb-block .rb-sub { font-size: 13.5px; }
+    .rb-stage, .rb-read { font-family: var(--font-mono); font-size: 12px; }
+    .rb-verdicts { gap: 0; border-top: 1px solid var(--line); }
+    .rb-verdicts li { font-size: 14px; padding: 11px 0; border-radius: 0; background: none; border-bottom: 1px solid var(--line-soft); }
+    .rb-check small { font-family: var(--font-mono); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+    .rb-block { border-radius: 10px; padding: 16px; }
+    .rb-block h4 { font-size: 14.5px; font-weight: 600; }
+    .rb-table { font-size: 12.5px; }
+
+    /* Tables */
+    .table-wrap { border: 1px solid var(--line); border-radius: 10px; overflow: auto; }
+    .aq-table { font-size: 13px; }
+    .aq-table thead th, html.aq-bt-light .aq-table thead th { background: var(--bg-inner) !important; padding: 10px 12px; border-bottom: 1px solid var(--line) !important; position: sticky; top: 0; z-index: 1; color: var(--muted) !important; }
+    .aq-table tbody td { padding: 9px 12px; border-bottom: 1px solid var(--line-soft); }
+    .aq-table td.num { font-family: var(--font-mono); font-size: 12.5px; }
+    .aq-table tbody tr:hover { background: var(--bg-hover); }
+    .reason-pill { font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+    .delist-tag { font-family: var(--font-mono); font-size: 10.5px; border-radius: 999px; }
+    .pagination-bar { font-family: var(--font-mono); font-size: 12px; margin-top: 14px; }
+    .trade-controls { gap: 10px; margin-bottom: 14px; }
+    .hm-table { font-size: 12.5px; font-family: var(--font-mono); }
+    .hm-table th, .yr-table th { background: none; }
+    .hm-table th, .hm-table td { border-color: var(--line-soft); }
+    .yr-table { font-size: 13px; }
+    .yr-table th { border-bottom: 1px solid var(--line); }
+
+    /* Banners, optimizer, signals */
+    .err-banner { border-radius: var(--r); font-size: 13.5px; padding: 12px 16px; }
+    .opt-panel { margin-bottom: 20px; }
+    .opt-title { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
+    .opt-sub { font-size: 13px; }
+    .opt-badge { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
+    .opt-box, .opt-bar, .opt-prog-wrap { border-radius: var(--r); background: var(--bg); }
+    .opt-axis-lbl { font-size: 12.5px; }
+    .opt-chip { font-family: var(--font-mono); font-size: 11.5px; padding: 4px 9px; border-radius: 999px; background: var(--bg); }
+    .opt-load-btn { font-family: var(--font-sans); font-size: 12.5px; font-weight: 600; padding: 5px 10px; border-radius: var(--r); background: var(--bg); color: var(--accent); border-color: var(--accent-border); }
+    .opt-load-btn:hover { background: var(--accent-soft); }
+    .opt-prog-fill { background: var(--accent); }
+    .opt-split-pill { font-family: var(--font-mono); font-size: 11px; border-radius: 999px; }
+
+    /* Trade replay pop-up */
+    .modal-card { border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 30px 80px -30px rgba(0,0,0,.6); }
+    .modal-head { padding: 16px 20px; background: var(--bg-card); }
+    .modal-title { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+    .modal-audit { padding: 14px 20px; gap: 10px; }
+    .audit-val { font-size: 14px; font-family: var(--font-mono); }
+    .modal-body { padding: 16px 20px 20px; }
+    .walk-story li { font-size: 13.5px; border-radius: var(--r); padding: 10px 12px; }
+    .walk-hint, .modal-legend { font-family: var(--font-mono); font-size: 11.5px; }
+
+    /* Live signal rows open a chart */
+    .sig-row { cursor: pointer; }
+    .sig-sym { font-family: var(--font-mono); font-weight: 700; font-size: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--accent-border); text-underline-offset: 3px; }
+    .sig-sym:hover { text-decoration-color: var(--accent); }
+
+    /* Focus + motion */
+    button:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation-duration: .01ms !important; } }
+
+    @media (max-width: 1180px) {
+      .bt-container { padding: 22px 20px 52px; }
+      .bt-grid { grid-template-columns: 1fr; }
+      .bt-header-meta { justify-content: flex-start; }
+    }
+    @media (max-width: 900px) {
+      .preset-strip { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 680px) {
+      .bt-container { padding: 18px 14px 40px; }
+      .preset-strip { grid-template-columns: 1fr; gap: 8px; }
+      .bt-header h1 { font-size: 27px; }
+      .bt-header p { font-size: 14.5px; }
+      .bt-card, .bt-res, .bt-panel, .opt-panel, .sig-card { padding: 16px 14px; }
+      .bt-bignum { font-size: 34px; }
+      .bt-res-top > .bt-net { width: 100%; text-align: left; }
+      .bt-kpi { gap: 8px; }
+      .bt-mode-btn span { display: none; }
+      .view-tabs { overflow-x: auto; flex-wrap: nowrap; }
+    }
   </style>
 </head>
 <body>
@@ -1544,10 +1846,12 @@
     <!-- HEADER -->
     <header class="bt-header">
       <div>
-        <h1>Backtester</h1>
-        <p>Test "What If" stock setups across real historical Nifty F&amp;O stocks (2020–2026) with brokerage &amp; taxes included.</p>
+        
+        <h1>Strategy Backtester</h1>
+        <p>Replay any setup day by day on point-in-time Nifty F&amp;O and Top 500 stocks from 2020 to today, with brokerage, taxes and slippage included.</p>
       </div>
       <div class="bt-header-meta">
+        <button type="button" class="howto-btn" id="howtoBtn" onclick="openHowTo()" aria-haspopup="dialog"><span aria-hidden="true">▶</span> How it works</button>
         <button type="button" class="opt-toggle-btn" id="adminOptToggleBtn" style="display:none" onclick="toggleAdminOptimizer()">Admin Optimizer</button>
         <span class="bt-pill green" id="hdrUniversePill">Nifty F&amp;O Stocks · No Hindsight Bias</span>
         <span class="bt-pill" id="hdrDatePill">2020–2026 Daily</span>
@@ -2439,7 +2743,7 @@
           </div>
           <button type="button" class="bt-run-btn" id="runBtn" onclick="runBacktest()">
             <span class="spinner"></span>
-            <span id="runBtnText">RUN BACKTEST</span>
+            <span id="runBtnText">Run backtest</span>
           </button>
         </div>
       </aside>
@@ -2468,7 +2772,7 @@
           <div class="bt-share-banner" id="shareBanner" hidden></div>
           <div class="bt-res-top">
             <div>
-              <div class="bt-res-eyebrow" id="resEyebrow">SELECT A PRESET OR RUN SIMULATION</div>
+              <div class="bt-res-eyebrow" id="resEyebrow">Pick a preset or press Run</div>
               <div class="bt-hero">
                 <span class="bt-hero-from" id="resHeroFrom">₹10,00,000 →</span>
                 <span class="bt-bignum" id="resHeroValue">₹10,00,000</span>
@@ -2476,9 +2780,9 @@
               </div>
               <div class="bt-hero-sub" id="resHeroSub"></div>
             </div>
-            <div style="text-align:right">
-              <div style="font-size:10.5px;font-weight:700;color:var(--muted);font-family:var(--font-mono)">NET PROFIT (POST-COSTS)</div>
-              <div id="resNetProfit" style="font-family:var(--font-mono);font-size:19px;font-weight:700;color:var(--green)">+₹0</div>
+            <div class="bt-net">
+              <div class="bt-net-lbl">Net profit after costs</div>
+              <div id="resNetProfit" class="bt-net-val" style="color:var(--green)">+₹0</div>
             </div>
           </div>
 
@@ -3796,10 +4100,10 @@
       btn.disabled = true;
       btn.classList.add('loading');
       const t0 = performance.now();
-      btnTxt.textContent = 'RUNNING... 0.0s';
+      btnTxt.textContent = 'Running… 0.0s';
       clearInterval(timerHandle);
       timerHandle = setInterval(() => {
-        btnTxt.textContent = `RUNNING... ${((performance.now() - t0) / 1000).toFixed(1)}s`;
+        btnTxt.textContent = `Running… ${((performance.now() - t0) / 1000).toFixed(1)}s`;
       }, 100);
 
       try {
@@ -3830,7 +4134,7 @@
         clearInterval(timerHandle);
         btn.disabled = false;
         btn.classList.remove('loading');
-        btnTxt.textContent = 'RUN BACKTEST';
+        btnTxt.textContent = 'Run backtest';
       }
     }
 
@@ -3850,6 +4154,67 @@
       const u = lastResult && lastResult.meta && lastResult.meta.universe;
       return u === 'TOP500_PIT' ? 'Left Top 500' : 'Left F&O';
     }
+
+    // ---- Beginner walkthrough pop-up ----
+    // The lab is usually embedded in the main site as a tall, non-scrolling frame, so a pop-up
+    // inside this page would open off-screen. Draw it on the top page instead (same origin).
+    let howtoLastFocus = null;
+    function howtoHost() {
+      try { if (window.parent !== window && window.parent.document && window.parent.document.body) return window.parent; } catch (e) {}
+      return window;
+    }
+    function howtoEls() {
+      const host = howtoHost(), doc = host.document;
+      let ov = doc.getElementById('aqHowtoOverlay');
+      if (!ov) {
+        ov = doc.createElement('div');
+        ov.id = 'aqHowtoOverlay';
+        ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'How the Strategy Lab works');
+        ov.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;background:rgba(4,7,14,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:16px;box-sizing:border-box;';
+        ov.innerHTML =
+          '<div data-howto-dialog style="position:relative;width:min(1120px,100%);height:min(700px,calc(100vh - 32px));background:#0A0E17;border:1px solid rgba(255,255,255,.08);border-radius:20px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.55);">' +
+            '<button type="button" data-howto-close aria-label="Close the walkthrough" style="position:absolute;top:10px;right:10px;z-index:2;width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#CBD5E1;font-size:18px;line-height:1;cursor:pointer;">×</button>' +
+            '<iframe data-howto-frame title="How the Strategy Lab works" style="width:100%;height:100%;border:0;display:block;"></iframe>' +
+          '</div>';
+        doc.body.appendChild(ov);
+        ov.addEventListener('click', (e) => { if (e.target === ov) closeHowTo(); });
+        ov.querySelector('[data-howto-close]').addEventListener('click', closeHowTo);
+        doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHowTo(); });
+        host.addEventListener('message', (e) => {
+          if (e.origin !== window.location.origin) return;
+          if (e.data === 'aq-howto-close') closeHowTo();
+          else if (e.data && e.data.aqHowtoHeight) {
+            ov.querySelector('[data-howto-dialog]').style.height = 'min(' + Math.ceil(e.data.aqHowtoHeight) + 'px, calc(100vh - 32px))';
+          }
+        });
+      }
+      return { host, doc, ov, frame: ov.querySelector('[data-howto-frame]') };
+    }
+    function openHowTo() {
+      const { doc, ov, frame } = howtoEls();
+      howtoLastFocus = document.activeElement;
+      const light = document.documentElement.classList.contains('aq-bt-light');
+      const dlg = ov.querySelector('[data-howto-dialog]'), xb = ov.querySelector('[data-howto-close]');
+      dlg.style.background = light ? '#F6F8FA' : '#0A0E17';
+      dlg.style.borderColor = light ? '#D5DCE5' : 'rgba(255,255,255,.08)';
+      xb.style.background = light ? '#FFFFFF' : 'rgba(255,255,255,.06)';
+      xb.style.color = light ? '#334155' : '#CBD5E1';
+      xb.style.borderColor = light ? '#D5DCE5' : 'rgba(255,255,255,.12)';
+      frame.src = '/backtest_tutorial.html?embed=1&v=tut4&theme=' + (light ? 'light' : 'dark');   // reload each time so it starts from step 1
+      ov.style.display = 'flex';
+      ov.dataset.prevOverflow = doc.body.style.overflow || '';
+      doc.body.style.overflow = 'hidden';
+      ov.querySelector('[data-howto-close]').focus();
+    }
+    function closeHowTo() {
+      const { doc, ov, frame } = howtoEls();
+      if (ov.style.display !== 'flex') return;
+      ov.style.display = 'none';
+      frame.src = 'about:blank';
+      doc.body.style.overflow = ov.dataset.prevOverflow || '';
+      if (howtoLastFocus && howtoLastFocus.focus) howtoLastFocus.focus();
+    }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHowTo(); });
 
     function setBtMode(mode, silent) {
       if (mode === btMode) return;
@@ -3999,7 +4364,7 @@
       btn.classList.add('loading');
       const t0 = performance.now();
       clearInterval(timerHandle);
-      timerHandle = setInterval(() => { btnTxt.textContent = `RUNNING... ${((performance.now() - t0) / 1000).toFixed(1)}s`; }, 100);
+      timerHandle = setInterval(() => { btnTxt.textContent = `Running… ${((performance.now() - t0) / 1000).toFixed(1)}s`; }, 100);
       try {
         const res = await fetch('/api/v1/backtest/rotation/run', {
           method: 'POST',
@@ -4034,7 +4399,7 @@
         clearInterval(timerHandle);
         btn.disabled = false;
         btn.classList.remove('loading');
-        btnTxt.textContent = 'RUN BACKTEST';
+        btnTxt.textContent = 'Run backtest';
       }
     }
 
@@ -4314,13 +4679,14 @@
       const watch = data.watchlist || [];
       $('sigCardMeta').textContent = `As of ${data.as_of || ''} · Scanned ${data.scanned_count || 0} Nifty F&O stocks · ${trig.length} buy signal${trig.length === 1 ? '' : 's'}, ${watch.length} near trigger`;
 
+      liveSignalRows = { trig, watch, asOf: data.as_of || '' };
       const mkTable = (items, isWatch) => {
         if (!items.length) {
           return `<div style="font-size:12px;color:var(--muted);padding:4px 0">${isWatch ? 'No stocks within 3.5% of trigger level right now.' : 'No Nifty F&O stocks triggered a fresh buy signal on the latest bar.'}</div>`;
         }
-        const rows = items.map(c => `
-          <tr>
-            <td style="font-family:var(--font-mono);font-weight:700;color:var(--ink)">${escHtml(c.symbol)}</td>
+        const rows = items.map((c, i) => `
+          <tr class="sig-row" onclick="openSignalChart('${isWatch ? 'watch' : 'trig'}', ${i})" title="Open ${escHtml(c.symbol)} chart">
+            <td><button type="button" class="sig-sym" onclick="event.stopPropagation();openSignalChart('${isWatch ? 'watch' : 'trig'}', ${i})">${escHtml(c.symbol)}</button></td>
             <td style="font-family:var(--font-mono)">₹${Number(c.close).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
             <td style="font-family:var(--font-mono);color:${c.change_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${c.change_pct >= 0 ? '+' : ''}${c.change_pct.toFixed(1)}%</td>
             <td style="font-family:var(--font-mono);font-weight:700;color:var(--accent)">₹${Number(c.trigger_price).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}${isWatch ? ` (+${c.distance_pct.toFixed(1)}%)` : ''}</td>
@@ -4731,15 +5097,15 @@
       resetRobustness();
 
       const patTitle = {
-        '52w_high': '52W HIGH BREAKOUT',
-        'trendline_breakout': 'TRENDLINE BREAKOUT',
-        'hps_alpha': 'HPS ALPHA MOMENTUM',
-        'custom_screen': 'CUSTOM SCREEN',
-        'momentum_rotation': 'MOMENTUM ROTATION'
+        '52w_high': '52-week high breakout',
+        'trendline_breakout': 'Trendline breakout',
+        'hps_alpha': 'HPS Alpha momentum',
+        'custom_screen': 'Custom screen',
+        'momentum_rotation': 'Momentum rotation'
       }[cfg.entry.pattern] || cfg.entry.pattern.toUpperCase();
 
       $('resEyebrow').textContent = `${patTitle} · ${m.universe_label || m.universe || cfg.universe}` +
-        (m.instrument === 'futures' ? ' · FUTURES' : '');
+        (m.instrument === 'futures' ? ' · Futures' : '');
       const curve0 = data.equity_curve || [];
       const benchMult = curve0.length ? curve0[curve0.length - 1].benchmark / curve0[0].benchmark : 1;
       $('resHeroFrom').textContent = fmtINR(k.initial_capital) + ' →';
@@ -5335,8 +5701,72 @@
       return tradeChartCache.get(url);
     }
 
+    function setModalWalkVisible(show) {
+      ['walkPos', 'walkPrev', 'walkNext'].forEach(id => { const el = $(id); if (el) el.style.display = show ? '' : 'none'; });
+      const story = $('modalStory'); if (story) story.style.display = show ? '' : 'none';
+    }
+
+    // Live signals: open the same chart pop-up, marked with the trigger and stop levels
+    let liveSignalRows = { trig: [], watch: [], asOf: '' };
+    let modalSignalMode = false;
+    async function openSignalChart(kind, i) {
+      const c = (liveSignalRows[kind] || [])[i];
+      if (!c) return;
+      const isWatch = kind === 'watch';
+      const asOf = String(liveSignalRows.asOf || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+      modalSignalMode = true;
+      modalTradeIdx = -1;
+      const reqId = ++signalChartReq;
+      const modalEl = $('tradeModal');
+      const cardEl = modalEl.querySelector('.modal-card');
+      modalEl.classList.add('open');
+      try {
+        if (window.frameElement && cardEl) {
+          const fr = window.frameElement.getBoundingClientRect();
+          modalEl.style.alignItems = 'flex-start';
+          cardEl.style.margin = `${Math.max(18, Math.round(-fr.top + 24))}px auto 24px auto`;
+        } else if (cardEl) { modalEl.style.alignItems = ''; cardEl.style.margin = 'auto'; }
+      } catch (e) {}
+      if (cardEl && cardEl.scrollIntoView) setTimeout(() => { try { cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }, 40);
+      setModalWalkVisible(false);
+      $('modalSub').textContent = isWatch ? 'Live signal · near trigger' : 'Live signal · triggered';
+      $('modalTitle').textContent = `${c.symbol} · ${isWatch ? 'buy-stop at ' + fmtPx(c.trigger_price) : 'signal at ' + fmtPx(c.trigger_price)}`;
+      $('modalAudit').innerHTML = `
+        <div><div class="audit-lbl">Close</div><div class="audit-val">${fmtPx(c.close)}</div></div>
+        <div><div class="audit-lbl">Day</div><div class="audit-val ${c.change_pct >= 0 ? 'pos' : 'neg'}">${c.change_pct >= 0 ? '+' : ''}${Number(c.change_pct).toFixed(1)}%</div></div>
+        <div><div class="audit-lbl">${isWatch ? 'Buy-stop trigger' : 'Signal level'}</div><div class="audit-val">${fmtPx(c.trigger_price)}${isWatch ? ` (+${Number(c.distance_pct).toFixed(1)}%)` : ''}</div></div>
+        <div><div class="audit-lbl">Initial SL</div><div class="audit-val">${c.stop_loss_price > 0 ? fmtPx(c.stop_loss_price) : '—'}</div></div>
+        <div><div class="audit-lbl">RS 63D</div><div class="audit-val">${c.rs_63d >= 0 ? '+' : ''}${Number(c.rs_63d).toFixed(1)}%</div></div>
+        <div><div class="audit-lbl">ADX · Vol</div><div class="audit-val">${Number(c.adx_14).toFixed(1)} · ${Number(c.vol_ratio).toFixed(1)}x</div></div>
+      `;
+      const loading = $('modalLoading');
+      loading.textContent = `Loading ${c.symbol} candles...`;
+      loading.style.display = 'flex';
+      if (modalChart) { modalChart.remove(); modalChart = null; }
+      const tm = (lastConfig && lastConfig.exit && lastConfig.exit.trailing_ma) || 'ema_21';
+      const overlayMa = { hps_alpha: 'ema_63', sma_50: 'ema_50' }[tm] || (/^ema_(10|21|50|63)$/.test(tm) ? tm : 'ema_21');
+      const qs = new URLSearchParams({ security_key: c.symbol, entry_date: asOf, exit_date: asOf, pad_before: '160', pad_after: '5', overlay_ma: overlayMa });
+      try {
+        const res = await fetch('/api/v1/backtest/trade-chart?' + qs.toString(), { headers: authHeaders() });
+        if (!res.ok) throw new Error(res.status === 404 ? 'no price history for this stock yet' : 'HTTP ' + res.status);
+        const data = await res.json();
+        if (reqId !== signalChartReq || !modalSignalMode) return;
+        loading.style.display = 'none';
+        const pseudo = {
+          _signal: true, triggered: !isWatch, symbol: c.symbol, entry_date: asOf,
+          pattern_meta: { initial_sl: c.stop_loss_price > 0 ? c.stop_loss_price : null, breakout_level: c.trigger_price, type: isWatch ? 'buy_stop' : 'signal' }
+        };
+        renderModalChart(pseudo, data, overlayMa);
+      } catch (err) {
+        if (reqId === signalChartReq) loading.textContent = 'Could not load the chart: ' + (err.message || 'error');
+      }
+    }
+    let signalChartReq = 0;
+
     async function openTradeModal(idx) {
       if (idx < 0 || idx >= filteredTrades.length) return;
+      modalSignalMode = false;
+      setModalWalkVisible(true);
       modalTradeIdx = idx;
       const t = filteredTrades[idx];
 
@@ -5546,11 +5976,15 @@
           lineWidth: 1.4,
           lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
-          title: pm.type === '52w_high' ? 'Prior High' : 'Breakout'
+          title: pm.type === '52w_high' ? 'Prior High' : (pm.type === 'buy_stop' ? 'Buy-stop' : (pm.type === 'signal' ? 'Signal' : 'Breakout'))
         });
-        legendItems.push('<span style="color:#F59E0B">Amber Dashed: Breakout Level</span>');
+        legendItems.push(`<span style="color:#F59E0B">Amber Dashed: ${t._signal ? (pm.type === 'buy_stop' ? 'Buy-stop trigger' : 'Signal level') : 'Breakout Level'}</span>`);
       }
 
+      if (t._signal) {
+        const lastBar = candles[candles.length - 1];
+        if (t.triggered && lastBar) markers.push({ time: lastBar.time, position: 'belowBar', color: light ? '#0369A1' : '#3B82F6', shape: 'arrowUp', text: 'SIGNAL' });
+      } else {
       if (t.signal_date && t.signal_date !== t.entry_date) {
         markers.push({ time: t.signal_date, position: 'belowBar', color: light ? '#0284c7' : '#22D3EE', shape: 'circle', text: 'SIG' });
       }
@@ -5561,6 +5995,7 @@
         const exCol = t.net_pnl >= 0 ? (light ? '#089981' : '#3ecf7d') : (light ? '#f23645' : '#ff6b5e');
         markers.push({ time: t.exit_date, position: 'aboveBar', color: exCol, shape: 'arrowDown', text: `EXIT ${Number(t.exit_price).toFixed(1)}` });
       }
+      }
       markers.sort((a, b) => String(a.time).localeCompare(String(b.time)));
       candleSeries.setMarkers(markers);
 
@@ -5569,12 +6004,14 @@
     }
 
     function navigateModalTrade(delta) {
+      if (modalSignalMode) return;
       const next = modalTradeIdx + delta;
       if (next >= 0 && next < filteredTrades.length) openTradeModal(next);
     }
 
     function closeTradeModal() {
       $('tradeModal').classList.remove('open');
+      modalSignalMode = false;
       if (modalChart) { modalChart.remove(); modalChart = null; modalCandleSeries = null; }
     }
 

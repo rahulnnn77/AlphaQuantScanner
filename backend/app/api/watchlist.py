@@ -51,9 +51,10 @@ def _get_dhan_fo_live_quotes() -> Dict[str, Dict[str, float]]:
         return _DHAN_FO_LIVE_CACHE["data"]
 
     try:
-        from app.services.session_manager import session_manager
+        from app.core.session_store import session_manager
+        from app.core.config import settings
         d_tok = session_manager.get_token()
-        d_cid = session_manager.get_client_id()
+        d_cid = settings.DHAN_CLIENT_ID or session_manager.get_client_id()
     except Exception:
         return {}
 
@@ -1565,9 +1566,10 @@ def get_stock_chart_history(
     # Overlay real-time Dhan LTP (or latest quote LTP) onto the developing candle so charts tick live
     live_ltp = None
     try:
-        from app.services.session_manager import session_manager
+        from app.core.session_store import session_manager
+        from app.core.config import settings
         d_tok = session_manager.get_token()
-        d_cid = session_manager.get_client_id()
+        d_cid = settings.DHAN_CLIENT_ID or session_manager.get_client_id()
         if d_tok and d_cid and sym not in INDEX_TICKER_MAP and sym not in CUSTOM_SECTOR_BASKETS:
             # Skip live Dhan HTTP call if this exact token recently returned 401 (avoids 2s stall per chart click)
             if _DHAN_AUTH_BAD["token"] == d_tok and time_mod.time() < _DHAN_AUTH_BAD["until"]:
@@ -1744,6 +1746,8 @@ def get_screener_live(req: _LiveReq, current_user: User = Depends(get_current_us
             if fo_q and fo_q.get("ltp"):
                 updated = dict(row)
                 updated["ltp"] = fo_q["ltp"]
+                if "change" in fo_q:
+                    updated["change"] = fo_q["change"]
                 if "change_pct" in fo_q:
                     updated["change_pct"] = fo_q["change_pct"]
                 merged[sym] = updated

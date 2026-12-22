@@ -1779,6 +1779,12 @@ def get_trade_chart(
     store = get_store()
     s_i = store.key_to_idx.get(security_key)
     if s_i is None:
+        # Live signal rows only carry the NSE symbol: use the listing with that symbol that traded most recently
+        sym = (security_key or "").strip().upper()
+        hits = [i for i, x in enumerate(store.symbols) if str(x).upper() == sym]
+        if hits:
+            s_i = max(hits, key=lambda i: int(store.last_valid_idx[i]))
+    if s_i is None:
         raise KeyError(f"Unknown security_key: {security_key}")
 
     e_start = bisect.bisect_left(store.dates, entry_date)

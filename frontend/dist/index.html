@@ -3445,7 +3445,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           <iframe
             ref={iframeRef}
             onLoad={() => syncIframeTheme(getCurLight())}
-            src={`/backtest_lab.html?embedded=1&v=rot4${btShareId ? '&share=' + encodeURIComponent(btShareId) : ''}`}
+            src={`/backtest_lab.html?embedded=1&v=rot8${btShareId ? '&share=' + encodeURIComponent(btShareId) : ''}`}
             title="AlphaQuant Strategy Backtesting Lab"
             scrolling="no"
             className="w-full h-full border-0 block transition-opacity duration-150"
@@ -3679,6 +3679,52 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         { symbol: "WIPRO", ltp: 520.40, change: -3.80, change_pct: -0.73 }
       ]);
 
+      const refreshLiveTicker = async () => {
+        if (!localStorage.getItem('alphaquant_token') || document.hidden) return;
+        try {
+          const foSource = (typeof RS_DATA !== 'undefined' ? RS_DATA : []).filter(s => s.universe === 'both' || s.is_fo);
+          const foSyms = foSource.map(s => s.symbol).filter(Boolean);
+          const [n50Res, liveRes] = await Promise.all([
+            api.get('/screener/index-stocks?index=NIFTY%2050').catch(() => null),
+            foSyms.length > 0 ? api.post('/watchlists/screener-live', { symbols: foSyms }).catch(() => null) : Promise.resolve(null),
+          ]);
+          const liveMap = (liveRes && liveRes.data && liveRes.data.data) ? liveRes.data.data : {};
+          const n50List = (n50Res && n50Res.data && Array.isArray(n50Res.data.stocks)) ? n50Res.data.stocks : [];
+          const seen = new Set();
+          const merged = [];
+          n50List.forEach(s => {
+            if (s && s.symbol && !seen.has(s.symbol)) {
+              seen.add(s.symbol);
+              const q = liveMap[s.symbol];
+              if (q && q.ltp > 0) {
+                const ltp = Number(q.ltp);
+                const pct = q.change_pct != null ? Number(q.change_pct) : Number(s.change_pct || 0);
+                const chg = q.change != null ? Number(q.change) : (ltp > 0 ? +((ltp * pct) / (100 + pct)).toFixed(2) : 0);
+                merged.push({ ...s, ltp, change: chg, change_pct: pct });
+              } else {
+                merged.push(s);
+              }
+            }
+          });
+          // Append all Nifty F&O stocks enriched with live Dhan/TradingView quotes
+          foSource.forEach(s => {
+            const q = liveMap[s.symbol];
+            if (q && q.ltp > 0) {
+              s.ltp = Number(q.ltp);
+              if (q.change_pct != null) s.change_pct = Number(q.change_pct);
+            }
+            if (s && s.symbol && !seen.has(s.symbol)) {
+              seen.add(s.symbol);
+              const ltp = Number((q && q.ltp) || s.ltp || 0);
+              const pct = Number((q && q.change_pct != null ? q.change_pct : s.change_pct) || 0);
+              const chg = (q && q.change != null) ? Number(q.change) : (ltp > 0 ? +((ltp * pct) / (100 + pct)).toFixed(2) : 0);
+              merged.push({ symbol: s.symbol, ltp, change: chg, change_pct: pct });
+            }
+          });
+          if (merged.length > 0) setIndices(merged);
+        } catch (e) {}
+      };
+
       const checkBrokerStatus = async () => {
         if (!localStorage.getItem('alphaquant_token')) return;
         try {
@@ -3687,27 +3733,6 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         } catch (e) {
           setBrokerSession(prev => ({ ...prev, loading: false }));
         }
-        try {
-          const n50Res = await api.get('/screener/index-stocks?index=NIFTY%2050');
-          const n50List = (n50Res.data && Array.isArray(n50Res.data.stocks)) ? n50Res.data.stocks : [];
-          const seen = new Set();
-          const merged = [];
-          n50List.forEach(s => {
-            if (s && s.symbol && !seen.has(s.symbol)) { seen.add(s.symbol); merged.push(s); }
-          });
-          // Append all Nifty F&O stocks from RS_DATA so ticker covers full Nifty 50 + Nifty F&O
-          const foList = (typeof RS_DATA !== 'undefined' ? RS_DATA : []).filter(s => s.universe === 'both' || s.is_fo);
-          foList.forEach(s => {
-            if (s && s.symbol && !seen.has(s.symbol)) {
-              seen.add(s.symbol);
-              const ltp = Number(s.ltp || 0);
-              const pct = Number(s.change_pct || 0);
-              const chg = ltp > 0 ? +((ltp * pct) / (100 + pct)).toFixed(2) : 0;
-              merged.push({ symbol: s.symbol, ltp, change: chg, change_pct: pct });
-            }
-          });
-          if (merged.length > 0) setIndices(merged);
-        } catch (e) {}
         try {
           const tgRes = await api.get('/telegram/config');
           if (tgRes.data && tgRes.data.status === 'success') {
@@ -3719,8 +3744,16 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       useEffect(() => {
         if (!user) return;
         checkBrokerStatus();
+        refreshLiveTicker();
         const t = setInterval(checkBrokerStatus, 30000);
-        return () => clearInterval(t);
+        const tickIv = setInterval(refreshLiveTicker, 5000);
+        const onVis = () => { if (!document.hidden) refreshLiveTicker(); };
+        document.addEventListener('visibilitychange', onVis);
+        return () => {
+          clearInterval(t);
+          clearInterval(tickIv);
+          document.removeEventListener('visibilitychange', onVis);
+        };
       }, [user]);
 
       // Apple Scroll-Triggered Reveal Observer inside Main Viewport
@@ -3909,7 +3942,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                 })}
               </div>
             </div>
-            {/* Top Right Quick Session Badges (Admin only) */}
+            {/* Top right: live data status (admin only) */}
             {user.role === 'admin' && (
               <div className="hidden md:flex items-center space-x-4 pl-4 border-l border-[#161F30] shrink-0 font-mono text-[11px]">
                 <button
@@ -3919,15 +3952,10 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                       ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                       : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
                   }`}
-                  title="Click to open Dhan Broker Connect"
+                  title="Live price feed status"
                 >
                   <span className={`w-1.5 h-1.5 rounded-full ${brokerSession.authenticated ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`}></span>
-                  <span className="text-slate-300">Dhan Broker:</span>
-                  <span className="font-bold">
-                    {brokerSession.authenticated
-                      ? `LIVE${brokerSession.client_id ? ` (${brokerSession.client_id})` : ''}`
-                      : 'NOT CONNECTED'}
-                  </span>
+                  <span className="font-bold">{brokerSession.authenticated ? 'Live data' : 'Data offline'}</span>
                 </button>
               </div>
             )}
@@ -11617,7 +11645,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         const syms = [...new Set([...(typeof RS_DATA !== 'undefined' ? RS_DATA : []).map(x => x.symbol), ...(typeof SECTOR_INDICES_DATA !== 'undefined' ? SECTOR_INDICES_DATA : []).map(x => x.symbol)])];
         const pull = () => { if (document.hidden) return; api.post('/watchlists/screener-live', { symbols: syms }).then(r => { if (alive && r.data?.data) setUni(u => ({ ...u, live: r.data.data, ok: true, open: r.data.market_open })); }).catch(() => {}); };
         pull();
-        const t = setInterval(pull, 10000);
+        const t = setInterval(pull, 5000);
         return () => { alive = false; clearInterval(t); if (ti) clearInterval(ti); };
       }, [needLive, isBuiltin, prefs.listId, view]);
       const builtinList = useMemo(() => {
@@ -11725,7 +11753,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         api.get(`/screener/defender-candles?timeframe=${activeScanTf}&pattern=all`).then(r => {
           if (dead) return;
           const d = r.data?.data || {};
-          const toSet = (arr) => new Set((Array.isArray(arr) ? arr : []).map(st => (st.symbol || '').toUpperCase()).filter(Boolean));
+          const toSet = (arr) => new Map((Array.isArray(arr) ? arr : []).filter(st => st && st.symbol).map(st => [String(st.symbol).toUpperCase(), { high: Number(st.high), low: Number(st.low) }]));
           setDefenderByTf(prev => ({
             ...prev,
             [activeScanTf]: {
@@ -11735,7 +11763,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             },
           }));
         }).catch(() => {
-          if (!dead) setDefenderByTf(prev => ({ ...prev, [activeScanTf]: { defender: new Set(), hammer: new Set(), shooting_star: new Set() } }));
+          if (!dead) setDefenderByTf(prev => ({ ...prev, [activeScanTf]: { defender: new Map(), hammer: new Map(), shooting_star: new Map() } }));
         });
         return () => { dead = true; };
       }, [wantDefenderFilter, activeScanTf, defenderByTf]);
@@ -11766,7 +11794,16 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       const pick = (sym) => { if (!list) return; setPeek(null); up(p => ({ sel: { ...(p.sel || {}), [list.id]: sym } })); };
 
       // keep the chart's stock prop stable per symbol so live ticks never rebuild the chart
-      const chartStock = useMemo(() => cur ? ({ symbol: cur.symbol, name: cur.name, sector: cur.sector, ltp: cur.ltp, isSectorIndex: !!cur.isSector }) : null, [curSym]);
+      const defenderPick = useMemo(() => {
+        if (!cur || !defenderSet) return null;
+        const sym = String(cur.symbol || '').toUpperCase();
+        const tfName = activeScanTf.toUpperCase();
+        if (activeFilters.includes('hammer') && defenderSet.hammer && defenderSet.hammer.has(sym)) return { kind: 'bullish', tf: tfName, ...(defenderSet.hammer.get(sym) || {}) };
+        if (activeFilters.includes('sstar') && defenderSet.shooting_star && defenderSet.shooting_star.has(sym)) return { kind: 'bearish', tf: tfName, ...(defenderSet.shooting_star.get(sym) || {}) };
+        return null;
+      }, [curSym, defenderSet, activeScanTf, activeFilters.join(',')]);
+      const defenderKey = defenderPick ? `${defenderPick.kind}|${defenderPick.tf}` : '';
+      const chartStock = useMemo(() => cur ? ({ symbol: cur.symbol, name: cur.name, sector: cur.sector, ltp: cur.ltp, isSectorIndex: !!cur.isSector, defender: defenderPick }) : null, [curSym, defenderKey]);
 
       // ---- keyboard: ↑/↓ walk, F focus, I info, B data dock, W watchlist rail ----
       const kb = React.useRef({});
@@ -12282,7 +12319,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           '6M': { stock: 0, sector: 0, diff: 0 },
           '12M': { stock: 0, sector: 0, diff: 0 }
         },
-        levelLine: stock.levelLine || null
+        levelLine: stock.levelLine || null,
+        defender: stock.defender || null
       };
 
       const modalContent = (
@@ -13950,6 +13988,52 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       { name: 'Breakout watch', tech: { near52: true, above200: true, volSpike: true }, filters: [] },
     ];
 
+    // Bars that make up the latest Daily/Weekly/Monthly defender candle on the chart's own bars.
+    const rsDefenderRange = (cList, dfd) => {
+      const n = cList.length;
+      if (!dfd || n < 2) return null;
+      const istDay = (t) => Math.floor((Number(t) + 19800) / 86400);
+      const perKey = (t) => {
+        const d = istDay(t);
+        if (dfd.tf === 'DAILY') return d;
+        if (dfd.tf === 'WEEKLY') return Math.floor((d + 3) / 7);
+        const dt = new Date(d * 86400000);
+        return dt.getUTCFullYear() * 12 + dt.getUTCMonth();
+      };
+      const gaps = [];
+      for (let i = Math.max(1, n - 6); i < n; i++) gaps.push((cList[i].time - cList[i - 1].time) / 86400);
+      gaps.sort((x, y) => x - y);
+      const barDays = gaps[Math.floor(gaps.length / 2)] || 1;
+      const coarse = (dfd.tf === 'DAILY' && barDays >= 4) || (dfd.tf === 'WEEKLY' && barDays >= 20);
+      const lastKey = perKey(cList[n - 1].time);
+      let a = n - 1;
+      if (!coarse) while (a > 0 && perKey(cList[a - 1].time) === lastKey) a--;
+      let hi = -Infinity, lo = Infinity;
+      for (let i = a; i < n; i++) { hi = Math.max(hi, cList[i].high); lo = Math.min(lo, cList[i].low); }
+      if (coarse) { hi = Number(dfd.high) || hi; lo = Number(dfd.low) || lo; }
+      return { a, n, coarse, hi, lo };
+    };
+    // Every past bar of the same kind, on the chart's own bars (same rule as the Chart Desk scan:
+    // hammer = Defender Bullish, shooting star = Defender Bearish; range > 2% daily, 3% weekly, 5% monthly bars).
+    const rsDefenderPast = (cList, kind) => {
+      const n = cList.length, out = new Set();
+      if (n < 2) return out;
+      const gaps = [];
+      for (let i = Math.max(1, n - 6); i < n; i++) gaps.push((cList[i].time - cList[i - 1].time) / 86400);
+      gaps.sort((x, y) => x - y);
+      const barDays = gaps[Math.floor(gaps.length / 2)] || 1;
+      const minRatio = barDays >= 20 ? 1.05 : (barDays >= 4 ? 1.03 : 1.02);
+      const bull = kind !== 'bearish';
+      for (let i = 0; i < n; i++) {
+        const { open: o, high: hgh, low: l, close: c } = cList[i];
+        if (!(l > 0) || !(hgh > l) || hgh / l <= minRatio) continue;
+        const r = hgh - l, body = Math.abs(o - c), up = hgh - Math.max(o, c), dn = Math.min(o, c) - l;
+        if (body > r * 0.35) continue;
+        if (bull ? (dn >= r * 0.45 && up <= r * 0.25) : (up >= r * 0.45 && dn <= r * 0.25)) out.add(i);
+      }
+      return out;
+    };
+    const RS_DEFENDER_FILL = '#6BE03F', RS_DEFENDER_EDGE = '#2F8A14';
     const rsFmt = (v, d = 2) => v == null ? '--' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: d });
     const rsPct = (v) => v == null ? '--' : `${v > 0 ? '+' : ''}${Number(v).toFixed(2)}%`;
     const rsClr = (v) => v > 0 ? 'text-emerald-400' : v < 0 ? 'text-rose-400' : 'text-slate-400';
@@ -14275,6 +14359,27 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         showHvMarksRef.current = showHvMarks;
         redrawHvOverlay();
       }, [showHvMarks, redrawHvOverlay]);
+      const defenderSig = stock && stock.defender ? `${stock.defender.kind}|${stock.defender.tf}` : '';
+      const defenderPaintedRef = React.useRef(false);
+      const applyDefenderColors = React.useCallback(() => {
+        const ser = candlesSeriesRef.current;
+        const cList = hvDataRef.current.candles || [];
+        if (!ser || !cList.length) return;
+        const dfd = stockRef.current && stockRef.current.defender;
+        const dr = dfd ? rsDefenderRange(cList, dfd) : null;
+        const past = dfd ? rsDefenderPast(cList, dfd.kind) : new Set();
+        if (dr && !dr.coarse) for (let i = dr.a; i < cList.length; i++) past.add(i);
+        if (!past.size) {
+          if (defenderPaintedRef.current) { ser.setData(cList.map(({ time, open, high, low, close }) => ({ time, open, high, low, close }))); defenderPaintedRef.current = false; }
+          return;
+        }
+        const edge = chartThemeRef.current === 'light' ? RS_DEFENDER_EDGE : RS_DEFENDER_FILL;
+        ser.setData(cList.map(({ time, open, high, low, close }, i) => (past.has(i)
+          ? { time, open, high, low, close, color: RS_DEFENDER_FILL, borderColor: edge, wickColor: edge }
+          : { time, open, high, low, close })));
+        defenderPaintedRef.current = true;
+      }, []);
+      useEffect(() => { const t = setTimeout(() => { applyDefenderColors(); redrawHvOverlay(); }, 30); return () => clearTimeout(t); }, [defenderSig, chartTheme, redrawHvOverlay, applyDefenderColors]);
 
       useEffect(() => {
         if (hpsSeriesRef.current) hpsSeriesRef.current.applyOptions({ visible: showHpsAlpha });
@@ -15001,6 +15106,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
             const hvSet = new Set(hvMarks.map(m => m.i));
 
             candles.setData(data.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
+            applyDefenderColors();
             // Overlay Strategy Signals Trendline, P1/P2 Pivots, and BUY/ARMED marker in full chart
             if (stock && stock.strategyOverlay && data.length) {
               try {
@@ -16039,6 +16145,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           sec.constituents.forEach(c => allSyms.add(c));
         });
         const pull = async () => {
+          if (document.hidden) return;
           try {
             const res = await api.post('/watchlists/screener-live', { symbols: [...allSyms] });
             if (alive && res.data?.data) setLiveMap(res.data.data);
@@ -16046,7 +16153,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           if (alive) setLoading(false);
         };
         pull();
-        const iv = setInterval(pull, 30000);
+        const iv = setInterval(pull, 5000);
         return () => { alive = false; clearInterval(iv); };
       }, []);
 
@@ -16571,7 +16678,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           } catch (e) {}
         };
         pull();
-        const iv = setInterval(pull, 30000);
+        const iv = setInterval(pull, 5000);
         const onVis = () => { if (!document.hidden) pull(); };
         document.addEventListener('visibilitychange', onVis);
         return () => { alive = false; clearInterval(iv); document.removeEventListener('visibilitychange', onVis); };
