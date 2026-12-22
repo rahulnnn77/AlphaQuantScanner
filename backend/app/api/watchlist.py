@@ -91,6 +91,16 @@ def _get_dhan_fo_live_quotes() -> Dict[str, Dict[str, float]]:
             return {}
         if resp.status_code == 200:
             eq_data = resp.json().get("data", {}).get("NSE_EQ", {}) or {}
+            # After market close (EOD), Dhan syncs ohlc.close = last_price, making change = 0.00.
+            # Detect EOD sync so we preserve TradingView's true day change/prev_close instead of overwriting with 0.00.
+            sample_items = [
+                it for it in eq_data.values()
+                if isinstance(it, dict) and float(it.get("last_price") or 0) > 0
+            ][:15]
+            eod_close_synced = bool(sample_items) and all(
+                abs(float(it.get("last_price") or 0) - float((it.get("ohlc") or {}).get("close") or 0)) < 1e-5
+                for it in sample_items
+            )
             for sec_id_key, item in eq_data.items():
                 if not isinstance(item, dict):
                     continue
@@ -107,7 +117,7 @@ def _get_dhan_fo_live_quotes() -> Dict[str, Dict[str, float]]:
                 ohlc = item.get("ohlc") if isinstance(item.get("ohlc"), dict) else {}
                 prev_c = ohlc.get("close")
                 entry: Dict[str, float] = {"ltp": ltp}
-                if prev_c is not None and float(prev_c) > 0:
+                if not eod_close_synced and prev_c is not None and float(prev_c) > 0:
                     pc = float(prev_c)
                     entry["prev_close"] = round(pc, 2)
                     entry["change"] = round(ltp - pc, 2)
