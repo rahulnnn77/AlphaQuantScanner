@@ -3679,7 +3679,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         { symbol: "WIPRO", ltp: 520.40, change: -3.80, change_pct: -0.73 }
       ]);
 
-      const n50CacheRef = useRef({ ts: 0, stocks: [] });
+      const n50CacheRef = React.useRef({ ts: 0, stocks: [] });
       const refreshLiveTicker = async () => {
         if (!localStorage.getItem('alphaquant_token') || document.hidden) return;
         try {
