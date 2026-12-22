@@ -21,6 +21,8 @@ _QUOTE_CACHE_TS: Dict[str, float] = {}
 
 _SEARCH_CACHE: Dict[str, Dict[str, Any]] = {}
 _HISTORY_CACHE: Dict[str, Dict[str, Any]] = {}
+_CANDLES_CACHE: Dict[str, Dict[str, Any]] = {}
+_HTTP_SESSION = requests.Session()
 _FO_DHAN_MAP_CACHE: Optional[Dict[str, Any]] = None
 _DHAN_AUTH_BAD: Dict[str, Any] = {"token": "", "until": 0.0}
 _DHAN_FO_LIVE_CACHE: Dict[str, Any] = {"ts": 0.0, "data": {}}
@@ -79,7 +81,7 @@ def _get_dhan_fo_live_quotes() -> Dict[str, Dict[str, float]]:
 
     live_out: Dict[str, Dict[str, float]] = {}
     try:
-        resp = requests.post(
+        resp = _HTTP_SESSION.post(
             "https://api.dhan.co/v2/marketfeed/ohlc",
             headers={"access-token": d_tok, "client-id": str(d_cid), "Content-Type": "application/json"},
             json={"NSE_EQ": list(id_to_sym.keys())},
@@ -1446,11 +1448,157 @@ def get_stock_chart_history(
 
     cache_key = f"{exch}:{sym}:{p_norm}"
     now_ts = time_mod.time()
+    is_mkt_open = ScreenerEngine.is_market_open()
     cached = _HISTORY_CACHE.get(cache_key)
-    if cached and (now_ts - cached["ts"] < (4.0 if ScreenerEngine.is_market_open() else 60.0)):
+    if cached and (now_ts - cached["ts"] < (4.0 if is_mkt_open else 60.0)):
         return cached["payload"]
 
-    quote_map = _fetch_batch_quotes_and_benchmarks([f"{exch}:{sym}"])
+    # Cache raw historical candles longer than live LTP (60s daily / 15s intraday during market hours, 600s EOD)
+    # so 5s chart refreshes and re-clicks don't re-download 1Y Yahoo Finance history every time.
+    candle_ttl = (15.0 if p_norm in ("1D", "1W") else 60.0) if is_mkt_open else 600.0
+    cached_candles_entry = _CANDLES_CACHE.get(cache_key)
+    have_fresh_candles = bool(
+        cached_candles_entry
+        and cached_candles_entry.get("candles")
+        and (now_ts - cached_candles_entry["ts"]) < candle_ttl
+    )
+
+    def _fetch_candles_sync() -> List[Dict[str, Any]]:
+        if have_fresh_candles:
+            return [dict(c) for c in cached_candles_entry["candles"]]
+        local_candles: List[Dict[str, Any]] = []
+        if sym in CUSTOM_SECTOR_BASKETS:
+            try:
+                from concurrent.futures import ThreadPoolExecutor
+                import pytz
+                ist = pytz.timezone("Asia/Kolkata")
+                headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"}
+                def _fetch_one(tk):
+                    try:
+                        rr = _HTTP_SESSION.get(
+                            f"https://query1.finance.yahoo.com/v8/finance/chart/{tk}",
+                            params={"range": yf_range, "interval": yf_interval, "includePrePost": "false"},
+                            headers=headers, timeout=5
+                        )
+                        if rr.status_code == 200:
+                            rl = rr.json().get("chart", {}).get("result", [])
+                            if rl:
+                                r0 = rl[0]
+                                ts_list = r0.get("timestamp", []) or []
+                                ind = (r0.get("indicators", {}).get("quote", [{}]) or [{}])[0]
+                                op, hi, lo, cl, vl = ind.get("open", []), ind.get("high", []), ind.get("low", []), ind.get("close", []), ind.get("volume", [])
+                                pts = {}
+                                base_c = None
+                                for i, t in enumerate(ts_list):
+                                    c_v = cl[i] if i < len(cl) else None
+                                    if c_v is None or c_v <= 0:
+                                        continue
+                                    if base_c is None:
+                                        base_c = float(c_v)
+                                    o_v = float(op[i] or c_v) if i < len(op) else float(c_v)
+                                    h_v = float(hi[i] or c_v) if i < len(hi) else float(c_v)
+                                    l_v = float(lo[i] or c_v) if i < len(lo) else float(c_v)
+                                    v_v = int(vl[i] or 0) if i < len(vl) and vl[i] is not None else 0
+                                    pts[t] = (1000.0 * o_v / base_c, 1000.0 * h_v / base_c, 1000.0 * l_v / base_c, 1000.0 * float(c_v) / base_c, v_v)
+                                return pts
+                    except Exception:
+                        pass
+                    return {}
+                b_tickers = CUSTOM_SECTOR_BASKETS[sym]
+                with ThreadPoolExecutor(max_workers=5) as ex:
+                    maps = [m for m in ex.map(_fetch_one, b_tickers) if m]
+                if maps:
+                    ref_ts = sorted(max(maps, key=lambda x: len(x)).keys())
+                    for ts in ref_ts:
+                        vals = [m[ts] for m in maps if ts in m]
+                        if not vals:
+                            continue
+                        n_v = len(vals)
+                        o_avg = round(sum(x[0] for x in vals) / n_v, 2)
+                        h_avg = round(sum(x[1] for x in vals) / n_v, 2)
+                        l_avg = round(sum(x[2] for x in vals) / n_v, 2)
+                        c_avg = round(sum(x[3] for x in vals) / n_v, 2)
+                        v_sum = sum(x[4] for x in vals)
+                        dt = datetime.fromtimestamp(ts, ist)
+                        lbl = dt.strftime("%I:%M %p") if p_norm == "1D" else dt.strftime("%d %b %I:%M %p") if p_norm == "1W" else dt.strftime("%b %Y") if p_norm == "5Y" else dt.strftime("%d %b %Y")
+                        local_candles.append({
+                            "timestamp": ts, "label": lbl,
+                            "open": o_avg, "high": max(h_avg, o_avg, c_avg), "low": min(l_avg, o_avg, c_avg), "close": c_avg, "volume": v_sum
+                        })
+            except Exception as e:
+                logger.warning(f"Custom sector basket fetch failed for {sym}: {e}")
+        if not local_candles:
+            try:
+                url = f"https://query1.finance.yahoo.com/v8/finance/chart/{yf_ticker}"
+                headers = {
+                    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+                }
+                r = _HTTP_SESSION.get(
+                    url,
+                    params={"range": yf_range, "interval": yf_interval, "includePrePost": "false"},
+                    headers=headers,
+                    timeout=5,
+                )
+                if r.status_code == 200:
+                    res_list = r.json().get("chart", {}).get("result", [])
+                    if res_list:
+                        r0 = res_list[0]
+                        timestamps = r0.get("timestamp", []) or []
+                        ind = (r0.get("indicators", {}).get("quote", [{}]) or [{}])[0]
+                        opens = ind.get("open", []) or []
+                        highs = ind.get("high", []) or []
+                        lows = ind.get("low", []) or []
+                        closes = ind.get("close", []) or []
+                        vols = ind.get("volume", []) or []
+
+                        import pytz
+                        ist = pytz.timezone("Asia/Kolkata")
+                        for idx, ts in enumerate(timestamps):
+                            c_val = closes[idx] if idx < len(closes) else None
+                            if c_val is None:
+                                continue
+                            dt = datetime.fromtimestamp(ts, ist)
+                            if p_norm == "1D":
+                                lbl = dt.strftime("%I:%M %p")
+                            elif p_norm == "1W":
+                                lbl = dt.strftime("%d %b %I:%M %p")
+                            elif p_norm == "5Y":
+                                lbl = dt.strftime("%b %Y")
+                            else:
+                                lbl = dt.strftime("%d %b %Y")
+
+                            local_candles.append(
+                                {
+                                    "timestamp": ts,
+                                    "label": lbl,
+                                    "open": round(float(opens[idx] or c_val), 2),
+                                    "high": round(float(highs[idx] or c_val), 2),
+                                    "low": round(float(lows[idx] or c_val), 2),
+                                    "close": round(float(c_val), 2),
+                                    "volume": int(vols[idx] or 0) if idx < len(vols) and vols[idx] is not None else 0,
+                                }
+                            )
+            except Exception as e:
+                logger.warning(f"History fetch failed for {yf_ticker}: {e}")
+        if local_candles:
+            _CANDLES_CACHE[cache_key] = {"ts": now_ts, "candles": [dict(c) for c in local_candles]}
+            if len(_CANDLES_CACHE) > 250:
+                oldest_k = min(_CANDLES_CACHE, key=lambda k: _CANDLES_CACHE[k]["ts"])
+                _CANDLES_CACHE.pop(oldest_k, None)
+        return local_candles
+
+    # Run quote lookup and Yahoo Finance candle fetch concurrently when candles aren't cached
+    if have_fresh_candles:
+        quote_map = _fetch_batch_quotes_and_benchmarks([f"{exch}:{sym}"])
+        candles = _fetch_candles_sync()
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_quotes = pool.submit(_fetch_batch_quotes_and_benchmarks, [f"{exch}:{sym}"])
+            f_candles = pool.submit(_fetch_candles_sync)
+            quote_map = f_quotes.result()
+            candles = f_candles.result()
+
     quote = quote_map.get(f"{exch}:{sym}", {})
     canonical_sec = quote.get("sector") or _classify_canonical_sector(sym, None, None, sym)
     sec_meta = SECTOR_BENCHMARKS.get(canonical_sec) or SECTOR_BENCHMARKS["Capital Goods"]
@@ -1458,162 +1606,12 @@ def get_stock_chart_history(
     n50_quote = quote_map.get(MARKET_BENCHMARK_TICKERS["NIFTY_50"], {})
     n500_quote = quote_map.get(MARKET_BENCHMARK_TICKERS["NIFTY_500"], {})
 
-    candles = []
-    if sym in CUSTOM_SECTOR_BASKETS:
-        try:
-            from concurrent.futures import ThreadPoolExecutor
-            import pytz
-            ist = pytz.timezone("Asia/Kolkata")
-            headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"}
-            def _fetch_one(tk):
-                try:
-                    rr = requests.get(
-                        f"https://query1.finance.yahoo.com/v8/finance/chart/{tk}",
-                        params={"range": yf_range, "interval": yf_interval, "includePrePost": "false"},
-                        headers=headers, timeout=5
-                    )
-                    if rr.status_code == 200:
-                        rl = rr.json().get("chart", {}).get("result", [])
-                        if rl:
-                            r0 = rl[0]
-                            ts_list = r0.get("timestamp", []) or []
-                            ind = (r0.get("indicators", {}).get("quote", [{}]) or [{}])[0]
-                            op, hi, lo, cl, vl = ind.get("open", []), ind.get("high", []), ind.get("low", []), ind.get("close", []), ind.get("volume", [])
-                            pts = {}
-                            base_c = None
-                            for i, t in enumerate(ts_list):
-                                c_v = cl[i] if i < len(cl) else None
-                                if c_v is None or c_v <= 0:
-                                    continue
-                                if base_c is None:
-                                    base_c = float(c_v)
-                                o_v = float(op[i] or c_v) if i < len(op) else float(c_v)
-                                h_v = float(hi[i] or c_v) if i < len(hi) else float(c_v)
-                                l_v = float(lo[i] or c_v) if i < len(lo) else float(c_v)
-                                v_v = int(vl[i] or 0) if i < len(vl) and vl[i] is not None else 0
-                                pts[t] = (1000.0 * o_v / base_c, 1000.0 * h_v / base_c, 1000.0 * l_v / base_c, 1000.0 * float(c_v) / base_c, v_v)
-                            return pts
-                except Exception:
-                    pass
-                return {}
-            b_tickers = CUSTOM_SECTOR_BASKETS[sym]
-            with ThreadPoolExecutor(max_workers=5) as ex:
-                maps = [m for m in ex.map(_fetch_one, b_tickers) if m]
-            if maps:
-                # Use timestamps from the most complete series
-                ref_ts = sorted(max(maps, key=lambda x: len(x)).keys())
-                for ts in ref_ts:
-                    vals = [m[ts] for m in maps if ts in m]
-                    if not vals:
-                        continue
-                    n_v = len(vals)
-                    o_avg = round(sum(x[0] for x in vals) / n_v, 2)
-                    h_avg = round(sum(x[1] for x in vals) / n_v, 2)
-                    l_avg = round(sum(x[2] for x in vals) / n_v, 2)
-                    c_avg = round(sum(x[3] for x in vals) / n_v, 2)
-                    v_sum = sum(x[4] for x in vals)
-                    dt = datetime.fromtimestamp(ts, ist)
-                    lbl = dt.strftime("%I:%M %p") if p_norm == "1D" else dt.strftime("%d %b %I:%M %p") if p_norm == "1W" else dt.strftime("%b %Y") if p_norm == "5Y" else dt.strftime("%d %b %Y")
-                    candles.append({
-                        "timestamp": ts, "label": lbl,
-                        "open": o_avg, "high": max(h_avg, o_avg, c_avg), "low": min(l_avg, o_avg, c_avg), "close": c_avg, "volume": v_sum
-                    })
-        except Exception as e:
-            logger.warning(f"Custom sector basket fetch failed for {sym}: {e}")
-    try:
-        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{yf_ticker}"
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
-        }
-        r = requests.get(
-            url,
-            params={"range": yf_range, "interval": yf_interval, "includePrePost": "false"},
-            headers=headers,
-            timeout=6,
-        ) if not candles else type("Dummy", (), {"status_code": 0})()
-        if r.status_code == 200:
-            res_list = r.json().get("chart", {}).get("result", [])
-            if res_list:
-                r0 = res_list[0]
-                timestamps = r0.get("timestamp", []) or []
-                ind = (r0.get("indicators", {}).get("quote", [{}]) or [{}])[0]
-                opens = ind.get("open", []) or []
-                highs = ind.get("high", []) or []
-                lows = ind.get("low", []) or []
-                closes = ind.get("close", []) or []
-                vols = ind.get("volume", []) or []
-
-                import pytz
-                ist = pytz.timezone("Asia/Kolkata")
-                for idx, ts in enumerate(timestamps):
-                    c_val = closes[idx] if idx < len(closes) else None
-                    if c_val is None:
-                        continue
-                    dt = datetime.fromtimestamp(ts, ist)
-                    if p_norm == "1D":
-                        lbl = dt.strftime("%I:%M %p")
-                    elif p_norm == "1W":
-                        lbl = dt.strftime("%d %b %I:%M %p")
-                    elif p_norm == "5Y":
-                        lbl = dt.strftime("%b %Y")
-                    else:
-                        lbl = dt.strftime("%d %b %Y")
-
-                    candles.append(
-                        {
-                            "timestamp": ts,
-                            "label": lbl,
-                            "open": round(float(opens[idx] or c_val), 2),
-                            "high": round(float(highs[idx] or c_val), 2),
-                            "low": round(float(lows[idx] or c_val), 2),
-                            "close": round(float(c_val), 2),
-                            "volume": int(vols[idx] or 0) if idx < len(vols) and vols[idx] is not None else 0,
-                        }
-                    )
-    except Exception as e:
-        logger.warning(f"History fetch failed for {yf_ticker}: {e}")
-
-    # Overlay real-time Dhan LTP (or latest quote LTP) onto the developing candle so charts tick live
+    # Overlay real-time Dhan LTP from the shared 4s batched F&O cache (zero extra HTTP call per chart click)
     live_ltp = None
-    try:
-        from app.core.session_store import session_manager
-        from app.core.config import settings
-        d_tok = session_manager.get_token()
-        d_cid = settings.DHAN_CLIENT_ID or session_manager.get_client_id()
-        if d_tok and d_cid and sym not in INDEX_TICKER_MAP and sym not in CUSTOM_SECTOR_BASKETS:
-            # Skip live Dhan HTTP call if this exact token recently returned 401 (avoids 2s stall per chart click)
-            if _DHAN_AUTH_BAD["token"] == d_tok and time_mod.time() < _DHAN_AUTH_BAD["until"]:
-                d_tok = None
-        if d_tok and d_cid and sym not in INDEX_TICKER_MAP and sym not in CUSTOM_SECTOR_BASKETS:
-            # Restrict live Dhan LTP calls strictly to Nifty F&O stocks to minimize server/API load
-            global _FO_DHAN_MAP_CACHE
-            if _FO_DHAN_MAP_CACHE is None:
-                _fo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "fo_dhan_map.json")
-                try:
-                    with open(_fo_path, "r") as _f:
-                        _FO_DHAN_MAP_CACHE = json.load(_f)
-                except Exception:
-                    _FO_DHAN_MAP_CACHE = {}
-            sec_info = _FO_DHAN_MAP_CACHE.get(sym)
-            sec_id = sec_info.get("security_id") if isinstance(sec_info, dict) else None
-            if sec_id:
-                d_resp = requests.post(
-                    "https://api.dhan.co/v2/marketfeed/ltp",
-                    headers={"access-token": d_tok, "client-id": str(d_cid), "Content-Type": "application/json"},
-                    json={"NSE_EQ": [int(sec_id)]},
-                    timeout=1.5,
-                )
-                if d_resp.status_code == 401:
-                    _DHAN_AUTH_BAD["token"] = d_tok
-                    _DHAN_AUTH_BAD["until"] = time_mod.time() + 60.0
-                elif d_resp.status_code == 200:
-                    d_eq = d_resp.json().get("data", {}).get("NSE_EQ", {})
-                    d_item = d_eq.get(str(sec_id)) or d_eq.get(int(sec_id)) or {}
-                    lp = d_item.get("last_price")
-                    if lp is not None and float(lp) > 0:
-                        live_ltp = round(float(lp), 2)
-    except Exception:
-        pass
+    if sym not in INDEX_TICKER_MAP and sym not in CUSTOM_SECTOR_BASKETS:
+        fo_q = _get_dhan_fo_live_quotes().get(sym)
+        if fo_q and fo_q.get("ltp") and float(fo_q["ltp"]) > 0:
+            live_ltp = round(float(fo_q["ltp"]), 2)
 
     if live_ltp is None and isinstance(quote, dict) and quote.get("ltp") and sym not in CUSTOM_SECTOR_BASKETS:
         try:
@@ -1705,24 +1703,38 @@ from pydantic import BaseModel as _LiveBM
 class _LiveReq(_LiveBM):
     symbols: List[str]
 
-_LIVE_SCREENER_CACHE: Dict[str, Any] = {"ts": 0.0, "key": "", "data": {}}
+_LIVE_SCREENER_CACHE: Dict[str, Dict[str, Any]] = {}
 
 @router.post("/screener-live")
 def get_screener_live(req: _LiveReq, current_user: User = Depends(get_current_user)):
     syms = sorted({s.strip().upper() for s in (req.symbols or []) if s and s.strip()})[:800]
+    sym_set = set(syms)
     key = ",".join(syms)
     now_ts = time_mod.time()
-    ttl = 30.0 if ScreenerEngine.is_market_open() else 300.0
-    c = _LIVE_SCREENER_CACHE
-    if c["key"] == key and (now_ts - c["ts"]) < ttl and c["data"]:
-        base_data = c["data"]
+    is_mkt_open = ScreenerEngine.is_market_open()
+    ttl = 30.0 if is_mkt_open else 300.0
+
+    # Check exact cache entry OR any fresh superset entry (prevents ticker + screener from thrashing TradingView)
+    base_data: Dict[str, Any] = {}
+    cached_ts = 0.0
+    exact = _LIVE_SCREENER_CACHE.get(key)
+    if exact and (now_ts - exact["ts"]) < ttl and exact.get("data"):
+        base_data = exact["data"]
+        cached_ts = exact["ts"]
     else:
+        for entry in _LIVE_SCREENER_CACHE.values():
+            if (now_ts - entry["ts"]) < ttl and entry.get("data") and sym_set.issubset(entry.get("syms", set())):
+                base_data = {s: entry["data"][s] for s in syms if s in entry["data"]}
+                cached_ts = entry["ts"]
+                break
+
+    if not base_data:
         out: Dict[str, Any] = {}
         cols = ["close", "change", "High.All", "price_52_week_high", "price_52_week_low",
                 "EMA20", "EMA50", "EMA200", "RSI", "relative_volume_10d_calc",
                 "Perf.1M", "Perf.3M", "Perf.6M", "Perf.Y"]
         try:
-            resp = requests.post(
+            resp = _HTTP_SESSION.post(
                 "https://scanner.tradingview.com/india/scan",
                 json={"symbols": {"tickers": [f"NSE:{s}" for s in syms], "query": {"types": []}}, "columns": cols},
                 timeout=10,
@@ -1742,10 +1754,15 @@ def get_screener_live(req: _LiveReq, current_user: User = Depends(get_current_us
         except Exception as e:
             logger.warning(f"Live screener fetch failed: {e}")
         if out:
-            _LIVE_SCREENER_CACHE.update({"ts": now_ts, "key": key, "data": out})
+            _LIVE_SCREENER_CACHE[key] = {"ts": now_ts, "syms": sym_set, "data": out}
+            if len(_LIVE_SCREENER_CACHE) > 8:
+                oldest_k = min(_LIVE_SCREENER_CACHE, key=lambda k: _LIVE_SCREENER_CACHE[k]["ts"])
+                _LIVE_SCREENER_CACHE.pop(oldest_k, None)
             base_data = out
-        else:
-            base_data = c["data"]
+            cached_ts = now_ts
+        elif exact and exact.get("data"):
+            base_data = exact["data"]
+            cached_ts = exact["ts"]
 
     # Always overlay fresh 4s live Dhan LTP & %chg strictly for the 212 F&O stocks
     dhan_fo = _get_dhan_fo_live_quotes()
@@ -1763,9 +1780,9 @@ def get_screener_live(req: _LiveReq, current_user: User = Depends(get_current_us
                 merged[sym] = updated
             else:
                 merged[sym] = row
-        return {"status": "success", "market_open": ScreenerEngine.is_market_open(), "ts": now_ts, "data": merged}
+        return {"status": "success", "market_open": is_mkt_open, "ts": now_ts, "data": merged}
 
-    return {"status": "success", "market_open": ScreenerEngine.is_market_open(), "ts": c["ts"] or now_ts, "data": base_data}
+    return {"status": "success", "market_open": is_mkt_open, "ts": cached_ts or now_ts, "data": base_data}
 
 
 # ----------------- PER-USER CHART DRAWINGS PERSISTENCE ----------------- #

@@ -3679,17 +3679,22 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         { symbol: "WIPRO", ltp: 520.40, change: -3.80, change_pct: -0.73 }
       ]);
 
+      const n50CacheRef = useRef({ ts: 0, stocks: [] });
       const refreshLiveTicker = async () => {
         if (!localStorage.getItem('alphaquant_token') || document.hidden) return;
         try {
           const foSource = (typeof RS_DATA !== 'undefined' ? RS_DATA : []).filter(s => s.universe === 'both' || s.is_fo);
           const foSyms = foSource.map(s => s.symbol).filter(Boolean);
+          const needN50 = !n50CacheRef.current.stocks.length || (Date.now() - n50CacheRef.current.ts) > 60000;
           const [n50Res, liveRes] = await Promise.all([
-            api.get('/screener/index-stocks?index=NIFTY%2050').catch(() => null),
+            needN50 ? api.get('/screener/index-stocks?index=NIFTY%2050').catch(() => null) : Promise.resolve(null),
             foSyms.length > 0 ? api.post('/watchlists/screener-live', { symbols: foSyms }).catch(() => null) : Promise.resolve(null),
           ]);
+          if (n50Res && n50Res.data && Array.isArray(n50Res.data.stocks) && n50Res.data.stocks.length) {
+            n50CacheRef.current = { ts: Date.now(), stocks: n50Res.data.stocks };
+          }
           const liveMap = (liveRes && liveRes.data && liveRes.data.data) ? liveRes.data.data : {};
-          const n50List = (n50Res && n50Res.data && Array.isArray(n50Res.data.stocks)) ? n50Res.data.stocks : [];
+          const n50List = n50CacheRef.current.stocks;
           const seen = new Set();
           const merged = [];
           n50List.forEach(s => {
