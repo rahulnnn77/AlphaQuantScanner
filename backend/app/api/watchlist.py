@@ -893,6 +893,72 @@ def create_watchlist(
     }
 
 
+# ----------------- PER-USER CHART DRAWINGS PERSISTENCE ----------------- #
+# Must be registered BEFORE /{watchlist_id} so PUT /drawings is not shadowed by PUT /{watchlist_id}.
+class ChartDrawingsPayload(BaseModel):
+    symbol: str
+    drawings: List[Dict[str, Any]] = []
+
+
+def _ensure_drawings_table(db: Session):
+    from sqlalchemy import text
+    db.execute(text("""
+        CREATE TABLE IF NOT EXISTS chart_drawings (
+            user_id INTEGER NOT NULL,
+            symbol TEXT NOT NULL,
+            data TEXT NOT NULL,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (user_id, symbol)
+        )
+    """))
+    db.commit()
+
+
+@router.get("/drawings")
+def get_chart_drawings(
+    symbol: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    from sqlalchemy import text
+    import json
+    _ensure_drawings_table(db)
+    sym = symbol.strip().upper()
+    row = db.execute(
+        text("SELECT data FROM chart_drawings WHERE user_id = :uid AND symbol = :sym"),
+        {"uid": current_user.id, "sym": sym},
+    ).fetchone()
+    if not row:
+        return {"symbol": sym, "has_record": False, "drawings": []}
+    try:
+        return {"symbol": sym, "has_record": True, "drawings": json.loads(row[0] or "[]")}
+    except Exception:
+        return {"symbol": sym, "has_record": True, "drawings": []}
+
+
+@router.put("/drawings")
+def save_chart_drawings(
+    payload: ChartDrawingsPayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    from sqlalchemy import text
+    import json
+    _ensure_drawings_table(db)
+    sym = payload.symbol.strip().upper()
+    data_str = json.dumps(payload.drawings or [])
+    db.execute(
+        text("""
+            INSERT INTO chart_drawings (user_id, symbol, data, updated_at)
+            VALUES (:uid, :sym, :data, CURRENT_TIMESTAMP)
+            ON CONFLICT(user_id, symbol) DO UPDATE SET data = :data, updated_at = CURRENT_TIMESTAMP
+        """),
+        {"uid": current_user.id, "sym": sym, "data": data_str},
+    )
+    db.commit()
+    return {"status": "saved", "symbol": sym, "count": len(payload.drawings or [])}
+
+
 @router.put("/{watchlist_id}")
 def rename_watchlist(
     watchlist_id: int,
@@ -1783,71 +1849,6 @@ def get_screener_live(req: _LiveReq, current_user: User = Depends(get_current_us
         return {"status": "success", "market_open": is_mkt_open, "ts": now_ts, "data": merged}
 
     return {"status": "success", "market_open": is_mkt_open, "ts": cached_ts or now_ts, "data": base_data}
-
-
-# ----------------- PER-USER CHART DRAWINGS PERSISTENCE ----------------- #
-class ChartDrawingsPayload(BaseModel):
-    symbol: str
-    drawings: List[Dict[str, Any]] = []
-
-
-def _ensure_drawings_table(db: Session):
-    from sqlalchemy import text
-    db.execute(text("""
-        CREATE TABLE IF NOT EXISTS chart_drawings (
-            user_id INTEGER NOT NULL,
-            symbol TEXT NOT NULL,
-            data TEXT NOT NULL,
-            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (user_id, symbol)
-        )
-    """))
-    db.commit()
-
-
-@router.get("/drawings")
-def get_chart_drawings(
-    symbol: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    from sqlalchemy import text
-    import json
-    _ensure_drawings_table(db)
-    sym = symbol.strip().upper()
-    row = db.execute(
-        text("SELECT data FROM chart_drawings WHERE user_id = :uid AND symbol = :sym"),
-        {"uid": current_user.id, "sym": sym},
-    ).fetchone()
-    if not row or not row[0]:
-        return {"symbol": sym, "drawings": []}
-    try:
-        return {"symbol": sym, "drawings": json.loads(row[0])}
-    except Exception:
-        return {"symbol": sym, "drawings": []}
-
-
-@router.put("/drawings")
-def save_chart_drawings(
-    payload: ChartDrawingsPayload,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    from sqlalchemy import text
-    import json
-    _ensure_drawings_table(db)
-    sym = payload.symbol.strip().upper()
-    data_str = json.dumps(payload.drawings or [])
-    db.execute(
-        text("""
-            INSERT INTO chart_drawings (user_id, symbol, data, updated_at)
-            VALUES (:uid, :sym, :data, CURRENT_TIMESTAMP)
-            ON CONFLICT(user_id, symbol) DO UPDATE SET data = :data, updated_at = CURRENT_TIMESTAMP
-        """),
-        {"uid": current_user.id, "sym": sym, "data": data_str},
-    )
-    db.commit()
-    return {"status": "saved", "symbol": sym, "count": len(payload.drawings or [])}
 
 
 # ----------------- ZERO-LOAD PER-USER PRICE ALERTS (TELEGRAM + EMAIL) ----------------- #

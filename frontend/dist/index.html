@@ -14755,13 +14755,14 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
           },
           snapshot() { this.undo.push(JSON.stringify(this.drawings)); if (this.undo.length > 80) this.undo.shift(); },
           save() {
+            this._dirty = true;
             const clean = this.drawings.map(({ type, pts, text, style }) => ({ type, pts, text, style }));
             try { localStorage.setItem(symKey, JSON.stringify(clean)); } catch {}
             this.syncSel();
             if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
             syncTimerRef.current = setTimeout(() => {
               api.put('/watchlists/drawings', { symbol: stock.symbol, drawings: clean }).catch(() => {});
-            }, 400);
+            }, 350);
           },
           setTool(t) {
             this.tool = t; this.draft = null; setDrawTool(t);
@@ -14793,14 +14794,18 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         primRef.current = prim;
         candles.attachPrimitive(prim);
 
-        // Fetch server-persisted drawings for this user + symbol
+        // Fetch server-persisted drawings for this user + symbol (server is source of truth across devices)
         api.get(`/watchlists/drawings?symbol=${encodeURIComponent(stock.symbol)}`).then(r => {
-          if (!alive) return;
+          if (!alive || eng._dirty) return;
           const srv = r.data && Array.isArray(r.data.drawings) ? r.data.drawings.filter(d => d && Array.isArray(d.pts) && d.pts.length) : [];
-          if (srv.length && !eng.drawings.length) {
+          if (r.data && r.data.has_record) {
             eng.drawings = srv;
             try { localStorage.setItem(symKey, JSON.stringify(srv)); } catch {}
             eng.repaint();
+          } else if (eng.drawings.length > 0) {
+            // Migrate any pre-existing localStorage drawings from this device to the server
+            const clean = eng.drawings.map(({ type, pts, text, style }) => ({ type, pts, text, style }));
+            api.put('/watchlists/drawings', { symbol: stock.symbol, drawings: clean }).catch(() => {});
           }
         }).catch(() => {});
 
