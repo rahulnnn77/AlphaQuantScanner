@@ -11513,6 +11513,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       ['a21', 'Above 21 EMA'],
       ['ath', 'Near ATH'],
       ['h52', 'Near 52W high'],
+      ['myb', 'Multi-Year Breakout'],
       ['nhps', 'Near HPS'],
       ['ohps', 'On HPS line'],
       ['mrl1', 'HPS Mean L1'],
@@ -11521,12 +11522,13 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       ['hammer', 'Defender Bullish'],
       ['sstar', 'Defender Bearish'],
     ];
-    const cdPass = (k, s, q, mr, hpsTfSet, patSets) => {
+    const cdPass = (k, s, q, mr, hpsTfSet, patSets, mybSet) => {
       const ltp = s.ltp ?? q.ltp; if (!ltp) return false;
       const e21 = q.e21 ?? s.sma20, hps = q.e50 ?? s.ema50, e200 = q.e200 ?? s.sma200, h52 = q.h52 ?? s.high_52w, ath = q.ath != null ? Math.max(q.ath, ltp) : null;
       if (k === 'a21') return !!e21 && ltp >= e21;
       if (k === 'ath') return !!ath && ltp >= ath * 0.95;
       if (k === 'h52') return !!h52 && ltp >= h52 * 0.95;
+      if (k === 'myb') return Boolean(mybSet?.has(s.symbol));
       if (k === 'nhps') return hpsTfSet ? hpsTfSet.has(s.symbol) : (!!hps && Math.abs(ltp - hps) / hps <= 0.03);
       if (k === 'ohps') return hpsTfSet ? hpsTfSet.has(s.symbol) : (!!hps && Math.abs(ltp - hps) / hps <= 0.01);
       if (k === 'mrl1') return Boolean(mr?.level1?.has(s.symbol)) || (!mr && !!e200 && Math.abs(ltp - e200) / e200 <= 0.02);
@@ -11632,26 +11634,30 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
       const lists = payload?.watchlists || [];
       const tf = prefs.tf;
 
-      // ---- built-in lists: Nifty 50 and Nifty F&O, priced from the same live snapshot the Screener uses ----
+      // ---- built-in lists: Nifty 50, Nifty F&O, Multi-Year Breakouts, NSE sectors ----
       const lid = String(prefs.listId ?? '');
-      const isBuiltin = lid === 'n50' || lid === 'fo' || lid === 'sectors' || lid.startsWith('sec:');
-      const [uni, setUni] = useState({ n50: [], live: {}, ok: false });
+      const isBuiltin = lid === 'n50' || lid === 'fo' || lid === 'myb' || lid === 'sectors' || lid.startsWith('sec:');
+      const [uni, setUni] = useState({ n50: [], myb: [], live: {}, ok: false });
       const activeFilters = CD_FILTERS.map(f => f[0]).filter(k => prefs.filters && prefs.filters[k]);
       const needLive = true;   // the live snapshot also feeds the RS rating
       const rsBySym = useMemo(() => new Map((typeof RS_DATA !== 'undefined' ? RS_DATA : []).map(x => [x.symbol, x])), []);
       const foSyms = useMemo(() => (typeof RS_DATA !== 'undefined' ? RS_DATA : []).filter(x => x.universe === 'both' || x.is_fo).map(x => x.symbol), []);
+      const mybSet = useMemo(() => new Set((uni.myb || []).map(x => String(x.symbol || '').toUpperCase()).filter(Boolean)), [uni.myb]);
       useEffect(() => {
         if (!needLive || view !== 'chart') return;
         let alive = true;
         const pullIdx = () => { if (document.hidden) return; api.get('/screener/index-stocks?index=NIFTY%2050').then(r => { const st = Array.isArray(r.data?.stocks) ? r.data.stocks.filter(x => x && x.symbol) : []; if (alive && st.length) setUni(u => ({ ...u, n50: st })); }).catch(() => {}); };
         if (lid === 'n50') pullIdx();
         const ti = prefs.listId === 'n50' ? setInterval(pullIdx, 30000) : null;
+        const pullMyb = () => { if (document.hidden) return; api.get('/watchlists/multi-year-breakout').then(r => { const st = Array.isArray(r.data?.stocks) ? r.data.stocks.filter(x => x && x.symbol) : []; if (alive) setUni(u => ({ ...u, myb: st })); }).catch(() => {}); };
+        pullMyb();
+        const tMyb = setInterval(pullMyb, 120000);
         // exactly the Screener's symbol set, so both pages share one cached server snapshot
         const syms = [...new Set([...(typeof RS_DATA !== 'undefined' ? RS_DATA : []).map(x => x.symbol), ...(typeof SECTOR_INDICES_DATA !== 'undefined' ? SECTOR_INDICES_DATA : []).map(x => x.symbol)])];
         const pull = () => { if (document.hidden) return; api.post('/watchlists/screener-live', { symbols: syms }).then(r => { if (alive && r.data?.data) setUni(u => ({ ...u, live: r.data.data, ok: true, open: r.data.market_open })); }).catch(() => {}); };
         pull();
         const t = setInterval(pull, 5000);
-        return () => { alive = false; clearInterval(t); if (ti) clearInterval(ti); };
+        return () => { alive = false; clearInterval(t); clearInterval(tMyb); if (ti) clearInterval(ti); };
       }, [needLive, isBuiltin, prefs.listId, view]);
       const builtinList = useMemo(() => {
         if (!isBuiltin) return null;
@@ -11680,6 +11686,9 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         } else if (lid.startsWith('sec:')) {
           name = lid.slice(4);
           stocks = all.filter(x => x.sector === name).map(row);
+        } else if (lid === 'myb') {
+          name = 'Multi-Year Breakouts';
+          stocks = (uni.myb || []).map(row);
         } else {
           name = lid === 'n50' ? 'Nifty 50' : 'Nifty F&O';
           stocks = (lid === 'n50' ? uni.n50 : foSyms.map(sym => ({ symbol: sym }))).map(row);
@@ -11778,7 +11787,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         if (!list) return { groups: [], flat: [] };
         const q = filterQ.trim().toUpperCase();
         let rows = (list.stocks || []).filter(s => !q || s.symbol.includes(q) || (s.name || '').toUpperCase().includes(q));
-        if (activeFilters.length) rows = rows.filter(s => { const lq = uni.live[s.symbol] || {}; return activeFilters.every(k => cdPass(k, s, lq, mrSets, hpsTfSet, defenderSet)); });
+        if (activeFilters.length) rows = rows.filter(s => { const lq = uni.live[s.symbol] || {}; return activeFilters.every(k => cdPass(k, s, lq, mrSets, hpsTfSet, defenderSet, mybSet)); });
         const key = { val: s => (prefs.metric === 'rs' ? rsMap.get(s.symbol) : cdVal(s, prefs.metric, tf)), ltp: s => (s.isSector ? s.count : s.ltp), sym: s => (s.label || s.symbol) }[prefs.sort];
         if (key) {
           const m = prefs.dir === 'asc' ? 1 : -1;
@@ -11788,7 +11797,7 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
         const g = [];
         (list.sectors || []).forEach(sec => { const r = rows.filter(s => s.sector === sec.sector); if (r.length) g.push({ id: sec.sector, sec, rows: r }); });
         return { groups: g, flat: g.flatMap(x => x.rows) };
-      }, [list, filterQ, prefs.sort, prefs.dir, prefs.group, prefs.metric, tf, activeFilters.join(','), activeFilters.length ? uni.live : null, wantMrFilter ? mrSets : null, wantHpsTfFilter ? hpsTfSet : null, wantDefenderFilter ? defenderSet : null, prefs.metric === 'rs' ? rsMap : null]);
+      }, [list, filterQ, prefs.sort, prefs.dir, prefs.group, prefs.metric, tf, activeFilters.join(','), activeFilters.length ? uni.live : null, wantMrFilter ? mrSets : null, wantHpsTfFilter ? hpsTfSet : null, wantDefenderFilter ? defenderSet : null, mybSet, prefs.metric === 'rs' ? rsMap : null]);
 
       const selSym = list ? prefs.sel?.[list.id] : null;
       const selRow = list ? ((list.stocks || []).find(s => s.symbol === selSym) || flat[0] || (list.stocks || [])[0] || null) : null;
@@ -12123,8 +12132,8 @@ function PublicLandingPage({ onOpenLogin, onOpenRegister, onOpenLegal }) {
                       </button>
                     ))}
                     <div className="div" />
-                    <div className="cap">Indices</div>
-                    {[['n50', 'Nifty 50', uni.n50.length || 50], ['fo', 'Nifty F&O', foSyms.length], ['sectors', 'NSE sectors', new Set((typeof RS_DATA !== 'undefined' ? RS_DATA : []).map(x => x.sector)).size]].map(([id, nm, ct]) => (
+                    <div className="cap">Indices &amp; Breakouts</div>
+                    {[['n50', 'Nifty 50', uni.n50.length || 50], ['fo', 'Nifty F&O', foSyms.length], ['myb', 'Multi-Year Breakouts', uni.myb.length], ['sectors', 'NSE sectors', new Set((typeof RS_DATA !== 'undefined' ? RS_DATA : []).map(x => x.sector)).size]].map(([id, nm, ct]) => (
                       <button key={id} type="button" className="it" onClick={() => { setPeek(null); up({ listId: id }); setListMenu(false); }}>
                         <span style={{ fontWeight: (id === list?.id || (id === 'sectors' && list?.parent)) ? 600 : 400 }}>{nm}</span><small>{ct}</small>
                       </button>

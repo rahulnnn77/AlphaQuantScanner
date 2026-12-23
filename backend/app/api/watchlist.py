@@ -959,6 +959,118 @@ def save_chart_drawings(
     return {"status": "saved", "symbol": sym, "count": len(payload.drawings or [])}
 
 
+# ----------------- MULTI-YEAR BREAKOUT SCANNER (3Y / 5Y HIGH + VOLUME) ----------------- #
+_MULTI_YEAR_CACHE: Dict[str, Any] = {"ts": 0.0, "mtime": 0.0, "payload": None}
+
+
+@router.get("/multi-year-breakout")
+def get_multi_year_breakout_stocks(
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Scans active Nifty 500 & F&O stocks from the 5-year OHLCV backtest bundle for
+    Multi-Year Breakouts: price breaking out above (or within 3% of) its prior 3Y/5Y high
+    with above-average volume (latest vol >= 20D avg, or 5D peak vol >= 1.25x 20D avg).
+    Overlays live Dhan F&O LTP during market hours.
+    """
+    import os, json
+    import numpy as np
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    bundle_dir = os.path.join(base_dir, "data", "backtest_bundle")
+    meta_path = os.path.join(bundle_dir, "meta.json")
+    if not os.path.exists(meta_path):
+        return {"status": "success", "as_of": None, "count": 0, "symbols": [], "stocks": []}
+
+    now_ts = time_mod.time()
+    is_mkt_open = ScreenerEngine.is_market_open()
+    ttl = 120.0 if is_mkt_open else 900.0
+    try:
+        mtime = os.path.getmtime(meta_path)
+    except Exception:
+        mtime = 0.0
+
+    cached = _MULTI_YEAR_CACHE.get("payload")
+    if cached and _MULTI_YEAR_CACHE.get("mtime") == mtime and (now_ts - _MULTI_YEAR_CACHE.get("ts", 0.0)) < ttl:
+        return cached
+
+    try:
+        with open(meta_path, "r") as f:
+            meta = json.load(f)
+        syms = meta.get("symbols") or []
+        delisted = meta.get("is_delisted") or [False] * len(syms)
+        as_of = meta.get("end_date")
+
+        high = np.load(os.path.join(bundle_dir, "adj_high.npy"), mmap_mode="r")
+        close = np.load(os.path.join(bundle_dir, "adj_close.npy"), mmap_mode="r")
+        vol = np.load(os.path.join(bundle_dir, "adj_volume.npy"), mmap_mode="r")
+        vsma = np.load(os.path.join(bundle_dir, "vol_sma_20.npy"), mmap_mode="r")
+        t500 = np.load(os.path.join(bundle_dir, "in_top500_pit.npy"), mmap_mode="r")
+        fo = np.load(os.path.join(bundle_dir, "in_fo_pit.npy"), mmap_mode="r")
+
+        dhan_fo = _get_dhan_fo_live_quotes()
+        T, N = close.shape
+        hits: List[Dict[str, Any]] = []
+
+        for i in range(N):
+            if delisted[i] or not (t500[-1, i] or fo[-1, i]):
+                continue
+            sym = str(syms[i]).upper()
+            c_eod = float(close[-1, i])
+            if not np.isfinite(c_eod) or c_eod <= 0:
+                continue
+            fo_q = dhan_fo.get(sym)
+            ltp = float(fo_q["ltp"]) if (fo_q and fo_q.get("ltp") and float(fo_q["ltp"]) > 0) else c_eod
+
+            h3_slice = high[max(0, T - 757):T - 1, i]
+            valid_h3 = h3_slice[np.isfinite(h3_slice) & (h3_slice > 0)]
+            if len(valid_h3) < 500:
+                continue
+            h3 = float(np.max(valid_h3))
+
+            h5_slice = high[max(0, T - 1261):T - 1, i]
+            valid_h5 = h5_slice[np.isfinite(h5_slice) & (h5_slice > 0)]
+            h5 = float(np.max(valid_h5)) if len(valid_h5) >= 1000 else h3
+
+            v_last = float(vol[-1, i]) if np.isfinite(vol[-1, i]) else 0.0
+            v_avg = float(vsma[-1, i]) if np.isfinite(vsma[-1, i]) and vsma[-1, i] > 0 else 0.0
+            v5_max = float(np.nanmax(vol[max(0, T - 5):T, i])) if v_avg > 0 else 0.0
+            vx = (v_last / v_avg) if v_avg > 0 else 0.0
+            vx5 = (v5_max / v_avg) if v_avg > 0 else 0.0
+
+            if ltp >= h3 * 0.97 and (vx >= 1.0 or vx5 >= 1.25):
+                tag = (
+                    "5Y Breakout" if ltp >= h5
+                    else "3Y Breakout" if ltp >= h3
+                    else "Near 5Y High" if ltp >= h5 * 0.97
+                    else "Near 3Y High"
+                )
+                pct_vs_3y = round(((ltp - h3) / h3) * 100.0, 2)
+                hits.append({
+                    "symbol": sym,
+                    "ltp": round(ltp, 2),
+                    "high_3y": round(h3, 2),
+                    "high_5y": round(h5, 2),
+                    "pct_vs_3y": pct_vs_3y,
+                    "vol_x": round(vx, 2),
+                    "tag": tag,
+                })
+
+        hits.sort(key=lambda x: x["pct_vs_3y"], reverse=True)
+        payload = {
+            "status": "success",
+            "as_of": as_of,
+            "count": len(hits),
+            "symbols": [h["symbol"] for h in hits],
+            "stocks": hits,
+        }
+        _MULTI_YEAR_CACHE.update({"ts": now_ts, "mtime": mtime, "payload": payload})
+        return payload
+    except Exception as e:
+        logger.warning(f"Multi-year breakout scan failed: {e}")
+        return cached or {"status": "success", "as_of": None, "count": 0, "symbols": [], "stocks": []}
+
+
 @router.put("/{watchlist_id}")
 def rename_watchlist(
     watchlist_id: int,
